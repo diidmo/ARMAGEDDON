@@ -28,6 +28,10 @@ return table.freeze({
 		Distances = { 25, 85, 100 },
 	}),
 
+	-- Studio-only progression tests (M6). Dev-spawned demons ("Spawn 25/50/100") do NOT award
+	-- XP unless this is true (stress tests must not level the tester). Wave enemies always do.
+	DevEnemiesAwardXp = false,
+
 	-- Studio-only skill modifier tests (M5). NOT player progression: they only prove the
 	-- resolver supports future passives/equipment/Divine Runes. Each preset sets ONE field of
 	-- the Flame of Judgment test modifiers; presets of different fields combine. "Base" clears.

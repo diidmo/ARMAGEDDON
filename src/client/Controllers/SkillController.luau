@@ -13,6 +13,10 @@
 	  Beam skills: no prediction (the server picks the targets); BeamController draws them.
 	- Rejections (CastRejected) undo the optimistic cooldown and show skill-specific feedback.
 	- Drives the HUD slots: cooldown sweep, unavailable tint, refusal flash/message, tooltip.
+	- M6: the character's derived stats (published by the server as attributes) are turned into
+	  modifiers with CharacterStats.skillModifiers and combined exactly like the server does, so
+	  tooltips and the character panel show the same resolved damage the server will use.
+	  GetResolved()/OnResolvedChanged() share the result with CharacterPanelController.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -26,6 +30,8 @@ local SkillsConfig = require(ReplicatedStorage.Shared.Config.Skills)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerAttributes = require(ReplicatedStorage.Shared.PlayerAttributes)
 local CastMath = require(ReplicatedStorage.Shared.Util.CastMath)
+local CharacterStats = require(ReplicatedStorage.Shared.Util.CharacterStats)
+local DamageMath = require(ReplicatedStorage.Shared.Util.DamageMath)
 local SkillResolver = require(ReplicatedStorage.Shared.Util.SkillResolver)
 local AimController = require(script.Parent.AimController)
 local EffectsController = require(script.Parent.EffectsController)
@@ -63,6 +69,7 @@ local lastRefusalFlash: { [string]: number } = {}
 local pendingBySeq: { [number]: Pending } = {}
 local resolvedCache: { [string]: SkillResolver.Resolved } = {}
 local lastPendingSweep = 0
+local resolvedListeners: { () -> () } = {}
 
 local function getHotbar(): { [string]: string }
 	local classId = player:GetAttribute(PlayerAttributes.ClassId)
@@ -84,15 +91,36 @@ local function decodeModifiers(): { [string]: any }
 	return if ok and type(decoded) == "table" then decoded else {}
 end
 
+-- Derived stats as published by the server (display only; the server uses its own copy).
+local function readPublishedStats(): { [string]: number }
+	local stats: { [string]: number } = {}
+	for statKey, attributeName in PlayerAttributes.Stats do
+		stats[statKey] = getNumberAttribute(attributeName)
+	end
+	return stats
+end
+
+-- Effective (modified) damage range of a resolved skill, before critical strikes.
+function SkillController.DamageRange(r: SkillResolver.Resolved): (number, number)
+	-- Rounded like DamageMath.rollHit rounds a real hit.
+	local low = DamageMath.applyModifiers(r.damageMin, r.increasedDamage, r.moreDamage)
+	local high = DamageMath.applyModifiers(r.damageMax, r.increasedDamage, r.moreDamage)
+	return math.floor(low + 0.5), math.floor(high + 0.5)
+end
+
 local function tooltipFor(skill: SkillsConfig.SkillDefinition, r: SkillResolver.Resolved): string
+	local low, high = SkillController.DamageRange(r)
 	local lines = {
-		string.format("Damage: %d–%d %s", r.damageMin, r.damageMax, r.damageType),
+		string.format("Damage: %d–%d %s", low, high, r.damageType),
 		if r.manaCost > 0 then string.format("Mana cost: %d", r.manaCost) else "Mana cost: 0 (basic attack)",
 	}
 	if r.cooldown > 0 then
 		table.insert(lines, string.format("Cooldown: %.1f s", r.cooldown))
 	else
 		table.insert(lines, string.format("Casts per second: %.1f", 1 / r.castInterval))
+	end
+	if r.increasedDamage ~= 0 then
+		table.insert(lines, string.format("  (base %d–%d, %+.1f%% increased)", r.damageMin, r.damageMax, r.increasedDamage * 100))
 	end
 	if skill.beam then
 		table.insert(
@@ -121,9 +149,11 @@ end
 -- Re-resolves every skill (on start and when the server changes our modifiers).
 local function refreshResolved()
 	local modifiers = decodeModifiers()
+	local stats = readPublishedStats()
 	table.clear(resolvedCache)
 	for id, skill in SkillsConfig do
-		resolvedCache[id] = SkillResolver.resolve(skill, modifiers[id], CombatConfig.MaxResolvedTargets)
+		local combined = SkillResolver.combine(modifiers[id], CharacterStats.skillModifiers(stats, skill) :: any)
+		resolvedCache[id] = SkillResolver.resolve(skill, combined, CombatConfig.MaxResolvedTargets)
 	end
 	for slotKey, skillId in getHotbar() do
 		local skill = SkillsConfig[skillId]
@@ -131,6 +161,19 @@ local function refreshResolved()
 			HUDController.SetSlotTooltip(slotKey, skill.displayName, tooltipFor(skill, resolvedCache[skillId]))
 		end
 	end
+	for _, listener in resolvedListeners do
+		task.spawn(listener)
+	end
+end
+
+-- Resolved parameters (display copy) for one skill, including character stat bonuses.
+function SkillController.GetResolved(skillId: string): SkillResolver.Resolved?
+	return resolvedCache[skillId]
+end
+
+-- Called after skills are re-resolved (modifiers or stats changed).
+function SkillController.OnResolvedChanged(listener: () -> ())
+	table.insert(resolvedListeners, listener)
 end
 
 local function refuse(slotKey: string, skillName: string, reason: string, now: number)
@@ -303,6 +346,9 @@ function SkillController.Start()
 	refreshResolved()
 	player:GetAttributeChangedSignal(PlayerAttributes.SkillModifiers):Connect(refreshResolved)
 	player:GetAttributeChangedSignal(PlayerAttributes.ClassId):Connect(refreshResolved)
+	for _, attributeName in PlayerAttributes.Stats do
+		player:GetAttributeChangedSignal(attributeName):Connect(refreshResolved)
+	end
 	RunService:BindToRenderStep(RENDER_STEP_NAME, RENDER_PRIORITY, onRenderStep)
 	task.spawn(function()
 		castRequest = Net.event("CastRequest")

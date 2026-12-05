@@ -47,6 +47,29 @@ return function(t)
 		expectEqual(migrated.characters.abc.gameMode, "SSF")
 	end)
 
+	t:test("v1 -> v2 migration adds bonus point counters and skills", function()
+		local migrated: any = SaveSchema.migrate({
+			schemaVersion = 1,
+			activeCharacterId = "a",
+			characters = {
+				a = { id = "a", classId = "Archangel", gameMode = "Trade", level = 7, experience = 12 },
+			},
+			stash = { Trade = {}, SSF = {} },
+		})
+		expectEqual(migrated.schemaVersion, 2)
+		expectEqual(migrated.characters.a.bonusAttributePoints, 0)
+		expectEqual(migrated.characters.a.bonusSkillPoints, 0)
+		expectEqual(type(migrated.characters.a.skills), "table")
+		expectEqual(migrated.characters.a.level, 7, "existing data kept")
+	end)
+
+	t:test("createCharacter includes v2 fields", function()
+		local c = SaveSchema.createCharacter("x", "Archangel", "SSF")
+		expectEqual(c.bonusAttributePoints, 0)
+		expectEqual(c.bonusSkillPoints, 0)
+		expectEqual(type(c.skills), "table")
+	end)
+
 	t:test("migrate refuses data from a newer schema version", function()
 		expectError(function()
 			SaveSchema.migrate({ schemaVersion = SaveSchema.CURRENT_VERSION + 1 })

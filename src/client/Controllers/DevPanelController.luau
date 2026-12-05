@@ -2,6 +2,7 @@
 --[[
 	DevPanelController – STUDIO ONLY.
 	Small panel (top-left) with buttons that send whitelisted test commands to DevService.
+	M6: the button list scrolls (capped panel height) so it fits small screens.
 	Does nothing outside Studio, and nothing if the server did not create the DevCommand remote.
 ]]
 
@@ -13,7 +14,9 @@ local DevCommands = require(ReplicatedStorage.Shared.DevCommands)
 local HUDConfig = require(ReplicatedStorage.Shared.Config.HUD)
 
 local GUI_NAME = "ArmageddonDevPanel"
-local BUTTON_HEIGHT, PANEL_WIDTH, PADDING = 24, 180, 6
+local BUTTON_HEIGHT, PANEL_WIDTH, PADDING = 24, 190, 6
+local PANEL_HEIGHT_SCALE = 0.62 -- fraction of the screen height
+local HEADER_HEIGHT = 22
 local C = HUDConfig.Colors
 
 local DevPanelController = {}
@@ -27,8 +30,7 @@ local function build(remote: RemoteEvent): ScreenGui
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	panel.Position = UDim2.fromOffset(12, 64)
-	panel.AutomaticSize = Enum.AutomaticSize.Y
-	panel.Size = UDim2.fromOffset(PANEL_WIDTH, 0)
+	panel.Size = UDim2.new(0, PANEL_WIDTH, PANEL_HEIGHT_SCALE, 0)
 	panel.BackgroundColor3 = C.PanelDark
 	panel.BackgroundTransparency = 0.15
 	panel.BorderSizePixel = 0
@@ -42,17 +44,10 @@ local function build(remote: RemoteEvent): ScreenGui
 		(padding :: any)[side] = UDim.new(0, PADDING)
 	end
 	padding.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = panel
-
-	local buttons: { GuiObject } = {}
 
 	local header = Instance.new("TextButton")
 	header.Name = "Header"
-	header.LayoutOrder = 0
-	header.Size = UDim2.new(1, 0, 0, 22)
+	header.Size = UDim2.new(1, 0, 0, HEADER_HEIGHT)
 	header.BackgroundTransparency = 1
 	header.FontFace = HUDConfig.Fonts.Numbers
 	header.TextSize = 14
@@ -60,11 +55,28 @@ local function build(remote: RemoteEvent): ScreenGui
 	header.Text = "▼ DEV (Studio only)"
 	header.Parent = panel
 
+	local body = Instance.new("ScrollingFrame")
+	body.Name = "Body"
+	body.Position = UDim2.fromOffset(0, HEADER_HEIGHT + 4)
+	body.Size = UDim2.new(1, 0, 1, -(HEADER_HEIGHT + 4))
+	body.BackgroundTransparency = 1
+	body.BorderSizePixel = 0
+	body.ScrollBarThickness = 5
+	body.ScrollBarImageColor3 = C.GoldDim
+	body.CanvasSize = UDim2.new()
+	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	body.ScrollingDirection = Enum.ScrollingDirection.Y
+	body.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 4)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = body
+
 	for index, command in DevCommands do
 		local button = Instance.new("TextButton")
 		button.Name = command.id
 		button.LayoutOrder = index
-		button.Size = UDim2.new(1, 0, 0, BUTTON_HEIGHT)
+		button.Size = UDim2.new(1, -8, 0, BUTTON_HEIGHT)
 		button.BackgroundColor3 = C.Panel
 		button.BorderSizePixel = 0
 		button.FontFace = HUDConfig.Fonts.Body
@@ -72,18 +84,17 @@ local function build(remote: RemoteEvent): ScreenGui
 		button.TextColor3 = C.Text
 		button.Text = command.label
 		button.AutoButtonColor = true
-		button.Parent = panel
+		button.Parent = body
 		button.Activated:Connect(function()
 			remote:FireServer(command.id)
 		end)
-		table.insert(buttons, button)
 	end
 
 	-- Performance readout (client FPS + server enemy simulation numbers).
 	local statsLabel = Instance.new("TextLabel")
 	statsLabel.Name = "Stats"
 	statsLabel.LayoutOrder = #DevCommands + 1
-	statsLabel.Size = UDim2.new(1, 0, 0, 0)
+	statsLabel.Size = UDim2.new(1, -8, 0, 0)
 	statsLabel.AutomaticSize = Enum.AutomaticSize.Y
 	statsLabel.BackgroundTransparency = 1
 	statsLabel.FontFace = HUDConfig.Fonts.Body
@@ -92,8 +103,7 @@ local function build(remote: RemoteEvent): ScreenGui
 	statsLabel.TextXAlignment = Enum.TextXAlignment.Left
 	statsLabel.TextWrapped = true
 	statsLabel.Text = "..."
-	statsLabel.Parent = panel
-	table.insert(buttons, statsLabel)
+	statsLabel.Parent = body
 
 	local frames, windowStart = 0, os.clock()
 	RunService.RenderStepped:Connect(function()
@@ -122,9 +132,10 @@ local function build(remote: RemoteEvent): ScreenGui
 	header.Activated:Connect(function()
 		expanded = not expanded
 		header.Text = (if expanded then "▼" else "►") .. " DEV (Studio only)"
-		for _, button in buttons do
-			button.Visible = expanded
-		end
+		body.Visible = expanded
+		panel.Size = if expanded
+			then UDim2.new(0, PANEL_WIDTH, PANEL_HEIGHT_SCALE, 0)
+			else UDim2.fromOffset(PANEL_WIDTH, HEADER_HEIGHT + PADDING * 2)
 	end)
 
 	return gui

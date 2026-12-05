@@ -20,6 +20,9 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "EnemyBrain", spec = require("./EnemyBrain.spec") },
 	{ name = "SkillResolver", spec = require("./SkillResolver.spec") },
 	{ name = "TargetSelection", spec = require("./TargetSelection.spec") },
+	{ name = "Progression", spec = require("./Progression.spec") },
+	{ name = "CharacterStats", spec = require("./CharacterStats.spec") },
+	{ name = "EnemyScaling", spec = require("./EnemyScaling.spec") },
 }
 
 local t = TestKit.new()

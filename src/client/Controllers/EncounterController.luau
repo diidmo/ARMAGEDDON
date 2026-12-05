@@ -106,16 +106,20 @@ end
 local function refresh()
 	local state = getAttribute("State", "Waiting")
 	local wave = getAttribute("Wave", 0)
+	local monsterLevel = getAttribute("MonsterLevel", 1)
 	if state == "Active" then
 		title.Text = string.format("WAVE %d", wave)
-		subtitle.Text = string.format("Demons remaining: %d", getAttribute("Remaining", 0))
+		subtitle.Text =
+			string.format("Demons remaining: %d  ·  Monster level %d", getAttribute("Remaining", 0), monsterLevel)
 		if wave ~= lastWave and wave > 0 then
 			showBanner(string.format("WAVE %d", wave))
 		end
 	elseif state == "Countdown" then
 		local seconds = math.max(0, math.ceil(getAttribute("CountdownEnd", 0) - workspace:GetServerTimeNow()))
-		title.Text = if wave > 0 then string.format("WAVE %d CLEARED", wave) else "INFERNAL ARENA"
-		subtitle.Text = string.format("Wave %d begins in %d", wave + 1, seconds)
+		local cleared = wave >= getAttribute("StartWave", 1) -- a Studio test wave starts later
+		title.Text = if cleared then string.format("WAVE %d CLEARED", wave) else "INFERNAL ARENA"
+		local nextLevel = getAttribute("NextMonsterLevel", 1)
+		subtitle.Text = string.format("Wave %d (monster level %d) begins in %d", wave + 1, nextLevel, seconds)
 	elseif state == "Paused" then
 		title.Text = "INFERNAL ARENA"
 		subtitle.Text = "Waves paused (dev)"

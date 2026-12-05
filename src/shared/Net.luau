@@ -13,6 +13,9 @@
 	  BeamCast          server -> all     (casterUserId, castId, castSeq, skillId, splashRadius, beams: { { targetId, position, impactIn } })
 	  BeamImpact        server -> all     (castId, beamIndex, position: Vector3, splashRadius)
 	  BeamCancel        server -> all     (castId) pending strikes removed (caster died / encounter reset)
+	  AllocateAttribute client -> server  (attributeId: string, amount: number) validated + rate limited
+	  AllocateResult    server -> caller  (ok: boolean, reason: string?)
+	  LevelUp           server -> all     (userId, newLevel, levelsGained) one event per reward (aggregated)
 
 	Clients only ever send intent (CastRequest). Every server handler validates its arguments.
 	Dev-only remotes are NOT here (see DevService).
@@ -34,6 +37,9 @@ local EVENTS: { [string]: boolean } = {
 	BeamCancel = true,
 	EnemyEvents = true,
 	EnemySyncRequest = true,
+	AllocateAttribute = true,
+	AllocateResult = true,
+	LevelUp = true,
 }
 
 local UNRELIABLE_EVENTS: { [string]: boolean } = {

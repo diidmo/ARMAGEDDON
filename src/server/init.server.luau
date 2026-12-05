@@ -16,6 +16,7 @@ local SERVICE_ORDER = {
 	"CombatService",
 	"EnemyService",
 	"WaveService",
+	"ProgressionService", -- XP from eligible kills, attribute allocation (M6)
 	"TrainingDummyService", -- inert outside Studio
 	"DevService", -- inert outside Studio
 }

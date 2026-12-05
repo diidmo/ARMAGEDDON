@@ -17,7 +17,7 @@
 
 local SaveSchema = {}
 
-SaveSchema.CURRENT_VERSION = 1
+SaveSchema.CURRENT_VERSION = 2
 
 export type GameMode = "Trade" | "SSF"
 
@@ -37,7 +37,11 @@ export type CharacterData = {
 	attributes: Attributes,
 	unspentAttributePoints: number,
 	unspentSkillPoints: number,
-	skills: { [string]: number }, -- skillId -> invested points (Phase 2)
+	-- v2: points from future quests/campaign rewards, so earned points stay verifiable:
+	-- earned = (level - 1) × per-level points + bonus.
+	bonusAttributePoints: number,
+	bonusSkillPoints: number,
+	skills: { [string]: number }, -- future class skill-tree investments: nodeId/skillId -> points
 	inventory: { any }, -- items (Phase 3)
 	equipment: { [string]: any }, -- slot -> item (Phase 3)
 	currency: { [string]: number }, -- currencyId -> amount (Phase 7)
@@ -55,7 +59,18 @@ export type Profile = {
 local VALID_GAME_MODES: { [string]: boolean } = { Trade = true, SSF = true }
 
 -- MIGRATIONS[v] upgrades a profile from version v to v + 1.
-local MIGRATIONS: { [number]: (any) -> any } = {}
+local MIGRATIONS: { [number]: (any) -> any } = {
+	-- v1 -> v2 (M6): bonus point counters for future quest/campaign rewards.
+	[1] = function(data)
+		for _, character in data.characters or {} do
+			character.bonusAttributePoints = character.bonusAttributePoints or 0
+			character.bonusSkillPoints = character.bonusSkillPoints or 0
+			character.skills = character.skills or {}
+		end
+		data.schemaVersion = 2
+		return data
+	end,
+}
 
 function SaveSchema.createDefaultProfile(): Profile
 	return {
@@ -80,6 +95,8 @@ function SaveSchema.createCharacter(id: string, classId: string, gameMode: GameM
 		attributes = { strength = 0, dexterity = 0, intelligence = 0, vitality = 0 },
 		unspentAttributePoints = 0,
 		unspentSkillPoints = 0,
+		bonusAttributePoints = 0,
+		bonusSkillPoints = 0,
 		skills = {},
 		inventory = {},
 		equipment = {},

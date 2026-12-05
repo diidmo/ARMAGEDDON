@@ -25,6 +25,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ArenaConfig = require(ReplicatedStorage.Shared.Config.Arena)
+local EnemiesConfig = require(ReplicatedStorage.Shared.Config.Enemies)
+local EnemyScaling = require(ReplicatedStorage.Shared.Util.EnemyScaling)
 local WaveMath = require(ReplicatedStorage.Shared.Util.WaveMath)
 local ArenaService = require(script.Parent.ArenaService)
 local BeamService = require(script.Parent.BeamService)
@@ -45,6 +47,11 @@ local queued = 0 -- wave enemies not spawned yet
 local countdownEnd = 0
 local nextSpawnAt = 0
 local hasRun = false -- true once a wave has started (for RestartDelay vs FirstWaveDelay)
+local startWaveOffset = 0 -- Studio test: the next started wave is startWaveOffset + 1
+
+local function monsterLevelFor(waveNumber: number): number
+	return EnemyScaling.clampLevel(EnemiesConfig.Scaling, waveNumber * WAVES.MonsterLevelPerWave)
+end
 
 local function anyPlayerAlive(): boolean
 	for _, player in Players:GetPlayers() do
@@ -65,6 +72,9 @@ local function publish()
 	stateObject:SetAttribute("Remaining", if state == "Active" then remaining() else 0)
 	stateObject:SetAttribute("Total", total)
 	stateObject:SetAttribute("CountdownEnd", countdownEnd)
+	stateObject:SetAttribute("MonsterLevel", monsterLevelFor(math.max(wave, startWaveOffset + 1)))
+	stateObject:SetAttribute("NextMonsterLevel", monsterLevelFor(wave + 1))
+	stateObject:SetAttribute("StartWave", startWaveOffset + 1)
 end
 
 local function startCountdown(delay: number)
@@ -76,7 +86,7 @@ end
 local function reset(newState: string)
 	BeamService.CancelAll() -- pending strikes never leak into the reset encounter
 	EnemyService.Clear(TAG, "Reset")
-	wave, total, queued = 0, 0, 0
+	wave, total, queued = startWaveOffset, 0, 0
 	state = newState
 	countdownEnd = 0
 	publish()
@@ -106,7 +116,8 @@ local function spawnBatch(now: number)
 	)
 	for _ = 1, allowance do
 		local x, z = ArenaService.PickSpawnPosition()
-		if EnemyService.Spawn(WAVES.EnemyId, x, z, TAG) then
+		local options = { level = monsterLevelFor(wave), xpEligible = WAVES.AwardExperience }
+		if EnemyService.Spawn(WAVES.EnemyId, x, z, TAG, options) then
 			queued -= 1
 		end
 	end
@@ -159,8 +170,28 @@ function WaveService.Start()
 	RunService.Heartbeat:Connect(onHeartbeat)
 end
 
+-- Monster level of the current (or next) wave; dev-spawned enemies use it too.
+function WaveService.GetMonsterLevel(): number
+	return monsterLevelFor(math.max(wave, startWaveOffset + 1))
+end
+
+--[[
+	Studio test: restart the encounter so the next wave is `waveNumber` (monster level follows).
+	The offset stays until "Restart Encounter" or another test wave; a death reset also returns
+	to this test wave (keeps higher-level testing convenient).
+]]
+function WaveService.SetTestWave(waveNumber: number)
+	startWaveOffset = math.clamp(math.floor(waveNumber), 1, EnemiesConfig.Scaling.MaxLevel) - 1
+	reset("Waiting")
+	hasRun = false
+	if anyPlayerAlive() then
+		startCountdown(WAVES.FirstWaveDelay)
+	end
+end
+
 -- Dev: removes wave enemies and starts again from wave 1 (after FirstWaveDelay).
 function WaveService.Restart()
+	startWaveOffset = 0
 	reset("Waiting")
 	hasRun = false
 	if anyPlayerAlive() then

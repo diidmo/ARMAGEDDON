@@ -58,6 +58,10 @@ return table.freeze({
 		BaseEnemies = 5, -- wave 1
 		EnemiesPerWave = 5, -- added per wave (wave 10 = 50)
 		EnemyId = "LesserDemon",
+		-- [Preliminary prototype rule] monster level = wave number × MonsterLevelPerWave
+		-- (clamped to Config/Enemies.Scaling). Wave enemies award XP; enemy count is unchanged.
+		MonsterLevelPerWave = 1,
+		AwardExperience = true,
 		FirstWaveDelay = 5, -- seconds after a player is in the arena
 		WaveDelay = 6, -- seconds between a cleared wave and the next
 		RestartDelay = 3, -- seconds after a respawn before wave 1 restarts

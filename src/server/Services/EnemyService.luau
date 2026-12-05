@@ -9,7 +9,7 @@
 	- A spatial grid of living enemies serves separation queries.
 	- Networking (see Shared/Net):
 	    EnemyEvents (reliable, one batched FireAllClients per frame at most):
-	      { "S", id, typeId, x, z, yaw, health, maxHealth, state, stateElapsed }   spawn / upsert
+	      { "S", id, typeId, x, z, yaw, health, maxHealth, state, stateElapsed, level } spawn / upsert
 	      { "D", id, reason }                                                     despawn
 	      { "H", id, health }                                                     health changed
 	      { "A", id, attackX, attackZ, attackRadius, windup }                     attack telegraph
@@ -28,6 +28,7 @@ local ArenaConfig = require(ReplicatedStorage.Shared.Config.Arena)
 local EnemiesConfig = require(ReplicatedStorage.Shared.Config.Enemies)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DamageMath = require(ReplicatedStorage.Shared.Util.DamageMath)
+local EnemyScaling = require(ReplicatedStorage.Shared.Util.EnemyScaling)
 local EnemySnapshot = require(ReplicatedStorage.Shared.Util.EnemySnapshot)
 local RateLimiter = require(ReplicatedStorage.Shared.Util.RateLimiter)
 local SpatialGrid = require(ReplicatedStorage.Shared.Util.SpatialGrid)
@@ -48,6 +49,12 @@ type Record = {
 	brain: EnemyBrain.Enemy,
 	target: TargetRegistry.Target,
 	health: number,
+	maxHealth: number,
+	damageMin: number,
+	damageMax: number,
+	level: number,
+	xpEligible: boolean,
+	killer: Player?, -- player who landed the killing blow
 	alive: boolean,
 	tag: string,
 	centerY: number,
@@ -60,7 +67,12 @@ type Record = {
 
 type PlayerSample = { player: Player, x: number, z: number }
 
-export type RemovedCallback = (id: number, tag: string, reason: string) -> ()
+-- Passed to OnRemoved callbacks. killer is set only for reason "Killed" by a player.
+export type RemovedInfo = { level: number, xpEligible: boolean, killer: Player?, typeId: string }
+export type RemovedCallback = (id: number, tag: string, reason: string, info: RemovedInfo) -> ()
+
+-- Options for Spawn(): monster level (scales health/damage) and XP eligibility.
+export type SpawnOptions = { level: number?, xpEligible: boolean? }
 
 local EnemyService = {}
 
@@ -99,9 +111,10 @@ local function spawnMessage(record: Record): { any }
 		brain.z,
 		brain.yaw,
 		record.health,
-		record.def.maxHealth,
+		record.maxHealth,
 		brain.state,
 		brain.stateElapsed,
+		record.level,
 	}
 end
 
@@ -161,7 +174,6 @@ local function onAttackImpact(enemy: EnemyBrain.Enemy, attackX: number, attackZ:
 	if not record or not record.alive then
 		return
 	end
-	local damage = record.def.damage
 	-- Re-sample: a player may have died or moved since the start of this tick.
 	for _, player in Players:GetPlayers() do
 		if CharacterService.IsAlive(player) then
@@ -170,7 +182,7 @@ local function onAttackImpact(enemy: EnemyBrain.Enemy, attackX: number, attackZ:
 			if root and root:IsA("BasePart") then
 				local p = root.Position
 				if EnemyBrain.isInsideAttack(attackX, attackZ, radius, p.X, p.Z, SIM.PlayerHitRadius) then
-					local amount = DamageMath.rollInteger(damage.min, damage.max, rng:NextNumber())
+					local amount = DamageMath.rollInteger(record.damageMin, record.damageMax, rng:NextNumber())
 					CharacterService.ApplyDamage(player, amount)
 				end
 			end
@@ -207,8 +219,14 @@ local function remove(record: Record, reason: string)
 	countByTag[record.tag] = math.max(0, (countByTag[record.tag] or 0) - 1)
 
 	queue({ "D", record.id, reason })
+	local info: RemovedInfo = {
+		level = record.level,
+		xpEligible = record.xpEligible,
+		killer = if reason == "Killed" then record.killer else nil,
+		typeId = record.typeId,
+	}
 	for _, callback in removedCallbacks do
-		local ok, err = pcall(callback, record.id, record.tag, reason)
+		local ok, err = pcall(callback, record.id, record.tag, reason, info)
 		if not ok then
 			warn("[EnemyService] removed callback error: " .. tostring(err))
 		end
@@ -349,9 +367,11 @@ end
 
 --[[
 	Spawns an enemy of typeId at (x, z) on the arena floor. tag groups enemies (e.g. "Wave",
-	"Dev") for counting and clearing. Returns the enemy id, or nil at the MaxEnemies cap.
+	"Dev") for counting and clearing. options.level scales health/damage (Config Enemies.Scaling);
+	options.xpEligible marks it as an XP source (default false – explicit opt-in).
+	Returns the enemy id, or nil at the MaxEnemies cap.
 ]]
-function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string): number?
+function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string, options: SpawnOptions?): number?
 	local def = EnemiesConfig.Definitions[typeId]
 	assert(def, "Unknown enemy type: " .. typeId)
 	if #list >= SIM.MaxEnemies then
@@ -363,6 +383,10 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string): 
 	local yaw = EnemyBrain.yawFromDirection(-x, -z)
 	local brain = EnemyBrain.new(id, def, x, z, yaw)
 	local centerY = ArenaConfig.FloorY + def.height / 2
+	local scaling = EnemiesConfig.Scaling
+	local level = EnemyScaling.clampLevel(scaling, if options then options.level else def.level)
+	local maxHealth = EnemyScaling.health(scaling, def.maxHealth, level)
+	local damageMin, damageMax = EnemyScaling.damage(scaling, def.damage.min, def.damage.max, level)
 
 	local record: Record
 	local target: TargetRegistry.Target = {
@@ -383,7 +407,8 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string): 
 			local before = record.health
 			record.health = math.max(0, before - info.amount)
 			if record.health <= 0 then
-				remove(record, "Killed")
+				record.killer = info.sourcePlayer
+				remove(record, "Killed") -- guarded: runs once, so XP is awarded once
 				return { applied = before, killed = true }
 			end
 			queue({ "H", id, record.health })
@@ -396,7 +421,13 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string): 
 		def = def,
 		brain = brain,
 		target = target,
-		health = def.maxHealth,
+		health = maxHealth,
+		maxHealth = maxHealth,
+		damageMin = damageMin,
+		damageMax = damageMax,
+		level = level,
+		xpEligible = if options and options.xpEligible ~= nil then options.xpEligible else false,
+		killer = nil,
 		alive = true,
 		tag = tag,
 		centerY = centerY,
