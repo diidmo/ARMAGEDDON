@@ -1,0 +1,40 @@
+--!strict
+--[[
+	Server bootstrap.
+	Requires services in a fixed order, calls every Init() first, then every Start().
+	Add new services to SERVICE_ORDER only when a milestone needs them.
+]]
+
+local Services = script:WaitForChild("Services")
+
+local SERVICE_ORDER = {
+	"PlayerDataService",
+}
+
+type Service = {
+	Init: (() -> ())?,
+	Start: (() -> ())?,
+}
+
+local loaded: { { name: string, module: Service } } = {}
+
+for _, name in SERVICE_ORDER do
+	local moduleScript = Services:FindFirstChild(name)
+	assert(moduleScript and moduleScript:IsA("ModuleScript"), "Missing service module: " .. name)
+	table.insert(loaded, { name = name, module = require(moduleScript) :: any })
+end
+
+for _, entry in loaded do
+	if entry.module.Init then
+		entry.module.Init()
+	end
+end
+
+for _, entry in loaded do
+	if entry.module.Start then
+		entry.module.Start()
+	end
+	print("[ARMAGEDDON] Service started: " .. entry.name)
+end
+
+print(string.format("[ARMAGEDDON] Server ready (%d services)", #loaded))

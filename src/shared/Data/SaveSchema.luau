@@ -1,0 +1,135 @@
+--!strict
+--[[
+	SaveSchema
+	Versioned player profile format and migrations.
+
+	Phase 1: profiles live in memory only (no DataStore). The schema is versioned now so that
+	persistence can be added later without breaking existing data.
+
+	Pure module: no Roblox services, so it can be unit-tested with Lune.
+
+	Adding a new version:
+	  1. Increase CURRENT_VERSION.
+	  2. Add MIGRATIONS[oldVersion] = function(data) ... return data end (transforms old -> old + 1).
+	  3. Update the types and createDefaultProfile/createCharacter.
+	  4. Add tests in tests/SaveSchema.spec.luau.
+]]
+
+local SaveSchema = {}
+
+SaveSchema.CURRENT_VERSION = 1
+
+export type GameMode = "Trade" | "SSF"
+
+export type Attributes = {
+	strength: number,
+	dexterity: number,
+	intelligence: number,
+	vitality: number,
+}
+
+export type CharacterData = {
+	id: string,
+	classId: string,
+	gameMode: GameMode,
+	level: number,
+	experience: number,
+	attributes: Attributes,
+	unspentAttributePoints: number,
+	unspentSkillPoints: number,
+	skills: { [string]: number }, -- skillId -> invested points (Phase 2)
+	inventory: { any }, -- items (Phase 3)
+	equipment: { [string]: any }, -- slot -> item (Phase 3)
+	currency: { [string]: number }, -- currencyId -> amount (Phase 7)
+	campaign: { [string]: any }, -- campaign progression (Phase 5)
+	abyss: { [string]: any }, -- Abyss progression (Phase 6)
+}
+
+export type Profile = {
+	schemaVersion: number,
+	characters: { [string]: CharacterData },
+	activeCharacterId: string?,
+	stash: { Trade: { any }, SSF: { any } }, -- stashes are separated per game mode
+}
+
+local VALID_GAME_MODES: { [string]: boolean } = { Trade = true, SSF = true }
+
+-- MIGRATIONS[v] upgrades a profile from version v to v + 1.
+local MIGRATIONS: { [number]: (any) -> any } = {}
+
+function SaveSchema.createDefaultProfile(): Profile
+	return {
+		schemaVersion = SaveSchema.CURRENT_VERSION,
+		characters = {},
+		activeCharacterId = nil,
+		stash = { Trade = {}, SSF = {} },
+	}
+end
+
+function SaveSchema.createCharacter(id: string, classId: string, gameMode: GameMode): CharacterData
+	assert(type(id) == "string" and #id > 0, "character id must be a non-empty string")
+	assert(type(classId) == "string" and #classId > 0, "classId must be a non-empty string")
+	assert(VALID_GAME_MODES[gameMode], "invalid game mode")
+
+	return {
+		id = id,
+		classId = classId,
+		gameMode = gameMode,
+		level = 1,
+		experience = 0,
+		attributes = { strength = 0, dexterity = 0, intelligence = 0, vitality = 0 },
+		unspentAttributePoints = 0,
+		unspentSkillPoints = 0,
+		skills = {},
+		inventory = {},
+		equipment = {},
+		currency = {},
+		campaign = {},
+		abyss = {},
+	}
+end
+
+--[[
+	Upgrades raw stored data to CURRENT_VERSION.
+	- nil -> fresh default profile.
+	- Data from a NEWER version raises an error: it must never be downgraded or overwritten.
+	Returns the migrated profile (may be the same table).
+]]
+function SaveSchema.migrate(raw: any): Profile
+	if raw == nil then
+		return SaveSchema.createDefaultProfile()
+	end
+
+	assert(type(raw) == "table", "profile data must be a table")
+	local version = raw.schemaVersion
+	assert(
+		type(version) == "number" and version >= 1 and version % 1 == 0,
+		"profile schemaVersion must be a positive integer"
+	)
+
+	if version > SaveSchema.CURRENT_VERSION then
+		error(
+			string.format(
+				"profile schemaVersion %d is newer than supported version %d; refusing to load",
+				version,
+				SaveSchema.CURRENT_VERSION
+			)
+		)
+	end
+
+	local data = raw
+	while data.schemaVersion < SaveSchema.CURRENT_VERSION do
+		local from = data.schemaVersion
+		local step = MIGRATIONS[from]
+		assert(step ~= nil, string.format("missing migration from schemaVersion %d", from))
+		data = step(data)
+		assert(data.schemaVersion == from + 1, string.format("migration from %d did not bump schemaVersion", from))
+	end
+
+	return data :: Profile
+end
+
+-- Exposed for tests only.
+SaveSchema._migrations = MIGRATIONS
+
+return SaveSchema

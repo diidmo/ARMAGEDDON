@@ -1,0 +1,32 @@
+# ARMAGEDDON – Roadmap
+
+Rule: build a small, functional vertical slice before expanding. Stop after each milestone for verification.
+
+## Phase 1 – Core Prototype (current)
+
+Goal: prove that movement, combat and enemy interactions feel good, with one class in a small arena.
+
+| # | Milestone | Status | Acceptance criteria |
+|---|---|---|---|
+| M0 | Project setup and documentation | ✅ Done (awaiting local verification) | Repo structure, docs, Rojo config, toolchain config, CI, unit tests. `rojo serve` syncs into Studio; Play shows bootstrap logs with zero errors. |
+| M1 | Isometric camera, movement, aiming | ⬜ | Fixed configurable camera (pitch, yaw, distance, FOV, zoom limits, smoothing) follows smoothly; W moves up-screen; no camera rotation; ground aim point within 1 stud of cursor on flat ground; character faces aim while casting. |
+| M2 | Health, mana, HUD | ⬜ | Server-owned HP/mana with regen; client changes have no effect; HUD bars update; death respawns at arena spawn with 0% XP loss. |
+| M3 | Holy Bolt projectile combat | ⬜ | Hold LMB casts continuously per cast speed, cooldown and mana; local visual same frame; server rejects invalid/spammed casts; swept collision hits first enemy; expires at max range. |
+| M4 | Lesser Demon | ⬜ | Waves spawn; chase nearest player with separation; telegraphed melee (~0.5 s wind-up) that can be avoided; death and pooling; reliable spawn/despawn + unreliable snapshots; late-join sync; no ghosts. |
+| M5 | Flame of Judgment | ⬜ | Ground telegraph; after delay damages all enemies inside radius and none outside; target clamped to max range. |
+| M6 | XP and leveling | ⬜ | XP to the damaging player; level-up grants +3 attribute points, +1 skill point, small HP/mana increase; level-up effect; unit tests for curve and penalty. |
+| M7 | Dodge and Infernal Imp | ⬜ | Space dash with configurable distance/cooldown, server-validated, no i-frames by default; Imp keeps distance and fires dodgeable projectiles. |
+| M8 | Basic boss: The Gatekeeper | ⬜ | Telegraphed melee and AoE attacks; boss health bar; defeat ends the encounter. |
+| M9 | Combat feedback, VFX, audio | ⬜ | Batched damage numbers, enemy HP bars, hit flash, placeholder sounds, hotbar cooldown sweep, arena dark-fantasy look (dark stone, crimson light, infernal crystals, portals). |
+| M10 | Performance, security, playtesting | ⬜ | 25/50/100 enemy measurements recorded in DEVELOPMENT.md (optional 200/300 dev stress test); remote abuse checks; full playtest checklist passes. |
+
+## Later phases (from GDD, not started)
+
+- **Phase 2 – Character Systems:** class selection, attribute allocation, derived stats, skill points/allocation, active skill system, cooldowns, mana costs, initial class abilities.
+- **Phase 3 – Loot and Equipment:** base items, rarity, affixes, generation, drops, inventory, equipment, tooltips, equipment stats.
+- **Phase 4 – Combat Expansion:** more abilities, crits, resistances, defenses, status effects, projectile behaviors, minions, elites, boss mechanics.
+- **Phase 5 – Campaign:** Celestial Sanctuary, zones, four acts, bosses, rewards, endgame unlock.
+- **Phase 6 – The Abyss:** procedural nodes, map, instances, depth scaling, persistence, encounter types, bosses, failure/retry, rewards.
+- **Phase 7 – Crafting and Economy:** currency, vendors, stash, crafting, trading, SSF restrictions, secure transactions.
+- **Phase 8 – Multiplayer and Persistence:** parties, scaling, loot distribution, DataStore saving, validation, migration, disconnects, exploit testing. (Multiplayer-compatible architecture is considered from Phase 1.)
+- **Phase 9 – Polish and Release:** animations, SFX, VFX, final UI, optimization, balance, bugs, accessibility, cosmetics, monetization.

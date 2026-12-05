@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # Keep in sync with rokit.toml
+      ROJO_VERSION: 7.7.1
+      LUNE_VERSION: 0.10.4
+      STYLUA_VERSION: 2.0.2
+      SELENE_VERSION: 0.28.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          mkdir -p "$HOME/bin"
+          cd "$HOME/bin"
+          dl() { curl -fsSL -o tool.zip "$1" && unzip -o -q tool.zip && rm tool.zip; }
+          dl "https://github.com/rojo-rbx/rojo/releases/download/v${ROJO_VERSION}/rojo-${ROJO_VERSION}-linux-x86_64.zip"
+          dl "https://github.com/lune-org/lune/releases/download/v${LUNE_VERSION}/lune-${LUNE_VERSION}-linux-x86_64.zip"
+          dl "https://github.com/JohnnyMorganz/StyLua/releases/download/v${STYLUA_VERSION}/stylua-linux-x86_64.zip"
+          dl "https://github.com/Kampfkarren/selene/releases/download/${SELENE_VERSION}/selene-${SELENE_VERSION}-linux.zip"
+          chmod +x rojo lune stylua selene
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Format check (StyLua)
+        run: stylua --check src tests
+
+      - name: Lint (Selene)
+        run: selene src
+
+      - name: Unit tests (Lune)
+        run: lune run tests/run
+
+      - name: Build place (Rojo)
+        run: rojo build default.project.json --output build/ARMAGEDDON.rbxl

@@ -1,0 +1,11 @@
+# Changelog
+
+All significant changes. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
+
+## [Unreleased]
+
+### Added
+- M0: project structure, Rojo configuration, toolchain configuration (Rokit, StyLua, Selene, Luau strict mode).
+- M0: server and client bootstrap; in-memory `PlayerDataService`; versioned save schema v1 with migrations.
+- M0: Lune unit test runner and SaveSchema tests; GitHub Actions CI.
+- M0: documentation – GAME_DESIGN, TECHNICAL_DESIGN, ROADMAP, DEVELOPMENT, BALANCE, CLAUDE.md, README.

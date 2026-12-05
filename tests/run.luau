@@ -1,0 +1,31 @@
+--!strict
+--[[
+	Lune test runner. Run from the repository root:
+	    lune run tests/run
+	Add new spec files to SPECS. Exits with code 1 if any test fails.
+]]
+
+local process = require("@lune/process")
+local TestKit = require("./TestKit")
+
+local SPECS: { { name: string, spec: (any) -> () } } = {
+	{ name = "SaveSchema", spec = require("./SaveSchema.spec") },
+}
+
+local t = TestKit.new()
+
+for _, entry in SPECS do
+	print(entry.name)
+	t.suite = entry.name
+	entry.spec(t)
+end
+
+print(string.format("\n%d passed, %d failed", t.passed, t.failed))
+
+if t.failed > 0 then
+	print("\nFailures:")
+	for _, failure in t.failures do
+		print("  " .. failure)
+	end
+	process.exit(1)
+end

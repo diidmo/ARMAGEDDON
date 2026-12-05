@@ -1,0 +1,17 @@
+# Roblox place files (the repo is the source of truth; places are local only)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm
+*.rbxmx
+
+# Generated
+sourcemap.json
+roblox.yml
+build/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
