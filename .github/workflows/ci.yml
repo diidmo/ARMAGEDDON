@@ -14,7 +14,7 @@ jobs:
       STYLUA_VERSION: 2.0.2
       SELENE_VERSION: 0.28.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install tools
         run: |
@@ -38,4 +38,6 @@ jobs:
         run: lune run tests/run
 
       - name: Build place (Rojo)
-        run: rojo build default.project.json --output build/ARMAGEDDON.rbxl
+        run: |
+          mkdir -p build
+          rojo build default.project.json --output build/ARMAGEDDON.rbxl
