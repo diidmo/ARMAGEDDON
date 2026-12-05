@@ -10,10 +10,13 @@ local Players = game:GetService("Players")
 local Controllers = script:WaitForChild("Controllers")
 
 local CONTROLLER_ORDER: { string } = {
+	"InputController",
 	"CameraController",
 	"MovementController",
 	"AimController",
 	"HUDController",
+	"EffectsController",
+	"SkillController",
 	"DevPanelController", -- inert outside Studio
 }
 

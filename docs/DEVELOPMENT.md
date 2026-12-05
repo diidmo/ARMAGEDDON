@@ -3,9 +3,8 @@
 ## Current status
 
 - **Phase:** 1 – Core Prototype
-- **Milestone:** M2 implemented, CI green, **awaiting Studio verification by the project owner**. M3 not started (requires approval).
-- **M0:** approved 2026-12-05.
-- **M1:** conditionally approved 2026-12-05 (9/10 Studio tests passed). The failing chat-movement test is fixed in M2 and must be re-verified.
+- **Milestone:** M3 (Holy Bolt and combat foundation) in progress.
+- **M0, M1, M2:** approved by the owner (M2: all 16 Studio tests passed, including the M1 chat re-test).
 
 ## Completed work
 
@@ -49,7 +48,7 @@
 | 2026-12-05 | M1: StyLua, Selene, Lune (SaveSchema + IsoMath tests), `rojo build` | GitHub Actions CI | **Passed** – 18/18 tests, 0 lint errors, format clean, place builds |
 | 2026-12-05 | M1 camera/movement/aim in Studio | Owner | **9/10 passed**; chat movement test failed (fixed in M2) |
 | 2026-12-05 | M2: StyLua, Selene, Lune (29 tests: SaveSchema, IsoMath, ResourcePool), `rojo build` | GitHub Actions CI | **Passed** (first run failed on one formatting line; fixed) |
-| 2026-12-05 | M2 resources/HUD/dev panel + M1 chat re-test in Studio | Owner | **Pending** |
+| 2026-12-05 | M2 resources/HUD/dev panel + M1 chat re-test in Studio | Owner | **Passed** – 16/16 |
 
 ## Known issues
 

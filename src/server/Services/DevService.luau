@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local DevCommands = require(ReplicatedStorage.Shared.DevCommands)
 local CharacterService = require(script.Parent.CharacterService)
+local TrainingDummyService = require(script.Parent.TrainingDummyService)
 
 local REMOTE_FOLDER_NAME = "DevRemotes"
 local REMOTE_NAME = "DevCommand"
@@ -43,6 +44,9 @@ local HANDLERS: { [string]: (Player) -> () } = {
 	end,
 	RestoreFull = function(player)
 		CharacterService.RestoreFull(player)
+	end,
+	ResetDummies = function()
+		TrainingDummyService.ResetAll()
 	end,
 }
 

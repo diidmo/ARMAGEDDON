@@ -10,6 +10,9 @@ local Services = script:WaitForChild("Services")
 local SERVICE_ORDER = {
 	"PlayerDataService",
 	"CharacterService",
+	"ProjectileService",
+	"CombatService",
+	"TrainingDummyService", -- inert outside Studio
 	"DevService", -- inert outside Studio
 }
 

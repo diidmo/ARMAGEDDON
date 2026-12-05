@@ -1,0 +1,55 @@
+--!strict
+--[[
+	Net – every gameplay RemoteEvent is declared here.
+	Server: Net.event(name) creates the remote on first use (services call it in Init).
+	Client: Net.event(name) waits for the server-created remote.
+
+	Direction and payloads:
+	  CastRequest       client -> server  (skillId: string, aimPoint: Vector3, castSeq: number)
+	  CastRejected      server -> caster  (castSeq: number, reason: string)
+	  ProjectileSpawned server -> all     (id, ownerUserId, castSeq, skillId, origin: Vector3, direction: Vector3, speed, maxDistance)
+	  ProjectileEnded   server -> all     (id, position: Vector3, reason: "Hit" | "Blocked" | "Expired")
+	  DamageDealt       server -> all     (targetId, position: Vector3, amount, isCrit, damageType)
+
+	Clients only ever send intent (CastRequest). Every server handler validates its arguments.
+	Dev-only remotes are NOT here (see DevService).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local FOLDER_NAME = "Remotes"
+
+local EVENTS: { [string]: boolean } = {
+	CastRequest = true,
+	CastRejected = true,
+	ProjectileSpawned = true,
+	ProjectileEnded = true,
+	DamageDealt = true,
+}
+
+local Net = {}
+
+function Net.event(name: string): RemoteEvent
+	assert(EVENTS[name], "Unknown remote event: " .. name)
+
+	if RunService:IsServer() then
+		local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+		if not folder then
+			folder = Instance.new("Folder")
+			folder.Name = FOLDER_NAME
+			folder.Parent = ReplicatedStorage
+		end
+		local remote = (folder :: Instance):FindFirstChild(name)
+		if not remote then
+			remote = Instance.new("RemoteEvent")
+			remote.Name = name
+			remote.Parent = folder
+		end
+		return remote :: RemoteEvent
+	end
+
+	return ReplicatedStorage:WaitForChild(FOLDER_NAME):WaitForChild(name) :: RemoteEvent
+end
+
+return Net

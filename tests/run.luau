@@ -12,6 +12,9 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "SaveSchema", spec = require("./SaveSchema.spec") },
 	{ name = "IsoMath", spec = require("./IsoMath.spec") },
 	{ name = "ResourcePool", spec = require("./ResourcePool.spec") },
+	{ name = "DamageMath", spec = require("./DamageMath.spec") },
+	{ name = "CastMath", spec = require("./CastMath.spec") },
+	{ name = "RateLimiter", spec = require("./RateLimiter.spec") },
 }
 
 local t = TestKit.new()

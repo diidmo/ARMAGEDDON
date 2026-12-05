@@ -50,6 +50,10 @@ local deathFrame: Frame
 local deathTimerText: TextLabel
 local uiScales: { UIScale } = {}
 local slotOverlays: { [string]: Frame } = {}
+type SlotParts = { stroke: UIStroke, icon: TextLabel, unavailable: Frame, baseStrokeColor: Color3 }
+local slotParts: { [string]: SlotParts } = {}
+local FLASH_COLOR = Color3.fromRGB(230, 50, 50)
+local FLASH_SECONDS = 0.18
 
 -- Instance helper ------------------------------------------------------------------------------
 
@@ -196,6 +200,30 @@ local function buildSlot(slot: any, order: number): Frame
 	}, { corner(UDim.new(0, 6)) })
 	slotOverlays[slot.key] = overlay
 
+	-- Tint shown when the skill cannot be used (not enough mana or dead).
+	local unavailable = create("Frame", {
+		Name = "Unavailable",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.ManaDark,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 4,
+	}, { corner(UDim.new(0, 6)) })
+	local baseStrokeColor = if hasSkill then C.Gold else C.GoldDim
+	local slotStroke = stroke(baseStrokeColor, 1.5, if hasSkill then 0 else 0.3)
+	local icon = label({
+		Name = "Icon",
+		Size = UDim2.fromScale(1, 1),
+		Text = if hasSkill then slot.icon else "+",
+		TextColor3 = if hasSkill then slot.iconColor or C.Text else C.SlotEmptyIcon,
+		FontFace = F.Numbers,
+		TextSize = if hasSkill then 30 else 24,
+		ZIndex = 2,
+	})
+	slotParts[slot.key] =
+		{ stroke = slotStroke, icon = icon, unavailable = unavailable, baseStrokeColor = baseStrokeColor }
+
 	local box = create("Frame", {
 		Name = "Box",
 		Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE),
@@ -203,17 +231,10 @@ local function buildSlot(slot: any, order: number): Frame
 		BorderSizePixel = 0,
 	}, {
 		corner(UDim.new(0, 6)),
-		stroke(if hasSkill then C.Gold else C.GoldDim, 1.5, if hasSkill then 0 else 0.3),
-		label({
-			Name = "Icon",
-			Size = UDim2.fromScale(1, 1),
-			Text = if hasSkill then slot.icon else "+",
-			TextColor3 = if hasSkill then slot.iconColor or C.Text else C.SlotEmptyIcon,
-			FontFace = F.Numbers,
-			TextSize = if hasSkill then 30 else 24,
-			ZIndex = 2,
-		}),
+		slotStroke,
+		icon,
 		overlay,
+		unavailable,
 	})
 
 	return create("Frame", {
@@ -522,6 +543,29 @@ function HUDController.SetSlotCooldown(slotKey: string, fraction: number)
 	local f = IsoMath.clamp(fraction, 0, 1)
 	overlay.Visible = f > 0
 	overlay.Size = UDim2.fromScale(1, f)
+end
+
+-- Dims the slot (blue tint) when the skill cannot be used: not enough mana or dead.
+function HUDController.SetSlotUnavailable(slotKey: string, unavailable: boolean)
+	local parts = slotParts[slotKey]
+	if parts and parts.unavailable.Visible ~= unavailable then
+		parts.unavailable.Visible = unavailable
+		parts.icon.TextTransparency = if unavailable then 0.45 else 0
+	end
+end
+
+-- Brief red border flash: a cast was refused (e.g. not enough mana).
+function HUDController.FlashSlot(slotKey: string)
+	local parts = slotParts[slotKey]
+	if not parts then
+		return
+	end
+	parts.stroke.Color = FLASH_COLOR
+	parts.stroke.Thickness = 3
+	task.delay(FLASH_SECONDS, function()
+		parts.stroke.Color = parts.baseStrokeColor
+		parts.stroke.Thickness = 1.5
+	end)
 end
 
 return HUDController

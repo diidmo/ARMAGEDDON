@@ -1,0 +1,105 @@
+--!strict
+--[[
+	InputController – the single owner of raw keyboard/mouse input state.
+	Other controllers ask it questions (IsKeyHeld, IsActionHeld, IsTyping) instead of
+	listening to UserInputService themselves, so input rules are consistent everywhere.
+
+	Rules (moved here from MovementController's M2 chat fix):
+	  1. A key/button only counts if it was pressed while NOT captured by UI or a text box
+	     (gameProcessed = false). Clicking HUD buttons or typing never casts or moves.
+	  2. While the Roblox chat bar or any TextBox is focused, everything reads as released and
+	     held state is cleared.
+	  3. Held state is cleared when a text box gains focus or the game window loses focus.
+	  4. IsKeyDown / IsMouseButtonPressed are checked too, guarding against a missed release.
+	A cleared key or button must be pressed again, so input can never get stuck.
+]]
+
+local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
+local UserInputService = game:GetService("UserInputService")
+
+local RENDER_STEP_NAME = "ArmageddonInput"
+-- Before MovementController (Input + 1) and SkillController.
+local RENDER_PRIORITY = Enum.RenderPriority.Input.Value
+
+-- Mouse actions. Keyboard skill keys (Q/E/R/F) are added with their skills.
+local ACTION_BUTTONS: { [string]: Enum.UserInputType } = {
+	PrimarySkill = Enum.UserInputType.MouseButton1, -- LMB
+	SecondarySkill = Enum.UserInputType.MouseButton2, -- RMB (Flame of Judgment, M5)
+}
+
+local InputController = {}
+
+local pressedKeys: { [Enum.KeyCode]: boolean } = {}
+local pressedButtons: { [Enum.UserInputType]: boolean } = {}
+local chatInputBar: Instance? = nil
+
+local function isChatBarFocused(): boolean
+	if not chatInputBar or chatInputBar.Parent == nil then
+		chatInputBar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	end
+	local bar = chatInputBar
+	if not bar then
+		return false
+	end
+	local ok, focused = pcall(function()
+		return (bar :: any).IsFocused
+	end)
+	return ok and focused == true
+end
+
+local function clearAll()
+	table.clear(pressedKeys)
+	table.clear(pressedButtons)
+end
+
+local function isMouseButton(inputType: Enum.UserInputType): boolean
+	return inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.MouseButton2
+end
+
+local function onInputBegan(input: InputObject, gameProcessed: boolean)
+	if gameProcessed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		pressedKeys[input.KeyCode] = true
+	elseif isMouseButton(input.UserInputType) then
+		pressedButtons[input.UserInputType] = true
+	end
+end
+
+local function onInputEnded(input: InputObject)
+	-- Always release, even if the release happened over UI or while typing.
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		pressedKeys[input.KeyCode] = nil
+	elseif isMouseButton(input.UserInputType) then
+		pressedButtons[input.UserInputType] = nil
+	end
+end
+
+function InputController.IsTyping(): boolean
+	return UserInputService:GetFocusedTextBox() ~= nil or isChatBarFocused()
+end
+
+function InputController.IsKeyHeld(key: Enum.KeyCode): boolean
+	return pressedKeys[key] == true and UserInputService:IsKeyDown(key)
+end
+
+function InputController.IsActionHeld(action: string): boolean
+	local button = ACTION_BUTTONS[action]
+	return button ~= nil and pressedButtons[button] == true and UserInputService:IsMouseButtonPressed(button)
+end
+
+function InputController.Start()
+	UserInputService.InputBegan:Connect(onInputBegan)
+	UserInputService.InputEnded:Connect(onInputEnded)
+	UserInputService.TextBoxFocused:Connect(clearAll)
+	UserInputService.WindowFocusReleased:Connect(clearAll)
+	RunService:BindToRenderStep(RENDER_STEP_NAME, RENDER_PRIORITY, function()
+		if InputController.IsTyping() then
+			clearAll()
+		end
+	end)
+end
+
+return InputController

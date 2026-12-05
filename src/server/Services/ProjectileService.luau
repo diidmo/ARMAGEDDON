@@ -1,0 +1,239 @@
+--!strict
+--[[
+	ProjectileService – centralized server-side projectile simulation.
+
+	- Projectiles are plain data (no Parts). ONE Heartbeat loop moves all of them.
+	- Swept collision every step: the full segment travelled this frame is tested against
+	  world geometry (raycast) and every registered target (segment vs circle), so fast
+	  projectiles cannot tunnel. The earliest hit wins.
+	- Each target can be hit at most once per projectile.
+	- Ends on: first target hit (pierce 0), world geometry, max distance, or a lifetime cap.
+	- Clients get ProjectileSpawned / ProjectileEnded for cosmetic rendering only.
+	- Hard limits per player and in total. A leaving player's projectiles are removed.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
+local Net = require(ReplicatedStorage.Shared.Net)
+local CastMath = require(ReplicatedStorage.Shared.Util.CastMath)
+local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
+
+-- Folders whose parts never block projectiles (targets are hit through TargetRegistry instead).
+local NON_BLOCKING_FOLDERS = { "CombatTargets" }
+
+export type Projectile = {
+	id: number,
+	owner: Player?,
+	ownerUserId: number,
+	ownerFaction: string,
+	skillId: string,
+	position: Vector3,
+	direction: Vector3,
+	speed: number,
+	maxDistance: number,
+	traveled: number,
+	radius: number,
+	pierceLeft: number,
+	hitTargets: { [number]: boolean },
+	expiresAt: number,
+	onHit: (Projectile, TargetRegistry.Target, Vector3) -> (),
+}
+
+export type SpawnParams = {
+	owner: Player?,
+	ownerFaction: string,
+	skillId: string,
+	castSeq: number,
+	origin: Vector3,
+	direction: Vector3, -- unit vector
+	speed: number,
+	maxDistance: number,
+	radius: number,
+	pierce: number,
+	onHit: (Projectile, TargetRegistry.Target, Vector3) -> (),
+}
+
+local ProjectileService = {}
+
+local active: { Projectile } = {}
+local countByOwner: { [Player]: number } = {}
+local lastId = 0
+local raycastParams = RaycastParams.new()
+raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+raycastParams.RespectCanCollide = true -- non-collidable decoration does not block
+
+local spawnedEvent: RemoteEvent
+local endedEvent: RemoteEvent
+
+local function refreshRaycastFilter()
+	local ignore: { Instance } = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	for _, name in NON_BLOCKING_FOLDERS do
+		local folder = workspace:FindFirstChild(name)
+		if folder then
+			table.insert(ignore, folder)
+		end
+	end
+	raycastParams.FilterDescendantsInstances = ignore
+end
+
+-- Removes active[index] (swap-remove; safe while iterating backwards).
+local function removeAt(index: number, position: Vector3, reason: string)
+	local projectile = active[index]
+	active[index] = active[#active]
+	active[#active] = nil
+
+	local owner = projectile.owner
+	if owner and countByOwner[owner] then
+		countByOwner[owner] = math.max(0, countByOwner[owner] - 1)
+	end
+	endedEvent:FireAllClients(projectile.id, position, reason)
+end
+
+local function findTargetHit(projectile: Projectile, p0: Vector3, p1: Vector3): (TargetRegistry.Target?, number)
+	local bestTarget: TargetRegistry.Target? = nil
+	local bestT = math.huge
+	for id, target in TargetRegistry.getAll() do
+		if target.faction ~= projectile.ownerFaction and not projectile.hitTargets[id] and target.isAlive() then
+			local center = target.getPosition()
+			if math.abs(p0.Y - center.Y) <= target.height / 2 + projectile.radius then
+				local t =
+					CastMath.segmentCircleT(p0.X, p0.Z, p1.X, p1.Z, center.X, center.Z, target.radius + projectile.radius)
+				if t and t < bestT then
+					bestT = t
+					bestTarget = target
+				end
+			end
+		end
+	end
+	return bestTarget, bestT
+end
+
+local function step(dt: number)
+	if #active == 0 then
+		return
+	end
+	refreshRaycastFilter()
+	local now = os.clock()
+
+	for index = #active, 1, -1 do
+		local projectile = active[index]
+		local stepDistance = math.min(projectile.speed * dt, projectile.maxDistance - projectile.traveled)
+		local p0 = projectile.position
+		local p1 = p0 + projectile.direction * stepDistance
+
+		local worldHit: RaycastResult? = nil
+		local worldT = math.huge
+		if stepDistance > 0 then
+			worldHit = workspace:Raycast(p0, p1 - p0, raycastParams)
+			if worldHit then
+				worldT = (worldHit.Position - p0).Magnitude / stepDistance
+			end
+		end
+
+		local target, targetT = findTargetHit(projectile, p0, p1)
+
+		if target and targetT <= worldT then
+			local hitPosition = p0:Lerp(p1, targetT)
+			projectile.hitTargets[target.id] = true
+			local ok, err = pcall(projectile.onHit, projectile, target, hitPosition)
+			if not ok then
+				warn("[ProjectileService] onHit error: " .. tostring(err))
+			end
+			if projectile.pierceLeft > 0 then
+				projectile.pierceLeft -= 1
+				projectile.position = p1
+				projectile.traveled += stepDistance
+			else
+				removeAt(index, hitPosition, "Hit")
+				continue
+			end
+		elseif worldHit then
+			removeAt(index, worldHit.Position, "Blocked")
+			continue
+		else
+			projectile.position = p1
+			projectile.traveled += stepDistance
+		end
+
+		if projectile.traveled >= projectile.maxDistance - 1e-6 or now >= projectile.expiresAt then
+			removeAt(index, projectile.position, "Expired")
+		end
+	end
+end
+
+function ProjectileService.Init()
+	spawnedEvent = Net.event("ProjectileSpawned")
+	endedEvent = Net.event("ProjectileEnded")
+end
+
+function ProjectileService.Start()
+	RunService.Heartbeat:Connect(step)
+	Players.PlayerRemoving:Connect(function(player)
+		for index = #active, 1, -1 do
+			if active[index].owner == player then
+				removeAt(index, active[index].position, "Expired")
+			end
+		end
+		countByOwner[player] = nil
+	end)
+end
+
+-- Creates a projectile. Returns its id, or nil if a limit was reached.
+function ProjectileService.Spawn(params: SpawnParams): number?
+	local owner = params.owner
+	if #active >= CombatConfig.MaxProjectilesTotal then
+		return nil
+	end
+	if owner and (countByOwner[owner] or 0) >= CombatConfig.MaxProjectilesPerPlayer then
+		return nil
+	end
+
+	lastId += 1
+	local projectile: Projectile = {
+		id = lastId,
+		owner = owner,
+		ownerUserId = if owner then owner.UserId else 0,
+		ownerFaction = params.ownerFaction,
+		skillId = params.skillId,
+		position = params.origin,
+		direction = params.direction,
+		speed = params.speed,
+		maxDistance = params.maxDistance,
+		traveled = 0,
+		radius = params.radius,
+		pierceLeft = params.pierce,
+		hitTargets = {},
+		expiresAt = os.clock() + params.maxDistance / params.speed + CombatConfig.ProjectileLifetimeGrace,
+		onHit = params.onHit,
+	}
+	table.insert(active, projectile)
+	if owner then
+		countByOwner[owner] = (countByOwner[owner] or 0) + 1
+	end
+
+	spawnedEvent:FireAllClients(
+		projectile.id,
+		projectile.ownerUserId,
+		params.castSeq,
+		params.skillId,
+		params.origin,
+		params.direction,
+		params.speed,
+		params.maxDistance
+	)
+	return projectile.id
+end
+
+function ProjectileService.GetActiveCount(): number
+	return #active
+end
+
+return ProjectileService

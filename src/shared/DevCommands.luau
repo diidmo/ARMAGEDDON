@@ -14,6 +14,7 @@ local commands: { DevCommand } = {
 	{ id = "DrainMana", label = "Drain All Mana" },
 	{ id = "Kill", label = "Kill" },
 	{ id = "RestoreFull", label = "Restore Full" },
+	{ id = "ResetDummies", label = "Reset Dummies" },
 }
 
 return table.freeze(commands)
