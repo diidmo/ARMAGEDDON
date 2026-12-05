@@ -6,6 +6,7 @@
 	- W always moves "up" on screen; diagonals are normalized (not faster).
 	- Movement only: aiming is independent (AimController).
 	- Re-applies character setup on every spawn.
+	- Ignores movement while typing (Roblox chat or any TextBox), see "Typing / chat" below.
 
 	Note: WalkSpeed is applied on the client in M1. Server-side movement validation
 	is planned for M7/M10 (see TECHNICAL_DESIGN.md).
@@ -14,6 +15,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
 local CameraConfig = require(ReplicatedStorage.Shared.Config.Camera)
@@ -28,6 +30,54 @@ local MovementController = {}
 local player = Players.LocalPlayer
 local humanoid: Humanoid? = nil
 local defaultControls: any = nil
+
+--[[
+	Typing / chat
+	UserInputService:GetFocusedTextBox() does NOT see Roblox's chat bar (TextChatService lives in
+	CoreGui), so polling IsKeyDown alone moved the character while typing in chat (M1 bug).
+	Defence in depth:
+	  1. A key only counts if it was pressed while NOT captured by a text box / UI (gameProcessed = false).
+	  2. While any text box or the chat bar is focused, movement is zero and held keys are cleared.
+	  3. Held keys are cleared when a text box gains focus or the game window loses focus.
+	A key that was cleared must be pressed again to move, so nothing can get stuck.
+]]
+local pressedKeys: { [Enum.KeyCode]: boolean } = {}
+local chatInputBar: Instance? = nil
+
+local function isChatBarFocused(): boolean
+	if not chatInputBar or chatInputBar.Parent == nil then
+		chatInputBar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	end
+	local bar = chatInputBar
+	if not bar then
+		return false
+	end
+	local ok, focused = pcall(function()
+		return (bar :: any).IsFocused
+	end)
+	return ok and focused == true
+end
+
+local function isTyping(): boolean
+	return UserInputService:GetFocusedTextBox() ~= nil or isChatBarFocused()
+end
+
+local function onInputBegan(input: InputObject, gameProcessed: boolean)
+	if input.UserInputType == Enum.UserInputType.Keyboard and not gameProcessed then
+		pressedKeys[input.KeyCode] = true
+	end
+end
+
+local function onInputEnded(input: InputObject)
+	-- Always release, even if the release happened while typing.
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		pressedKeys[input.KeyCode] = nil
+	end
+end
+
+local function clearPressedKeys()
+	table.clear(pressedKeys)
+end
 
 local function disableDefaultControls()
 	if not defaultControls then
@@ -62,7 +112,8 @@ end
 
 local function isAnyKeyDown(keys: { Enum.KeyCode }): boolean
 	for _, key in keys do
-		if UserInputService:IsKeyDown(key) then
+		-- IsKeyDown also guards against a missed InputEnded.
+		if pressedKeys[key] and UserInputService:IsKeyDown(key) then
 			return true
 		end
 	end
@@ -76,8 +127,9 @@ local function onRenderStep()
 	end
 
 	local right, up = 0, 0
-	-- Ignore movement keys while typing in chat or any text box.
-	if UserInputService:GetFocusedTextBox() == nil then
+	if isTyping() then
+		clearPressedKeys()
+	else
 		local keys = MovementConfig.Keys
 		if isAnyKeyDown(keys.Up) then
 			up += 1
@@ -98,6 +150,10 @@ local function onRenderStep()
 end
 
 function MovementController.Start()
+	UserInputService.InputBegan:Connect(onInputBegan)
+	UserInputService.InputEnded:Connect(onInputEnded)
+	UserInputService.TextBoxFocused:Connect(clearPressedKeys)
+	UserInputService.WindowFocusReleased:Connect(clearPressedKeys)
 	player.CharacterAdded:Connect(setupCharacter)
 	if player.Character then
 		task.spawn(setupCharacter, player.Character)

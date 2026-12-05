@@ -1,0 +1,113 @@
+--!strict
+--[[
+	DevPanelController – STUDIO ONLY.
+	Small panel (top-left) with buttons that send whitelisted test commands to DevService.
+	Does nothing outside Studio, and nothing if the server did not create the DevCommand remote.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local DevCommands = require(ReplicatedStorage.Shared.DevCommands)
+local HUDConfig = require(ReplicatedStorage.Shared.Config.HUD)
+
+local GUI_NAME = "ArmageddonDevPanel"
+local BUTTON_HEIGHT, PANEL_WIDTH, PADDING = 28, 170, 6
+local C = HUDConfig.Colors
+
+local DevPanelController = {}
+
+local function build(remote: RemoteEvent): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = GUI_NAME
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 20
+
+	local panel = Instance.new("Frame")
+	panel.Name = "Panel"
+	panel.Position = UDim2.fromOffset(12, 64)
+	panel.AutomaticSize = Enum.AutomaticSize.Y
+	panel.Size = UDim2.fromOffset(PANEL_WIDTH, 0)
+	panel.BackgroundColor3 = C.PanelDark
+	panel.BackgroundTransparency = 0.15
+	panel.BorderSizePixel = 0
+	panel.Parent = gui
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = C.GoldDim
+	stroke.Parent = panel
+	local padding = Instance.new("UIPadding")
+	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+		(padding :: any)[side] = UDim.new(0, PADDING)
+	end
+	padding.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 4)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = panel
+
+	local buttons: { TextButton } = {}
+
+	local header = Instance.new("TextButton")
+	header.Name = "Header"
+	header.LayoutOrder = 0
+	header.Size = UDim2.new(1, 0, 0, 22)
+	header.BackgroundTransparency = 1
+	header.FontFace = HUDConfig.Fonts.Numbers
+	header.TextSize = 14
+	header.TextColor3 = C.Gold
+	header.Text = "▼ DEV (Studio only)"
+	header.Parent = panel
+
+	for index, command in DevCommands do
+		local button = Instance.new("TextButton")
+		button.Name = command.id
+		button.LayoutOrder = index
+		button.Size = UDim2.new(1, 0, 0, BUTTON_HEIGHT)
+		button.BackgroundColor3 = C.Panel
+		button.BorderSizePixel = 0
+		button.FontFace = HUDConfig.Fonts.Body
+		button.TextSize = 15
+		button.TextColor3 = C.Text
+		button.Text = command.label
+		button.AutoButtonColor = true
+		button.Parent = panel
+		button.Activated:Connect(function()
+			remote:FireServer(command.id)
+		end)
+		table.insert(buttons, button)
+	end
+
+	local expanded = true
+	header.Activated:Connect(function()
+		expanded = not expanded
+		header.Text = (if expanded then "▼" else "►") .. " DEV (Studio only)"
+		for _, button in buttons do
+			button.Visible = expanded
+		end
+	end)
+
+	return gui
+end
+
+function DevPanelController.Start()
+	if not RunService:IsStudio() then
+		return
+	end
+	local folder = ReplicatedStorage:WaitForChild("DevRemotes", 10)
+	local remote = folder and folder:FindFirstChild("DevCommand")
+	if not remote or not remote:IsA("RemoteEvent") then
+		warn("[DevPanelController] DevCommand remote not found; dev panel disabled")
+		return
+	end
+
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local existing = playerGui:FindFirstChild(GUI_NAME)
+	if existing then
+		existing:Destroy()
+	end
+	build(remote).Parent = playerGui
+end
+
+return DevPanelController

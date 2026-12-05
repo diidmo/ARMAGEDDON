@@ -13,6 +13,8 @@ local CONTROLLER_ORDER: { string } = {
 	"CameraController",
 	"MovementController",
 	"AimController",
+	"HUDController",
+	"DevPanelController", -- inert outside Studio
 }
 
 type Controller = {

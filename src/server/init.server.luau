@@ -9,6 +9,8 @@ local Services = script:WaitForChild("Services")
 
 local SERVICE_ORDER = {
 	"PlayerDataService",
+	"CharacterService",
+	"DevService", -- inert outside Studio
 }
 
 type Service = {

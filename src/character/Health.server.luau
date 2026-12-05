@@ -1,0 +1,3 @@
+-- Intentionally empty.
+-- A script named "Health" in StarterCharacterScripts replaces Roblox's default health-regeneration
+-- script. Health and regeneration are owned by the server's CharacterService instead.
