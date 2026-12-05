@@ -10,8 +10,11 @@ local Services = script:WaitForChild("Services")
 local SERVICE_ORDER = {
 	"PlayerDataService",
 	"CharacterService",
+	"ArenaService", -- builds the Infernal Arena in Init (before anything spawns)
 	"ProjectileService",
 	"CombatService",
+	"EnemyService",
+	"WaveService",
 	"TrainingDummyService", -- inert outside Studio
 	"DevService", -- inert outside Studio
 }

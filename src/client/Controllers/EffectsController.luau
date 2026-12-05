@@ -23,6 +23,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
+local SkillsConfig = require(ReplicatedStorage.Shared.Config.Skills)
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local FOLDER_NAME = "ClientEffects"
@@ -41,6 +42,7 @@ type Visual = {
 	direction: Vector3,
 	speed: number,
 	maxDistance: number,
+	radius: number,
 	traveled: number,
 	endDistance: number?, -- set from the server's ProjectileEnded
 	endReason: string?,
@@ -70,6 +72,9 @@ local byServerId: { [number]: Visual } = {}
 local predictedBySeq: { [number]: Visual } = {}
 local damageNumbers: { DamageNumber } = {}
 local lastSweep = 0
+-- Optional cosmetic hit test against client-rendered enemies (set by EnemyController).
+type TargetProbe = (Vector3, Vector3, number) -> number?
+local targetProbe: TargetProbe? = nil
 
 -- Helpers --------------------------------------------------------------------------------------
 
@@ -132,7 +137,13 @@ end
 
 -- Projectile visuals ---------------------------------------------------------------------------
 
-local function createVisual(origin: Vector3, direction: Vector3, speed: number, maxDistance: number): Visual
+local function createVisual(
+	origin: Vector3,
+	direction: Vector3,
+	speed: number,
+	maxDistance: number,
+	radius: number
+): Visual
 	local core = effectPart(Enum.PartType.Ball, Vector3.one * 0.8, CORE_COLOR, 0)
 	local glow = effectPart(Enum.PartType.Ball, Vector3.one * 1.8, GLOW_COLOR, 0.65)
 
@@ -172,6 +183,7 @@ local function createVisual(origin: Vector3, direction: Vector3, speed: number, 
 		direction = direction,
 		speed = speed,
 		maxDistance = maxDistance,
+		radius = radius,
 		traveled = 0,
 		endDistance = nil,
 		endReason = nil,
@@ -223,12 +235,23 @@ local function stepVisuals(dt: number, now: number)
 			local nextTraveled = math.min(visual.traveled + visual.speed * dt, limit)
 			local to = visual.origin + visual.direction * nextTraveled
 
-			local hit = if nextTraveled > visual.traveled
-				then workspace:Raycast(from, to - from, raycastParams)
-				else nil
-			if hit then
+			local moving = nextTraveled > visual.traveled
+			local hit = if moving then workspace:Raycast(from, to - from, raycastParams) else nil
+			local hitPosition = if hit then hit.Position else nil
+			-- Enemies are client-rendered without collidable parts: test them separately.
+			local probe = targetProbe
+			if moving and probe then
+				local t = probe(from, to, visual.radius)
+				if t then
+					local enemyHit = from:Lerp(to, t)
+					if not hitPosition or (enemyHit - from).Magnitude < (hitPosition - from).Magnitude then
+						hitPosition = enemyHit
+					end
+				end
+			end
+			if hitPosition then
 				-- Local impact for instant feedback; the server result remains authoritative.
-				finishVisual(visual, hit.Position)
+				finishVisual(visual, hitPosition)
 				done = true
 			elseif visual.traveled >= limit - 1e-6 or nextTraveled >= limit - 1e-6 then
 				local reason = visual.endReason
@@ -343,7 +366,7 @@ local function onProjectileSpawned(
 	id: number,
 	ownerUserId: number,
 	castSeq: number,
-	_skillId: string,
+	skillId: string,
 	origin: Vector3,
 	direction: Vector3,
 	speed: number,
@@ -359,7 +382,9 @@ local function onProjectileSpawned(
 			return
 		end
 	end
-	local visual = createVisual(origin, direction, speed, maxDistance)
+	local skill = SkillsConfig[skillId]
+	local radius = if skill and skill.projectile then skill.projectile.radius else 0
+	local visual = createVisual(origin, direction, speed, maxDistance, radius)
 	visual.confirmed = true
 	visual.serverId = id
 	byServerId[id] = visual
@@ -405,12 +430,18 @@ function EffectsController.SpawnPredicted(
 	origin: Vector3,
 	direction: Vector3,
 	speed: number,
-	maxDistance: number
+	maxDistance: number,
+	radius: number
 )
 	burst(origin + direction * 1.5, CORE_COLOR, 0.5, 2.4, 0.14) -- cast flash
-	local visual = createVisual(origin, direction, speed, maxDistance)
+	local visual = createVisual(origin, direction, speed, maxDistance, radius)
 	visual.castSeq = castSeq
 	predictedBySeq[castSeq] = visual
+end
+
+-- Registers the cosmetic enemy hit test (EnemyController.ProbeSegment).
+function EffectsController.SetTargetProbe(probe: TargetProbe)
+	targetProbe = probe
 end
 
 function EffectsController.Start()

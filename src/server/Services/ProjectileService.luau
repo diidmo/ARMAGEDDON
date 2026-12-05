@@ -4,8 +4,8 @@
 
 	- Projectiles are plain data (no Parts). ONE Heartbeat loop moves all of them.
 	- Swept collision every step: the full segment travelled this frame is tested against
-	  world geometry (raycast) and every registered target (segment vs circle), so fast
-	  projectiles cannot tunnel. The earliest hit wins.
+	  world geometry (raycast) and nearby registered targets (spatial grid query, then
+	  segment vs circle), so fast projectiles cannot tunnel. The earliest hit wins.
 	- Each target can be hit at most once per projectile.
 	- Ends on: first target hit (pierce 0), world geometry, max distance, or a lifetime cap.
 	- Clients get ProjectileSpawned / ProjectileEnded for cosmetic rendering only.
@@ -97,29 +97,34 @@ local function removeAt(index: number, position: Vector3, reason: string)
 	endedEvent:FireAllClients(projectile.id, position, reason)
 end
 
+-- Candidate targets come from the spatial grid around the segment travelled this step.
 local function findTargetHit(projectile: Projectile, p0: Vector3, p1: Vector3): (TargetRegistry.Target?, number)
 	local bestTarget: TargetRegistry.Target? = nil
 	local bestT = math.huge
-	for id, target in TargetRegistry.getAll() do
-		if target.faction ~= projectile.ownerFaction and not projectile.hitTargets[id] and target.isAlive() then
-			local center = target.getPosition()
-			if math.abs(p0.Y - center.Y) <= target.height / 2 + projectile.radius then
-				local t = CastMath.segmentCircleT(
-					p0.X,
-					p0.Z,
-					p1.X,
-					p1.Z,
-					center.X,
-					center.Z,
-					target.radius + projectile.radius
-				)
-				if t and t < bestT then
-					bestT = t
-					bestTarget = target
-				end
-			end
+	local midX, midZ = (p0.X + p1.X) / 2, (p0.Z + p1.Z) / 2
+	local halfLength = (p1 - p0).Magnitude / 2
+	TargetRegistry.forEachNear(midX, midZ, halfLength + projectile.radius, function(target)
+		if target.faction == projectile.ownerFaction or projectile.hitTargets[target.id] or not target.isAlive() then
+			return
 		end
-	end
+		local center = target.getPosition()
+		if math.abs(p0.Y - center.Y) > target.height / 2 + projectile.radius then
+			return
+		end
+		local t = CastMath.segmentCircleT(
+			p0.X,
+			p0.Z,
+			p1.X,
+			p1.Z,
+			center.X,
+			center.Z,
+			target.radius + projectile.radius
+		)
+		if t and t < bestT then
+			bestT = t
+			bestTarget = target
+		end
+	end)
 	return bestTarget, bestT
 end
 

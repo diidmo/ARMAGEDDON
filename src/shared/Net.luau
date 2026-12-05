@@ -26,6 +26,12 @@ local EVENTS: { [string]: boolean } = {
 	ProjectileSpawned = true,
 	ProjectileEnded = true,
 	DamageDealt = true,
+	EnemyEvents = true,
+	EnemySyncRequest = true,
+}
+
+local UNRELIABLE_EVENTS: { [string]: boolean } = {
+	EnemySnapshot = true,
 }
 
 local Net = {}
@@ -50,6 +56,29 @@ function Net.event(name: string): RemoteEvent
 	end
 
 	return ReplicatedStorage:WaitForChild(FOLDER_NAME):WaitForChild(name) :: RemoteEvent
+end
+
+-- UnreliableRemoteEvent: may be dropped or reordered; payload must stay under ~900 bytes.
+function Net.unreliableEvent(name: string): UnreliableRemoteEvent
+	assert(UNRELIABLE_EVENTS[name], "Unknown unreliable remote event: " .. name)
+
+	if RunService:IsServer() then
+		local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+		if not folder then
+			folder = Instance.new("Folder")
+			folder.Name = FOLDER_NAME
+			folder.Parent = ReplicatedStorage
+		end
+		local remote = (folder :: Instance):FindFirstChild(name)
+		if not remote then
+			remote = Instance.new("UnreliableRemoteEvent")
+			remote.Name = name
+			remote.Parent = folder
+		end
+		return remote :: UnreliableRemoteEvent
+	end
+
+	return ReplicatedStorage:WaitForChild(FOLDER_NAME):WaitForChild(name) :: UnreliableRemoteEvent
 end
 
 return Net

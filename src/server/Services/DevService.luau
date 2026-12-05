@@ -12,14 +12,34 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local DevCommands = require(ReplicatedStorage.Shared.DevCommands)
+local ArenaConfig = require(ReplicatedStorage.Shared.Config.Arena)
 local CharacterService = require(script.Parent.CharacterService)
+local ArenaService = require(script.Parent.ArenaService)
+local EnemyService = require(script.Parent.EnemyService)
 local TrainingDummyService = require(script.Parent.TrainingDummyService)
+local WaveService = require(script.Parent.WaveService)
 
 local REMOTE_FOLDER_NAME = "DevRemotes"
 local REMOTE_NAME = "DevCommand"
 local MIN_SECONDS_BETWEEN_COMMANDS = 0.1
 
 local DevService = {}
+
+-- Dev-spawned enemies are tagged "Dev": they do not count towards the wave and are not
+-- removed by a wave reset. Respects the EnemyService MaxEnemies cap.
+local function spawnDemons(count: number)
+	local spawned = 0
+	for _ = 1, count do
+		local x, z = ArenaService.PickSpawnPosition()
+		if EnemyService.Spawn(ArenaConfig.Waves.EnemyId, x, z, "Dev") then
+			spawned += 1
+		end
+	end
+	if spawned < count then
+		print(string.format("[DevService] Enemy cap reached: spawned %d of %d", spawned, count))
+	end
+	print(string.format("[DevService] Enemies alive: %d", EnemyService.GetCount()))
+end
 
 local HANDLERS: { [string]: (Player) -> () } = {
 	Damage10 = function(player)
@@ -45,8 +65,30 @@ local HANDLERS: { [string]: (Player) -> () } = {
 	RestoreFull = function(player)
 		CharacterService.RestoreFull(player)
 	end,
+	SpawnDummies = function()
+		TrainingDummyService.SpawnAll()
+	end,
 	ResetDummies = function()
 		TrainingDummyService.ResetAll()
+	end,
+	Spawn25 = function()
+		spawnDemons(25)
+	end,
+	Spawn50 = function()
+		spawnDemons(50)
+	end,
+	Spawn100 = function()
+		spawnDemons(100)
+	end,
+	ClearEnemies = function()
+		EnemyService.Clear(nil, "Cleared")
+	end,
+	RestartEncounter = function()
+		WaveService.Restart()
+	end,
+	ToggleWaves = function()
+		local paused = WaveService.TogglePaused()
+		print("[DevService] Waves " .. (if paused then "paused" else "resumed"))
 	end,
 }
 

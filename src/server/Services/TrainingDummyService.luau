@@ -6,6 +6,8 @@
 	projectiles do not know dummies exist. Large health pool, server-side health display,
 	automatic reset when defeated, and ResetAll() for the dev panel.
 	Never awards XP, loot or currency. Does nothing in published games.
+	M4: not spawned automatically unless Config Debug.TrainingDummies.AutoSpawn is true;
+	the dev panel button "Spawn Dummies" calls SpawnAll().
 ]]
 
 local RunService = game:GetService("RunService")
@@ -166,9 +168,19 @@ local function createDummy(name: string, x: number, z: number, folder: Instance)
 	table.insert(dummies, dummy)
 end
 
-function TrainingDummyService.Start()
+local function isAllowed(): boolean
 	local settings = DebugConfig.TrainingDummies
-	if not settings.Enabled or (settings.StudioOnly and not RunService:IsStudio()) then
+	return settings.Enabled and (not settings.StudioOnly or RunService:IsStudio())
+end
+
+-- Spawns the dummies (dev panel "Spawn Dummies"). If they already exist, resets them instead.
+function TrainingDummyService.SpawnAll()
+	local settings = DebugConfig.TrainingDummies
+	if not isAllowed() then
+		return
+	end
+	if #dummies > 0 then
+		TrainingDummyService.ResetAll()
 		return
 	end
 
@@ -185,6 +197,12 @@ function TrainingDummyService.Start()
 		createDummy(string.format("Training Dummy (%d studs)", distance), position.X, position.Z, folder :: Instance)
 	end
 	print(string.format("[TrainingDummyService] Spawned %d Studio-only training dummies", #dummies))
+end
+
+function TrainingDummyService.Start()
+	if DebugConfig.TrainingDummies.AutoSpawn then
+		TrainingDummyService.SpawnAll()
+	end
 end
 
 -- Restores every dummy to full health (dev panel).

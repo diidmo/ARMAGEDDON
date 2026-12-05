@@ -181,13 +181,17 @@ local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown
 		return reject(player, seq, "Cooldown")
 	end
 
-	-- 7. Mana last, so no other rejection can cost mana.
-	if not CharacterService.SpendMana(player, skill.manaCost) then
+	-- 7. Mana last, so no other rejection can cost mana. Zero-cost skills (LMB basic attacks)
+	-- skip mana entirely: they work at 0 mana and never change it.
+	local manaCost = skill.manaCost
+	if manaCost > 0 and not CharacterService.SpendMana(player, manaCost) then
 		return reject(player, seq, "NoMana")
 	end
 
 	if not executeSkill(player, skill, seq, origin, direction) then
-		CharacterService.RestoreMana(player, skill.manaCost) -- refund: nothing was created
+		if manaCost > 0 then
+			CharacterService.RestoreMana(player, manaCost) -- refund: nothing was created
+		end
 		return reject(player, seq, "Limit")
 	end
 	state.nextAllowed[skillId] = nextAllowed

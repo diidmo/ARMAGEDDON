@@ -13,8 +13,11 @@ return table.freeze({
 	-- Studio-only stationary combat targets (M3). Placed from Origin along Direction
 	-- (default: "up" on screen from the spawn point) at each distance in studs.
 	-- Holy Bolt range is 90: the 85-stud dummy is in range, the 100-stud dummy is not.
+	-- M4: not spawned automatically any more (they would distract the wave encounter);
+	-- use the dev panel button "Spawn Dummies", or set AutoSpawn = true.
 	TrainingDummies = table.freeze({
 		Enabled = true,
+		AutoSpawn = false,
 		StudioOnly = true,
 		MaxHealth = 5000,
 		ResetDelay = 1.5, -- seconds after defeat

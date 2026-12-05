@@ -94,7 +94,7 @@ return function(t)
 		expectEqual(bolt.damage.max, 25)
 		expectEqual(bolt.damage.damageType, "Holy")
 		expectEqual(bolt.castTime, 0.5)
-		expectEqual(bolt.manaCost, 3)
+		expectEqual(bolt.manaCost, 0)
 		expectEqual(bolt.critChance, 0.05)
 		expectEqual(bolt.critMultiplier, 1.5)
 		local projectile = bolt.projectile :: any
@@ -129,5 +129,16 @@ return function(t)
 		end
 		expectEqual(Classes.Archangel.hotbar.LMB, "HolyBolt")
 		expectEqual(Classes.Archangel.hotbar.RMB, nil, "RMB reserved for M5")
+	end)
+
+	t:test("LMB basic attacks never cost mana (every class hotbar)", function()
+		for classId, class in Classes do
+			local skillId = class.hotbar.LMB
+			if skillId then
+				local skill = Skills[skillId]
+				expectTrue(skill ~= nil, classId .. ": unknown LMB skill " .. tostring(skillId))
+				expectEqual(skill.manaCost, 0, classId .. " LMB skill " .. skillId .. " must cost 0 mana")
+			end
+		end
 	end)
 end

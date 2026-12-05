@@ -16,6 +16,8 @@ local CONTROLLER_ORDER: { string } = {
 	"AimController",
 	"HUDController",
 	"EffectsController",
+	"EnemyController",
+	"EncounterController",
 	"SkillController",
 	"DevPanelController", -- inert outside Studio
 }

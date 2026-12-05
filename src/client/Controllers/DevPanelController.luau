@@ -47,7 +47,7 @@ local function build(remote: RemoteEvent): ScreenGui
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = panel
 
-	local buttons: { TextButton } = {}
+	local buttons: { GuiObject } = {}
 
 	local header = Instance.new("TextButton")
 	header.Name = "Header"
@@ -78,6 +78,45 @@ local function build(remote: RemoteEvent): ScreenGui
 		end)
 		table.insert(buttons, button)
 	end
+
+	-- Performance readout (client FPS + server enemy simulation numbers).
+	local statsLabel = Instance.new("TextLabel")
+	statsLabel.Name = "Stats"
+	statsLabel.LayoutOrder = #DevCommands + 1
+	statsLabel.Size = UDim2.new(1, 0, 0, 0)
+	statsLabel.AutomaticSize = Enum.AutomaticSize.Y
+	statsLabel.BackgroundTransparency = 1
+	statsLabel.FontFace = HUDConfig.Fonts.Body
+	statsLabel.TextSize = 13
+	statsLabel.TextColor3 = C.TextDim
+	statsLabel.TextXAlignment = Enum.TextXAlignment.Left
+	statsLabel.TextWrapped = true
+	statsLabel.Text = "..."
+	statsLabel.Parent = panel
+	table.insert(buttons, statsLabel)
+
+	local frames, windowStart = 0, os.clock()
+	RunService.RenderStepped:Connect(function()
+		frames += 1
+		local now = os.clock()
+		if now - windowStart < 0.5 then
+			return
+		end
+		local fps = frames / (now - windowStart)
+		frames, windowStart = 0, now
+		local state = ReplicatedStorage:FindFirstChild("EncounterState")
+		local function attr(name: string): any
+			return if state then state:GetAttribute(name) or 0 else 0
+		end
+		statsLabel.Text = string.format(
+			"FPS %d\nServer enemies %d\nServer sim %.3f ms/tick\nSnapshots %.1f KB/s (%d pkt/s)",
+			math.floor(fps + 0.5),
+			attr("DevEnemies"),
+			attr("DevSimMs"),
+			attr("DevSnapshotKBps"),
+			attr("DevPacketsPerSec")
+		)
+	end)
 
 	local expanded = true
 	header.Activated:Connect(function()

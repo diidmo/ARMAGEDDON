@@ -79,7 +79,7 @@ local function tryCast(slotKey: string, skill: SkillsConfig.SkillDefinition, roo
 	if now < (nextReadyAt[skill.id] or 0) then
 		return
 	end
-	if mana < skill.manaCost then
+	if skill.manaCost > 0 and mana < skill.manaCost then
 		flashRefusal(slotKey, now)
 		return
 	end
@@ -100,7 +100,7 @@ local function tryCast(slotKey: string, skill: SkillsConfig.SkillDefinition, roo
 
 	local spec = skill.projectile
 	if spec then
-		EffectsController.SpawnPredicted(castSeq, origin, direction, spec.speed, spec.maxDistance)
+		EffectsController.SpawnPredicted(castSeq, origin, direction, spec.speed, spec.maxDistance, spec.radius)
 	end
 end
 
@@ -133,7 +133,7 @@ local function onRenderStep()
 			local interval = CastMath.castInterval(skill.castTime)
 			local remaining = math.max(0, (nextReadyAt[skillId] or 0) - now)
 			HUDController.SetSlotCooldown(slotKey, remaining / interval)
-			HUDController.SetSlotUnavailable(slotKey, not alive or mana < skill.manaCost)
+			HUDController.SetSlotUnavailable(slotKey, not alive or (skill.manaCost > 0 and mana < skill.manaCost))
 
 			local action = SLOT_ACTIONS[slotKey]
 			if action and alive and rootPart and InputController.IsActionHeld(action) then
@@ -149,8 +149,15 @@ local function onRenderStep()
 end
 
 local function onCastRejected(_seq: number, reason: string)
-	if reason == "NoMana" then
-		flashRefusal("LMB", os.clock())
+	if reason ~= "NoMana" then
+		return
+	end
+	-- Flash the slot of whichever mana-costing skill is bound (LMB skills cost no mana).
+	for slotKey, skillId in getHotbar() do
+		local skill = SkillsConfig[skillId]
+		if skill and skill.manaCost > 0 then
+			flashRefusal(slotKey, os.clock())
+		end
 	end
 end
 
