@@ -22,13 +22,13 @@
 
 | Date | What | How | Result |
 |---|---|---|---|
-| 2026-12-05 | Unit tests, format, lint, rojo build | Not run: the tools could not be installed in the authoring environment. They run in CI on push. | **Not yet run** |
+| 2026-12-05 | StyLua format check, Selene lint, Lune unit tests (8 SaveSchema tests), `rojo build` | GitHub Actions CI | **Passed** (first two runs failed on one formatting issue and a missing `build/` folder; both fixed) |
 | 2026-12-05 | Studio sync and bootstrap | Owner, locally | **Pending** |
 
 ## Known issues
 
-- Unit tests, StyLua and Selene have not been run yet (see testing record). First CI run may surface formatting or lint fixes.
-- `.github/workflows/ci.yml` requires the pushing account/app to have the GitHub "workflows" permission.
+- Studio sync and bootstrap logs not yet verified locally (owner).
+- Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
 
 ## Performance measurements
 
