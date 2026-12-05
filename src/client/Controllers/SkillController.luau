@@ -87,9 +87,7 @@ end
 local function tooltipFor(skill: SkillsConfig.SkillDefinition, r: SkillResolver.Resolved): string
 	local lines = {
 		string.format("Damage: %d–%d %s", r.damageMin, r.damageMax, r.damageType),
-		if r.manaCost > 0
-			then string.format("Mana cost: %d", r.manaCost)
-			else "Mana cost: 0 (basic attack)",
+		if r.manaCost > 0 then string.format("Mana cost: %d", r.manaCost) else "Mana cost: 0 (basic attack)",
 	}
 	if r.cooldown > 0 then
 		table.insert(lines, string.format("Cooldown: %.1f s", r.cooldown))
@@ -97,13 +95,26 @@ local function tooltipFor(skill: SkillsConfig.SkillDefinition, r: SkillResolver.
 		table.insert(lines, string.format("Casts per second: %.1f", 1 / r.castInterval))
 	end
 	if skill.beam then
-		table.insert(lines, string.format("Targets: %d random enem%s", r.targetCount, if r.targetCount == 1 then "y" else "ies"))
+		table.insert(
+			lines,
+			string.format("Targets: %d random enem%s", r.targetCount, if r.targetCount == 1 then "y" else "ies")
+		)
 		table.insert(lines, string.format("Targeting range: %d studs", r.range))
-		table.insert(lines, string.format("Splash: %d%% damage, %.1f stud radius", math.floor(r.splashFraction * 100 + 0.5), r.splashRadius))
+		table.insert(
+			lines,
+			string.format(
+				"Splash: %d%% damage, %.1f stud radius",
+				math.floor(r.splashFraction * 100 + 0.5),
+				r.splashRadius
+			)
+		)
 	elseif skill.projectile then
 		table.insert(lines, string.format("Range: %d studs", skill.projectile.maxDistance))
 	end
-	table.insert(lines, string.format("Critical strike: %d%% ×%.1f", math.floor(r.critChance * 100 + 0.5), r.critMultiplier))
+	table.insert(
+		lines,
+		string.format("Critical strike: %d%% ×%.1f", math.floor(r.critChance * 100 + 0.5), r.critMultiplier)
+	)
 	return table.concat(lines, "\n")
 end
 
@@ -197,7 +208,14 @@ local function tryCast(slotKey: string, skill: SkillsConfig.SkillDefinition, roo
 	if spec then
 		lastCastAt = now
 		local origin = root.Position + Vector3.new(0, CombatConfig.ProjectileHeightOffset, 0)
-		EffectsController.SpawnPredicted(castSeq, origin, aimDirection(root, aim), spec.speed, spec.maxDistance, spec.radius)
+		EffectsController.SpawnPredicted(
+			castSeq,
+			origin,
+			aimDirection(root, aim),
+			spec.speed,
+			spec.maxDistance,
+			spec.radius
+		)
 	end
 end
 

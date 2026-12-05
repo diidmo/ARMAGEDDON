@@ -9,7 +9,11 @@
 
 local TargetSelection = {}
 
-function TargetSelection.pickRandomDistinct<T>(candidates: { T }, count: number, randomInt: (number, number) -> number): { T }
+function TargetSelection.pickRandomDistinct<T>(
+	candidates: { T },
+	count: number,
+	randomInt: (number, number) -> number
+): { T }
 	local pool = table.clone(candidates)
 	local n = #pool
 	local picks = math.min(math.max(0, math.floor(count)), n)

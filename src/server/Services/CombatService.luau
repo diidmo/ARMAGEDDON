@@ -200,8 +200,7 @@ local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown
 	end
 
 	-- 5. Resolved parameters (base skill + server-side modifiers).
-	local resolved =
-		SkillResolver.resolve(skill, SkillModifiers.Get(player, skillId), CombatConfig.MaxResolvedTargets)
+	local resolved = SkillResolver.resolve(skill, SkillModifiers.Get(player, skillId), CombatConfig.MaxResolvedTargets)
 
 	-- 6. Range and direction for aimed skills (server decides origin).
 	local origin = root.Position + Vector3.new(0, CombatConfig.ProjectileHeightOffset, 0)

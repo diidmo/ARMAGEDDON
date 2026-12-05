@@ -71,7 +71,10 @@ return function(t)
 		expectTrue(near(SkillResolver.resolve(fj, { splashDamagePoints = 30 }, 20).splashFraction, 0.6))
 		expectTrue(near(SkillResolver.resolve(fj, { increasedSplashDamage = 0.5 }, 20).splashFraction, 0.45))
 		expectTrue(
-			near(SkillResolver.resolve(fj, { splashDamagePoints = 20, increasedSplashDamage = 0.5 }, 20).splashFraction, 0.75),
+			near(
+				SkillResolver.resolve(fj, { splashDamagePoints = 20, increasedSplashDamage = 0.5 }, 20).splashFraction,
+				0.75
+			),
 			"(30 + 20) x 1.5 = 75%"
 		)
 	end)

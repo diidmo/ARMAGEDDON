@@ -62,7 +62,14 @@ local function randomNumber(): number
 	return rng:NextNumber()
 end
 
-local function applyHit(target: TargetRegistry.Target, position: Vector3, amount: number, roll: any, cast: PendingCast, isSplash: boolean)
+local function applyHit(
+	target: TargetRegistry.Target,
+	position: Vector3,
+	amount: number,
+	roll: any,
+	cast: PendingCast,
+	isSplash: boolean
+)
 	target.applyDamage({
 		amount = amount,
 		isCrit = roll.isCrit,
@@ -184,7 +191,12 @@ function BeamService.Start()
 end
 
 -- Schedules the beams of one accepted cast. targets: distinct, already validated.
-function BeamService.Cast(caster: Player, castSeq: number, resolved: SkillResolver.Resolved, targets: { TargetRegistry.Target })
+function BeamService.Cast(
+	caster: Player,
+	castSeq: number,
+	resolved: SkillResolver.Resolved,
+	targets: { TargetRegistry.Target }
+)
 	lastCastId += 1
 	local now = os.clock()
 	local cast: PendingCast = {
@@ -198,7 +210,10 @@ function BeamService.Cast(caster: Player, castSeq: number, resolved: SkillResolv
 	for index, target in targets do
 		local impactIn = resolved.impactDelay + (index - 1) * CombatConfig.BeamStagger
 		local position = target.getPosition()
-		table.insert(cast.beams, { target = target, lastPosition = position, impactAt = now + impactIn, struck = false })
+		table.insert(
+			cast.beams,
+			{ target = target, lastPosition = position, impactAt = now + impactIn, struck = false }
+		)
 		table.insert(beamInfo, { target.id, position, impactIn })
 	end
 	table.insert(pending, cast)

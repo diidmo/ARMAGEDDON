@@ -4,12 +4,15 @@ local TargetSelection = require("../src/shared/Util/TargetSelection")
 return function(t)
 	local expectEqual, expectTrue = t.expectEqual, t.expectTrue
 
-	-- Deterministic LCG (Lune has no Roblox Random).
+	-- Deterministic xorshift32 (Lune has no Roblox Random; a plain LCG is too correlated
+	-- for the uniformity tests).
 	local function makeRandomInt(seed: number)
 		local state = seed
 		return function(low: number, high: number): number
-			state = (state * 1103515245 + 12345) % 2147483648
-			return low + math.floor((state / 2147483648) * (high - low + 1))
+			state = bit32.bxor(state, bit32.lshift(state, 13))
+			state = bit32.bxor(state, bit32.rshift(state, 17))
+			state = bit32.bxor(state, bit32.lshift(state, 5))
+			return low + math.floor((state / 4294967296) * (high - low + 1))
 		end
 	end
 
@@ -48,7 +51,10 @@ return function(t)
 		local expected = trials / #candidates
 		for id = 1, #candidates do
 			local deviation = math.abs((counts[id] or 0) - expected) / expected
-			expectTrue(deviation < 0.05, string.format("candidate %d picked %d times (expected ~%d)", id, counts[id] or 0, expected))
+			expectTrue(
+				deviation < 0.05,
+				string.format("candidate %d picked %d times (expected ~%d)", id, counts[id] or 0, expected)
+			)
 		end
 	end)
 

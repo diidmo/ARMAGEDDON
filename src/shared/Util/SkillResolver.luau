@@ -100,8 +100,7 @@ function SkillResolver.resolve(skill: any, modifiers: Modifiers?, maxTargets: nu
 		local count = beam.targetCount + beam.additionalTargets + math.floor(mods.additionalTargets or 0)
 		resolved.targetCount = math.clamp(count, 1, maxTargets or math.huge)
 		resolved.range = beam.range
-		local percent = (beam.splashPercent + (mods.splashDamagePoints or 0))
-			* (1 + (mods.increasedSplashDamage or 0))
+		local percent = (beam.splashPercent + (mods.splashDamagePoints or 0)) * (1 + (mods.increasedSplashDamage or 0))
 		resolved.splashFraction = math.max(0, percent / 100)
 		resolved.splashRadius = SkillResolver.areaRadius(beam.splashRadius, mods.increasedAreaOfEffect or 0)
 		resolved.impactDelay = beam.impactDelay
