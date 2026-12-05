@@ -16,6 +16,9 @@
 	  AllocateAttribute client -> server  (attributeId: string, amount: number) validated + rate limited
 	  AllocateResult    server -> caller  (ok: boolean, reason: string?)
 	  LevelUp           server -> all     (userId, newLevel, levelsGained) one event per reward (aggregated)
+	  DodgeRequest      client -> server  (seq: number, dirX: number, dirZ: number) intent only, validated
+	  DodgeResult       server -> caller  (seq, ok: boolean, reasonOrTravel: string | number)
+	  DodgePerformed    server -> all     (userId, start: Vector3, finish: Vector3, duration) visuals
 
 	Clients only ever send intent (CastRequest). Every server handler validates its arguments.
 	Dev-only remotes are NOT here (see DevService).
@@ -40,6 +43,9 @@ local EVENTS: { [string]: boolean } = {
 	AllocateAttribute = true,
 	AllocateResult = true,
 	LevelUp = true,
+	DodgeRequest = true,
+	DodgeResult = true,
+	DodgePerformed = true,
 }
 
 local UNRELIABLE_EVENTS: { [string]: boolean } = {

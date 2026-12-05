@@ -57,7 +57,17 @@ return table.freeze({
 	Waves = table.freeze({
 		BaseEnemies = 5, -- wave 1
 		EnemiesPerWave = 5, -- added per wave (wave 10 = 50)
-		EnemyId = "LesserDemon",
+		EnemyId = "LesserDemon", -- default type (dev spawns, fallback)
+		-- M7 [Preliminary] wave composition: the LAST entry with fromWave <= wave applies.
+		-- Shares are fractions of the wave's total (largest-remainder rounding); any enemy type
+		-- in Config/Enemies can be listed. Wave 3: 12 demons + 3 imps, wave 5: 20 + 5.
+		Composition = {
+			{ fromWave = 1, shares = { { id = "LesserDemon", share = 1 } } },
+			{
+				fromWave = 3,
+				shares = { { id = "LesserDemon", share = 0.8 }, { id = "InfernalImp", share = 0.2 } },
+			},
+		},
 		-- [Preliminary prototype rule] monster level = wave number × MonsterLevelPerWave
 		-- (clamped to Config/Enemies.Scaling). Wave enemies award XP; enemy count is unchanged.
 		MonsterLevelPerWave = 1,

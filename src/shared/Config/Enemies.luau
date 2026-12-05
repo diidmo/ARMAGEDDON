@@ -9,6 +9,12 @@
 	  [Windup: telegraph shown]  [Attacking: damage at end]   [Recovery]
 	The attack area is LOCKED when the windup starts, so stepping out of the telegraph
 	before impact avoids the hit. attackInterval is the minimum time between attack starts.
+
+	M7: attackKind "Ranged" (Infernal Imp): keeps its distance with hysteresis (approach beyond
+	approachDistance until preferredDistance, retreat inside retreatDistance until
+	retreatStopDistance), stands still during the windup while turning to its target, then
+	fires projectile `projectileId` (Projectiles below) at the target's position at the END of
+	the windup. No homing. If it dies during the windup, nothing is fired.
 ]]
 
 export type EnemyDefinition = {
@@ -30,6 +36,26 @@ export type EnemyDefinition = {
 	spawnTime: number, -- seconds rising from the ground; untargetable and harmless meanwhile
 	separationRadius: number, -- enemies closer than this push apart
 	separationStrength: number, -- push speed as a fraction of moveSpeed
+	attackKind: string, -- "Melee" | "Ranged"
+	-- Ranged only:
+	preferredDistance: number?,
+	approachDistance: number?,
+	retreatDistance: number?,
+	retreatStopDistance: number?,
+	projectileId: string?,
+	projectileHeight: number?, -- launch height above the floor
+}
+
+-- Enemy projectiles (server-simulated by ProjectileService, faction "Enemies"). [Preliminary]
+export type EnemyProjectile = {
+	speed: number,
+	maxDistance: number,
+	radius: number,
+	damageType: string,
+}
+
+local Projectiles: { [string]: EnemyProjectile } = {
+	ImpFireball = { speed = 35, maxDistance = 55, radius = 0.7, damageType = "Fire" },
 }
 
 local Definitions: { [string]: EnemyDefinition } = {
@@ -52,6 +78,35 @@ local Definitions: { [string]: EnemyDefinition } = {
 		spawnTime = 0.8,
 		separationRadius = 3.2,
 		separationStrength = 1.2,
+		attackKind = "Melee",
+	},
+	-- M7 ranged demon [Preliminary]. Damage roll uses the shared enemy level scaling.
+	InfernalImp = {
+		id = "InfernalImp",
+		displayName = "Infernal Imp",
+		level = 1,
+		maxHealth = 25,
+		damage = { min = 8, max = 12, damageType = "Fire" },
+		moveSpeed = 8,
+		attackInterval = 2.5,
+		attackWindup = 0.6, -- gathering fire (telegraph)
+		attackImpactTime = 0.2, -- release pose after the projectile leaves
+		attackRecovery = 0.4,
+		attackRange = 45, -- may start an attack when the target is this close
+		attackOffset = 0,
+		attackRadius = 0,
+		radius = 1.1,
+		height = 3.6,
+		spawnTime = 0.8,
+		separationRadius = 3,
+		separationStrength = 1.2,
+		attackKind = "Ranged",
+		preferredDistance = 25,
+		approachDistance = 30, -- start approaching when farther than this
+		retreatDistance = 15, -- start backing away when closer than this
+		retreatStopDistance = 21, -- stop backing away at this distance
+		projectileId = "ImpFireball",
+		projectileHeight = 2.4,
 	},
 }
 
@@ -93,6 +148,7 @@ local Rendering = table.freeze({
 
 return table.freeze({
 	Definitions = Definitions,
+	Projectiles = Projectiles,
 	Simulation = Simulation,
 	Scaling = Scaling,
 	Rendering = Rendering,

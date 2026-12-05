@@ -32,6 +32,12 @@ return table.freeze({
 	-- XP unless this is true (stress tests must not level the tester). Wave enemies always do.
 	DevEnemiesAwardXp = false,
 
+	-- M7: dev panel "Spawn Mixed Group" (tagged "Dev": no XP, not part of the wave).
+	MixedGroup = {
+		{ id = "LesserDemon", count = 12 },
+		{ id = "InfernalImp", count = 6 },
+	},
+
 	-- Studio-only skill modifier tests (M5). NOT player progression: they only prove the
 	-- resolver supports future passives/equipment/Divine Runes. Each preset sets ONE field of
 	-- the Flame of Judgment test modifiers; presets of different fields combine. "Base" clears.

@@ -10,8 +10,9 @@
 	- Key state comes from InputController, which ignores keys typed in chat/text boxes
 	  (M2 chat fix) and prevents stuck keys.
 
-	Note: WalkSpeed is applied on the client. Server-side movement validation is planned for
-	M7/M10 (see TECHNICAL_DESIGN.md).
+	Note: WalkSpeed is applied on the client. Since M7 the server validates movement with a
+	tolerant budget (MovementService); comprehensive anti-cheat is M10.
+	GetMoveDirection() (M7) gives the current normalized world direction for the dodge.
 ]]
 
 local Players = game:GetService("Players")
@@ -31,6 +32,7 @@ local MovementController = {}
 local player = Players.LocalPlayer
 local humanoid: Humanoid? = nil
 local defaultControls: any = nil
+local moveX, moveZ = 0, 0 -- last world move direction (unit or zero)
 
 local function disableDefaultControls()
 	if not defaultControls then
@@ -94,7 +96,13 @@ local function onRenderStep()
 	end
 
 	local x, z = IsoMath.screenMoveToWorld(right, up, CameraConfig.Yaw)
+	moveX, moveZ = x, z
 	current:Move(Vector3.new(x, 0, z), false)
+end
+
+-- Current screen-relative WASD direction in world space (normalized), or (0, 0) if none.
+function MovementController.GetMoveDirection(): (number, number)
+	return moveX, moveZ
 end
 
 function MovementController.Start()

@@ -14,7 +14,10 @@
 	- Feedback: spawn rise, chase bob, windup (arms raised + ground telegraph), strike, hit
 	  flash, health bar when damaged, death collapse + burst.
 	- ProbeSegment() lets EffectsController stop projectile visuals at the enemy the player sees.
-	To replace the placeholder model later, change buildModel() only.
+	- M7: one model definition per enemy type (MODELS), pooled per type. Infernal Imp: small
+	  original low-poly imp (big head, glowing orange eyes, pale curved horns, thin clawed arms);
+	  ranged windup = arms forward + a growing fire orb with light + a short ground aim line.
+	To replace a placeholder model later, change its MODELS entry only.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,6 +46,12 @@ local EYE = Color3.fromRGB(255, 196, 64)
 local FLASH = Color3.fromRGB(255, 226, 214)
 local TELEGRAPH = Color3.fromRGB(255, 52, 36)
 local DEATH = Color3.fromRGB(255, 70, 40)
+local IMP_SKIN = Color3.fromRGB(196, 72, 40)
+local IMP_DARK = Color3.fromRGB(118, 34, 22)
+local IMP_BONE = Color3.fromRGB(222, 204, 168)
+local IMP_EYE = Color3.fromRGB(255, 138, 28)
+local IMP_CLOTH = Color3.fromRGB(58, 40, 32)
+local FIRE = Color3.fromRGB(255, 112, 28)
 
 -- Placeholder demon model ----------------------------------------------------------------------
 
@@ -53,13 +62,13 @@ type PartSpec = {
 	neon: boolean?,
 	arm: number?, -- -1 left arm, 1 right arm (rotates around the shoulder)
 	root: boolean?,
+	shape: Enum.PartType?,
+	charge: boolean?, -- ranged windup fire orb (hidden otherwise)
+	aimLine: boolean?, -- ranged windup ground line (hidden otherwise)
 }
 
-local function shoulder(side: number): CFrame
-	return CFrame.new(side * 1.35, 3.55, -0.05)
-end
 
-local SPECS: { PartSpec } = {
+local DEMON_SPECS: { PartSpec } = {
 	{ size = Vector3.new(1, 1, 1), offset = CFrame.new(0, 2.5, 0), color = SKIN, root = true },
 	{ size = Vector3.new(0.75, 1.9, 0.8), offset = CFrame.new(-0.5, 0.95, 0.1), color = SKIN_DARK },
 	{ size = Vector3.new(0.75, 1.9, 0.8), offset = CFrame.new(0.5, 0.95, 0.1), color = SKIN_DARK },
@@ -101,7 +110,92 @@ local SPECS: { PartSpec } = {
 	},
 }
 
+-- Infernal Imp (M7): original design, ~3.6 studs tall, distinct from the Lesser Demon.
+local IMP_SPECS: { PartSpec } = {
+	{ size = Vector3.new(0.8, 0.8, 0.8), offset = CFrame.new(0, 1.8, 0), color = IMP_SKIN, root = true },
+	{ size = Vector3.new(0.32, 1, 0.38), offset = CFrame.new(-0.3, 0.55, 0.05), color = IMP_DARK },
+	{ size = Vector3.new(0.32, 1, 0.38), offset = CFrame.new(0.3, 0.55, 0.05), color = IMP_DARK },
+	{ size = Vector3.new(0.42, 0.2, 0.62), offset = CFrame.new(-0.3, 0.1, -0.08), color = IMP_BONE },
+	{ size = Vector3.new(0.42, 0.2, 0.62), offset = CFrame.new(0.3, 0.1, -0.08), color = IMP_BONE },
+	{ size = Vector3.new(1.05, 0.38, 0.72), offset = CFrame.new(0, 1.08, 0), color = IMP_CLOTH },
+	{ size = Vector3.new(0.95, 0.95, 0.62), offset = CFrame.new(0, 1.62, 0) * CFrame.Angles(-0.12, 0, 0), color = IMP_SKIN },
+	{ size = Vector3.new(1.5, 1.25, 1.3), offset = CFrame.new(0, 2.6, -0.12), color = IMP_SKIN },
+	{ size = Vector3.new(0.4, 0.32, 0.12), offset = CFrame.new(-0.34, 2.7, -0.8), color = IMP_EYE, neon = true },
+	{ size = Vector3.new(0.4, 0.32, 0.12), offset = CFrame.new(0.34, 2.7, -0.8), color = IMP_EYE, neon = true },
+	{ size = Vector3.new(0.62, 0.14, 0.1), offset = CFrame.new(0, 2.2, -0.78), color = IMP_DARK },
+	{
+		size = Vector3.new(0.14, 0.32, 0.75),
+		offset = CFrame.new(-0.86, 2.72, 0) * CFrame.Angles(0.15, -0.5, 0.9),
+		color = IMP_SKIN,
+	},
+	{
+		size = Vector3.new(0.14, 0.32, 0.75),
+		offset = CFrame.new(0.86, 2.72, 0) * CFrame.Angles(0.15, 0.5, -0.9),
+		color = IMP_SKIN,
+	},
+	{
+		size = Vector3.new(0.22, 0.55, 0.22),
+		offset = CFrame.new(-0.45, 3.4, -0.05) * CFrame.Angles(-0.25, 0, 0.55),
+		color = IMP_BONE,
+	},
+	{
+		size = Vector3.new(0.22, 0.55, 0.22),
+		offset = CFrame.new(0.45, 3.4, -0.05) * CFrame.Angles(-0.25, 0, -0.55),
+		color = IMP_BONE,
+	},
+	{
+		size = Vector3.new(0.14, 0.36, 0.14),
+		offset = CFrame.new(-0.66, 3.68, 0.05) * CFrame.Angles(-0.5, 0, 1.05),
+		color = IMP_BONE,
+	},
+	{
+		size = Vector3.new(0.14, 0.36, 0.14),
+		offset = CFrame.new(0.66, 3.68, 0.05) * CFrame.Angles(-0.5, 0, -1.05),
+		color = IMP_BONE,
+	},
+	{
+		size = Vector3.new(0.14, 0.14, 1.1),
+		offset = CFrame.new(0, 1.05, 0.7) * CFrame.Angles(0.5, 0, 0),
+		color = IMP_DARK,
+	},
+	{ size = Vector3.new(0.24, 1.3, 0.24), offset = CFrame.new(0, -0.65, 0), color = IMP_SKIN, arm = -1 },
+	{ size = Vector3.new(0.34, 0.36, 0.3), offset = CFrame.new(0, -1.42, -0.1), color = IMP_BONE, arm = -1 },
+	{ size = Vector3.new(0.24, 1.3, 0.24), offset = CFrame.new(0, -0.65, 0), color = IMP_SKIN, arm = 1 },
+	{ size = Vector3.new(0.34, 0.36, 0.3), offset = CFrame.new(0, -1.42, -0.1), color = IMP_BONE, arm = 1 },
+	{
+		size = Vector3.new(1, 1, 1),
+		offset = CFrame.new(0, 1.9, -1.35),
+		color = FIRE,
+		neon = true,
+		shape = Enum.PartType.Ball,
+		charge = true,
+	},
+	{
+		size = Vector3.new(0.25, 0.05, 9),
+		offset = CFrame.new(0, 0.08, -5.5),
+		color = FIRE,
+		neon = true,
+		aimLine = true,
+	},
+}
+
+type ModelDef = {
+	specs: { PartSpec },
+	shoulderX: number,
+	shoulderY: number,
+	healthBarOffset: number,
+}
+
+local MODELS: { [string]: ModelDef } = {
+	LesserDemon = { specs = DEMON_SPECS, shoulderX = 1.35, shoulderY = 3.55, healthBarOffset = 3.6 },
+	InfernalImp = { specs = IMP_SPECS, shoulderX = 0.62, shoulderY = 1.98, healthBarOffset = 2.6 },
+}
+
 type Visual = {
+	typeId: string,
+	modelDef: ModelDef,
+	charge: BasePart?,
+	chargeLight: PointLight?,
 	model: Model,
 	parts: { BasePart },
 	healthGui: BillboardGui,
@@ -145,7 +239,7 @@ local EnemyController = {}
 local folder: Folder
 local enemies: { [number]: ClientEnemy } = {}
 local enemyCount = 0
-local pool: { Visual } = {}
+local pools: { [string]: { Visual } } = {}
 local dying: { Dying } = {}
 local telegraphs: { Telegraph } = {}
 local telegraphPool: { { outer: BasePart, inner: BasePart } } = {}
@@ -180,17 +274,39 @@ local function newPart(size: Vector3, color: Color3, neon: boolean?): Part
 	return part
 end
 
-local function buildModel(): Visual
+local function buildModel(typeId: string): Visual
+	local modelDef = MODELS[typeId] or MODELS.LesserDemon
 	local model = Instance.new("Model")
-	model.Name = "LesserDemon"
+	model.Name = typeId
 	local parts = {}
 	local root: BasePart? = nil
-	for _, spec in SPECS do
+	local charge: BasePart? = nil
+	local chargeLight: PointLight? = nil
+	for _, spec in modelDef.specs do
 		local part = newPart(spec.size, spec.color, spec.neon)
+		if spec.shape then
+			part.Shape = spec.shape
+		end
 		if spec.root then
 			part.Name = "Root"
 			part.Transparency = 1
 			root = part
+		end
+		if spec.charge then
+			part.Name = "FireCharge"
+			part.Transparency = 0.1
+			charge = part
+			local light = Instance.new("PointLight")
+			light.Color = FIRE
+			light.Range = 10
+			light.Brightness = 2.5
+			light.Enabled = false
+			light.Parent = part
+			chargeLight = light
+		end
+		if spec.aimLine then
+			part.Name = "AimLine"
+			part.Transparency = 0.55
 		end
 		part.Parent = model
 		table.insert(parts, part)
@@ -199,7 +315,7 @@ local function buildModel(): Visual
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Health"
 	gui.Size = UDim2.fromOffset(56, 7)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, modelDef.healthBarOffset, 0)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 	gui.MaxDistance = R.HealthBarMaxDistance
@@ -220,7 +336,17 @@ local function buildModel(): Visual
 	gui.Parent = root
 
 	model.Parent = folder
-	return { model = model, parts = parts, healthGui = gui, healthFill = fill, flashing = false }
+	return {
+		typeId = typeId,
+		modelDef = modelDef,
+		charge = charge,
+		chargeLight = chargeLight,
+		model = model,
+		parts = parts,
+		healthGui = gui,
+		healthFill = fill,
+		flashing = false,
+	}
 end
 
 local function setFlash(visual: Visual, on: boolean)
@@ -229,16 +355,17 @@ local function setFlash(visual: Visual, on: boolean)
 	end
 	visual.flashing = on
 	for index, part in visual.parts do
-		local spec = SPECS[index]
+		local spec = visual.modelDef.specs[index]
 		if not spec.neon and not spec.root then
 			part.Color = if on then FLASH else spec.color
 		end
 	end
 end
 
-local function acquireVisual(): Visual
-	local visual = table.remove(pool)
-	return visual or buildModel()
+local function acquireVisual(typeId: string): Visual
+	local pool = pools[typeId]
+	local visual = pool and table.remove(pool)
+	return visual or buildModel(typeId)
 end
 
 local function releaseVisual(visual: Visual)
@@ -246,6 +373,14 @@ local function releaseVisual(visual: Visual)
 	visual.healthGui.Enabled = false
 	local cframes = table.create(#visual.parts, PARKED)
 	workspace:BulkMoveTo(visual.parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	if visual.chargeLight then
+		visual.chargeLight.Enabled = false
+	end
+	local pool = pools[visual.typeId]
+	if not pool then
+		pool = {}
+		pools[visual.typeId] = pool
+	end
 	if #pool < R.MaxPooledModels then
 		table.insert(pool, visual)
 	else
@@ -363,7 +498,7 @@ local function upsert(message: { any }, now: number)
 		enemy = {
 			id = id,
 			def = def,
-			visual = acquireVisual(),
+			visual = acquireVisual(typeId),
 			samples = {},
 			lastSeq = 0,
 			state = state,
@@ -432,6 +567,11 @@ local function onEnemyEvents(batch: unknown)
 			if enemy then
 				enemy.health = message[3]
 				updateHealthBar(enemy)
+			end
+		elseif kind == "R" then
+			local enemy = enemies[message[2]]
+			if enemy then
+				setState(enemy, STATES.Windup, now)
 			end
 		elseif kind == "A" then
 			local enemy = enemies[message[2]]
@@ -527,15 +667,37 @@ local function smooth(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
--- Pose for the current state: (lean, arm angle, vertical offset).
-local function pose(enemy: ClientEnemy, now: number): (number, number, number)
+-- Ranged pose (Infernal Imp): (lean, arm angle, vertical offset, charge 0..1 or nil).
+local function rangedPose(enemy: ClientEnemy, now: number, elapsed: number): (number, number, number, number?)
+	local def = enemy.def
+	local state = enemy.state
+	if state == STATES.Windup then
+		local t = math.clamp(elapsed / def.attackWindup, 0, 1)
+		return -0.12 * t, 0.3 + 1.2 * smooth(t), 0, t
+	elseif state == STATES.Attacking then
+		local t = smooth(elapsed / math.max(def.attackImpactTime, 0.05))
+		return 0.25 * (1 - t), 1.7 - 0.6 * t, 0, nil
+	elseif state == STATES.Recovery then
+		local t = smooth(elapsed / def.attackRecovery)
+		return 0, 1.1 - 0.8 * t, 0, nil
+	elseif state == STATES.Chasing then
+		local hop = math.abs(math.sin(now * 7 + enemy.id))
+		return -0.05, 0.35 + math.sin(now * 7 + enemy.id) * 0.25, hop * 0.18, nil
+	end
+	return 0, 0.3 + math.sin(now * 2.5 + enemy.id) * 0.08, math.abs(math.sin(now * 2.5 + enemy.id)) * 0.05, nil
+end
+
+-- Pose for the current state: (lean, arm angle, vertical offset, ranged charge 0..1 or nil).
+local function pose(enemy: ClientEnemy, now: number): (number, number, number, number?)
 	local def = enemy.def
 	local elapsed = now - enemy.stateAt
 	local state = enemy.state
 	local spawnT = (now - enemy.spawnStartedAt) / def.spawnTime
 	if state == STATES.Spawning or spawnT < 1 then
 		local t = smooth(spawnT)
-		return 0.4 * (1 - t), 0.3, (t - 1) * def.height
+		return 0.4 * (1 - t), 0.3, (t - 1) * def.height, nil
+	elseif def.attackKind == "Ranged" then
+		return rangedPose(enemy, now, elapsed)
 	elseif state == STATES.Windup then
 		local t = smooth(elapsed / def.attackWindup)
 		return 0.22 * t, 0.2 + 2.4 * t, 0
@@ -552,14 +714,24 @@ local function pose(enemy: ClientEnemy, now: number): (number, number, number)
 	return 0, 0.15 + math.sin(now * 2 + enemy.id) * 0.05, 0
 end
 
-local function appendModel(visual: Visual, base: CFrame, armAngle: number)
+local function appendModel(visual: Visual, base: CFrame, armAngle: number, charge: number?)
+	local modelDef = visual.modelDef
 	local armLeft = CFrame.Angles(armAngle, 0, 0)
 	local armRight = CFrame.Angles(armAngle * 0.92, 0, 0)
-	local leftShoulder, rightShoulder = shoulder(-1), shoulder(1)
+	local leftShoulder = CFrame.new(-modelDef.shoulderX, modelDef.shoulderY, -0.05)
+	local rightShoulder = CFrame.new(modelDef.shoulderX, modelDef.shoulderY, -0.05)
 	for index, part in visual.parts do
-		local spec = SPECS[index]
+		local spec = modelDef.specs[index]
 		local cframe
-		if spec.arm == -1 then
+		if spec.charge or spec.aimLine then
+			cframe = if charge then base * spec.offset else PARKED
+			if spec.charge and charge then
+				local size = 0.3 + 1.1 * charge
+				if math.abs(part.Size.X - size) > 0.02 then
+					part.Size = Vector3.one * size
+				end
+			end
+		elseif spec.arm == -1 then
 			cframe = base * leftShoulder * armLeft * spec.offset
 		elseif spec.arm == 1 then
 			cframe = base * rightShoulder * armRight * spec.offset
@@ -604,9 +776,13 @@ local function onRenderStepped()
 		local x, z, yaw = sampleAt(enemy, renderTime)
 		enemy.x, enemy.z, enemy.yaw = x, z, yaw
 		grid:update(id, x, z)
-		local lean, armAngle, lift = pose(enemy, now)
+		local lean, armAngle, lift, charge = pose(enemy, now)
 		local base = CFrame.new(x, FLOOR_Y + lift, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(lean, 0, 0)
-		appendModel(enemy.visual, base, armAngle)
+		appendModel(enemy.visual, base, armAngle, charge)
+		local light = enemy.visual.chargeLight
+		if light and light.Enabled ~= (charge ~= nil) then
+			light.Enabled = charge ~= nil
+		end
 		setFlash(enemy.visual, now < enemy.flashUntil)
 	end
 
