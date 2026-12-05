@@ -29,7 +29,12 @@ end
 function TestKit.expectEqual(actual: any, expected: any, message: string?)
 	if actual ~= expected then
 		error(
-			string.format("%sexpected %s, got %s", message and (message .. ": ") or "", tostring(expected), tostring(actual)),
+			string.format(
+				"%sexpected %s, got %s",
+				message and (message .. ": ") or "",
+				tostring(expected),
+				tostring(actual)
+			),
 			2
 		)
 	end
