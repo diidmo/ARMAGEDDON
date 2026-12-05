@@ -13,6 +13,8 @@ local RunService = game:GetService("RunService")
 
 local DevCommands = require(ReplicatedStorage.Shared.DevCommands)
 local ArenaConfig = require(ReplicatedStorage.Shared.Config.Arena)
+local DebugConfig = require(ReplicatedStorage.Shared.Config.Debug)
+local SkillModifiers = require(script.Parent.Parent.Combat.SkillModifiers)
 local CharacterService = require(script.Parent.CharacterService)
 local ArenaService = require(script.Parent.ArenaService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -93,6 +95,20 @@ local HANDLERS: { [string]: (Player) -> () } = {
 }
 
 local lastCommandTime: { [Player]: number } = {}
+
+-- Studio-only Flame of Judgment modifier presets (Config/Debug.SkillModifierTests).
+local modifierTests = DebugConfig.SkillModifierTests
+for presetId, fields in modifierTests.Presets do
+	HANDLERS[presetId] = function(player)
+		SkillModifiers.SetTestFields(player, modifierTests.SkillId, fields)
+		local current = SkillModifiers.Get(player, modifierTests.SkillId)
+		local parts = {}
+		for key, value in current or {} do
+			table.insert(parts, key .. "=" .. tostring(value))
+		end
+		print("[DevService] FoJ test modifiers: " .. (if #parts > 0 then table.concat(parts, ", ") else "none"))
+	end
+end
 
 function DevService.Init()
 	-- Every listed command must have a handler (catches typos early).

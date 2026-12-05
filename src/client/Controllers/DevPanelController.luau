@@ -13,7 +13,7 @@ local DevCommands = require(ReplicatedStorage.Shared.DevCommands)
 local HUDConfig = require(ReplicatedStorage.Shared.Config.HUD)
 
 local GUI_NAME = "ArmageddonDevPanel"
-local BUTTON_HEIGHT, PANEL_WIDTH, PADDING = 28, 170, 6
+local BUTTON_HEIGHT, PANEL_WIDTH, PADDING = 24, 180, 6
 local C = HUDConfig.Colors
 
 local DevPanelController = {}
@@ -68,7 +68,7 @@ local function build(remote: RemoteEvent): ScreenGui
 		button.BackgroundColor3 = C.Panel
 		button.BorderSizePixel = 0
 		button.FontFace = HUDConfig.Fonts.Body
-		button.TextSize = 15
+		button.TextSize = 14
 		button.TextColor3 = C.Text
 		button.Text = command.label
 		button.AutoButtonColor = true

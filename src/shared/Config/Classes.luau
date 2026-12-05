@@ -13,8 +13,8 @@ export type ClassDefinition = {
 local Classes: { [string]: ClassDefinition } = {
 	Archangel = {
 		displayName = "Archangel",
-		skills = { "HolyBolt" },
-		hotbar = { LMB = "HolyBolt" }, -- RMB reserved for Flame of Judgment (M5)
+		skills = { "HolyBolt", "FlameOfJudgment" },
+		hotbar = { LMB = "HolyBolt", RMB = "FlameOfJudgment" },
 	},
 }
 

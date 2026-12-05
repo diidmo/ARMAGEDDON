@@ -43,7 +43,7 @@ return table.freeze({
 	-- Skill hotbar. icon is placeholder text/emoji until real icons exist (M9).
 	Slots = table.freeze({
 		{ key = "LMB", icon = "⚡", iconColor = Color3.fromRGB(240, 200, 90) }, -- Holy Bolt (M3)
-		{ key = "RMB", icon = "🔥", iconColor = Color3.fromRGB(240, 130, 50) }, -- Flame of Judgment (M5)
+		{ key = "RMB", icon = "☀", iconColor = Color3.fromRGB(255, 236, 170) }, -- Flame of Judgment (M5)
 		{ key = "Q" },
 		{ key = "E" },
 		{ key = "R" },

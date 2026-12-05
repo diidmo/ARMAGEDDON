@@ -22,6 +22,12 @@ local commands: { DevCommand } = {
 	{ id = "ClearEnemies", label = "Clear Enemies" },
 	{ id = "RestartEncounter", label = "Restart Encounter" },
 	{ id = "ToggleWaves", label = "Pause/Resume Waves" },
+	{ id = "FoJBase", label = "FoJ: Base (clear mods)" },
+	{ id = "FoJTargets2", label = "FoJ: +2 Targets" },
+	{ id = "FoJTargets5", label = "FoJ: +5 Targets" },
+	{ id = "FoJArea100", label = "FoJ: 100% inc. AoE" },
+	{ id = "FoJArea300", label = "FoJ: 300% inc. AoE" },
+	{ id = "FoJSplash60", label = "FoJ: 60% Splash" },
 }
 
 return table.freeze(commands)

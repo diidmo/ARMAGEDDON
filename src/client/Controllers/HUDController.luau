@@ -17,6 +17,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local TweenService = game:GetService("TweenService")
 
 local HUDConfig = require(ReplicatedStorage.Shared.Config.HUD)
 local PlayerAttributes = require(ReplicatedStorage.Shared.PlayerAttributes)
@@ -54,6 +55,13 @@ type SlotParts = { stroke: UIStroke, icon: TextLabel, unavailable: Frame, baseSt
 local slotParts: { [string]: SlotParts } = {}
 local FLASH_COLOR = Color3.fromRGB(230, 50, 50)
 local FLASH_SECONDS = 0.18
+local MESSAGE_SECONDS = 1.2
+local slotTooltips: { [string]: { title: string, body: string } } = {}
+local tooltipFrame: Frame
+local tooltipTitle: TextLabel
+local tooltipBody: TextLabel
+local messageLabel: TextLabel
+local messageTween: Tween? = nil
 
 -- Instance helper ------------------------------------------------------------------------------
 
@@ -236,6 +244,20 @@ local function buildSlot(slot: any, order: number): Frame
 		overlay,
 		unavailable,
 	})
+	-- Tooltip on hover (content set by SkillController via SetSlotTooltip).
+	box.MouseEnter:Connect(function()
+		local info = slotTooltips[slot.key]
+		if info and tooltipFrame then
+			tooltipTitle.Text = info.title
+			tooltipBody.Text = info.body
+			tooltipFrame.Visible = true
+		end
+	end)
+	box.MouseLeave:Connect(function()
+		if tooltipFrame then
+			tooltipFrame.Visible = false
+		end
+	end)
 
 	return create("Frame", {
 		Name = "Slot_" .. slot.key,
@@ -374,13 +396,69 @@ local function buildGui(): ScreenGui
 		BorderSizePixel = 0,
 	}, { corner(UDim.new(0, 4)), stroke(C.GoldDim, 1, 0.3), xpFrame })
 
+	tooltipTitle = label({
+		Name = "Title",
+		Size = UDim2.new(1, 0, 0, 24),
+		FontFace = F.Title,
+		TextSize = 19,
+		TextColor3 = C.Gold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "",
+	})
+	tooltipBody = label({
+		Name = "Body",
+		Position = UDim2.fromOffset(0, 26),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextSize = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Text = "",
+	})
+	tooltipFrame = create("Frame", {
+		Name = "Tooltip",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, PANEL_TOP - 10),
+		Size = UDim2.fromOffset(300, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = C.PanelDark,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 20,
+	}, {
+		corner(UDim.new(0, 6)),
+		stroke(C.GoldDim, 1.5),
+		create("UIPadding", {
+			PaddingTop = UDim.new(0, 8),
+			PaddingBottom = UDim.new(0, 8),
+			PaddingLeft = UDim.new(0, 10),
+			PaddingRight = UDim.new(0, 10),
+		}),
+		tooltipTitle,
+		tooltipBody,
+	})
+	messageLabel = label({
+		Name = "SkillMessage",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, -6),
+		Size = UDim2.fromOffset(600, 26),
+		FontFace = F.Numbers,
+		TextSize = 20,
+		TextColor3 = FLASH_COLOR,
+		TextStrokeTransparency = 0.4,
+		TextTransparency = 1,
+		TextStrokeColor3 = Color3.new(0, 0, 0),
+		Text = "",
+	})
+
 	local hud = create("Frame", {
 		Name = "BottomHUD",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -HUDConfig.BottomMargin),
 		Size = UDim2.fromOffset(HUD_WIDTH, HUD_HEIGHT),
 		BackgroundTransparency = 1,
-	}, { scaled(), classText, levelText, ornament, panel, healthOrb, manaOrb, xpBar })
+	}, { scaled(), classText, levelText, ornament, panel, healthOrb, manaOrb, xpBar, tooltipFrame, messageLabel })
 
 	deathTimerText = label({
 		Name = "Timer",
@@ -566,6 +644,34 @@ function HUDController.FlashSlot(slotKey: string)
 		parts.stroke.Color = parts.baseStrokeColor
 		parts.stroke.Thickness = 1.5
 	end)
+end
+
+-- Tooltip content for a hotbar slot (shown while the mouse hovers the slot).
+function HUDController.SetSlotTooltip(slotKey: string, title: string, body: string)
+	slotTooltips[slotKey] = { title = title, body = body }
+	if tooltipFrame and tooltipFrame.Visible and tooltipTitle.Text == title then
+		tooltipBody.Text = body
+	end
+end
+
+-- Short red message above the HUD, e.g. "Flame of Judgment: No enemies in range".
+function HUDController.ShowMessage(text: string)
+	if not messageLabel then
+		return
+	end
+	if messageTween then
+		messageTween:Cancel()
+	end
+	messageLabel.Text = text
+	messageLabel.TextTransparency = 0
+	messageLabel.TextStrokeTransparency = 0.4
+	local tween = TweenService:Create(
+		messageLabel,
+		TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, MESSAGE_SECONDS),
+		{ TextTransparency = 1, TextStrokeTransparency = 1 }
+	)
+	messageTween = tween
+	tween:Play()
 end
 
 return HUDController

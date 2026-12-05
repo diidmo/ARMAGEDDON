@@ -18,6 +18,8 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "SpatialGrid", spec = require("./SpatialGrid.spec") },
 	{ name = "EnemySnapshot", spec = require("./EnemySnapshot.spec") },
 	{ name = "EnemyBrain", spec = require("./EnemyBrain.spec") },
+	{ name = "SkillResolver", spec = require("./SkillResolver.spec") },
+	{ name = "TargetSelection", spec = require("./TargetSelection.spec") },
 }
 
 local t = TestKit.new()

@@ -105,6 +105,9 @@ function CastMath.validateSkill(skill: any): (boolean, string?)
 	if not (CastMath.isFiniteNumber(skill.castTime) and skill.castTime > 0) then
 		return false, skill.id .. ": castTime must be > 0"
 	end
+	if not (CastMath.isFiniteNumber(skill.cooldown) and skill.cooldown >= 0) then
+		return false, skill.id .. ": cooldown must be >= 0"
+	end
 	if not (CastMath.isFiniteNumber(skill.manaCost) and skill.manaCost >= 0) then
 		return false, skill.id .. ": manaCost must be >= 0"
 	end
@@ -122,6 +125,18 @@ function CastMath.validateSkill(skill: any): (boolean, string?)
 		if not (projectile.pierce >= 0 and projectile.chain >= 0) then
 			return false, skill.id .. ": pierce/chain must be >= 0"
 		end
+	end
+	local beam = skill.beam
+	if beam ~= nil then
+		if not (beam.targetCount >= 1 and beam.additionalTargets >= 0 and beam.targetCount % 1 == 0) then
+			return false, skill.id .. ": beam targetCount must be a whole number >= 1, additionalTargets >= 0"
+		end
+		if not (beam.range > 0 and beam.splashRadius >= 0 and beam.splashPercent >= 0 and beam.impactDelay >= 0) then
+			return false, skill.id .. ": beam range must be > 0; splash radius/percent and delay >= 0"
+		end
+	end
+	if projectile == nil and beam == nil then
+		return false, skill.id .. ": a skill needs a projectile or beam spec"
 	end
 	return true, nil
 end

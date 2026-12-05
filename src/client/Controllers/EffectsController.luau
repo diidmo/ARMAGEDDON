@@ -310,7 +310,7 @@ local function removeDamageNumber(index: number)
 	number.anchor:Destroy()
 end
 
-local function showDamageNumber(position: Vector3, amount: number, isCrit: boolean)
+local function showDamageNumber(position: Vector3, amount: number, isCrit: boolean, isSplash: boolean)
 	if #damageNumbers >= MAX_DAMAGE_NUMBERS then
 		removeDamageNumber(1)
 	end
@@ -329,7 +329,7 @@ local function showDamageNumber(position: Vector3, amount: number, isCrit: boole
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.BuilderSansExtraBold
-	label.TextSize = if isCrit then 34 else 24
+	label.TextSize = (if isCrit then 34 else 24) * (if isSplash then 0.75 else 1)
 	label.TextColor3 = if isCrit then CRIT_COLOR else Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.2
 	label.Text = if isCrit then string.format("%d!", amount) else tostring(amount)
@@ -414,11 +414,20 @@ local function onCastRejected(castSeq: number, _reason: string)
 	end
 end
 
-local function onDamageDealt(_targetId: number, position: Vector3, amount: number, isCrit: boolean, _damageType: string)
-	showDamageNumber(position, amount, isCrit)
-	if isCrit then
-		burst(position, CRIT_COLOR, 1, 5, 0.3)
-		ring(position, CRIT_COLOR, 7, 0.35)
+-- Batched: { { targetId, position, amount, isCrit, damageType, isSplash } } (one event per frame).
+local function onDamageDealt(batch: unknown)
+	if type(batch) ~= "table" then
+		return
+	end
+	for _, entry in batch :: { any } do
+		local position, amount, isCrit, isSplash = entry[2], entry[3], entry[4] == true, entry[6] == true
+		if typeof(position) == "Vector3" and type(amount) == "number" then
+			showDamageNumber(position, amount, isCrit, isSplash)
+			if isCrit and not isSplash then
+				burst(position, CRIT_COLOR, 1, 5, 0.3)
+				ring(position, CRIT_COLOR, 7, 0.35)
+			end
+		end
 	end
 end
 

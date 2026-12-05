@@ -27,4 +27,19 @@ return table.freeze({
 		Direction = Vector3.new(-1, 0, -1),
 		Distances = { 25, 85, 100 },
 	}),
+
+	-- Studio-only skill modifier tests (M5). NOT player progression: they only prove the
+	-- resolver supports future passives/equipment/Divine Runes. Each preset sets ONE field of
+	-- the Flame of Judgment test modifiers; presets of different fields combine. "Base" clears.
+	SkillModifierTests = table.freeze({
+		SkillId = "FlameOfJudgment",
+		Presets = table.freeze({
+			FoJBase = table.freeze({}),
+			FoJTargets2 = table.freeze({ additionalTargets = 2 }),
+			FoJTargets5 = table.freeze({ additionalTargets = 5 }),
+			FoJArea100 = table.freeze({ increasedAreaOfEffect = 1 }),
+			FoJArea300 = table.freeze({ increasedAreaOfEffect = 3 }),
+			FoJSplash60 = table.freeze({ splashDamagePoints = 30 }), -- 30% base + 30 points = 60%
+		}),
+	}),
 })

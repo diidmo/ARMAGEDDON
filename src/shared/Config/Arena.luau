@@ -40,15 +40,18 @@ return table.freeze({
 		Circle = { 120, 26, 24 },
 	}),
 
+	-- M5 visibility pass (owner feedback: M4 arena too dark). Dusk light instead of night,
+	-- brighter ambient, lighter fog, slight exposure boost. The crimson mood stays.
 	Lighting = table.freeze({
-		ClockTime = 0.2,
-		Brightness = 1.6,
-		Ambient = { 70, 34, 36 },
-		OutdoorAmbient = { 88, 46, 46 },
+		ClockTime = 17.4, -- low red-orange sun (was 0.2 = night)
+		Brightness = 2.4, -- was 1.6
+		ExposureCompensation = 0.3,
+		Ambient = { 118, 72, 70 }, -- was 70, 34, 36
+		OutdoorAmbient = { 138, 92, 88 }, -- was 88, 46, 46
 		FogColor = { 46, 10, 12 },
-		AtmosphereDensity = 0.32,
+		AtmosphereDensity = 0.22, -- was 0.32
 		BloomIntensity = 0.7,
-		ColorTint = { 255, 222, 214 },
+		ColorTint = { 255, 234, 226 }, -- was 255, 222, 214
 	}),
 
 	Waves = table.freeze({

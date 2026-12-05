@@ -128,7 +128,7 @@ return function(t)
 			end
 		end
 		expectEqual(Classes.Archangel.hotbar.LMB, "HolyBolt")
-		expectEqual(Classes.Archangel.hotbar.RMB, nil, "RMB reserved for M5")
+		expectEqual(Classes.Archangel.hotbar.RMB, "FlameOfJudgment")
 	end)
 
 	t:test("LMB basic attacks never cost mana (every class hotbar)", function()

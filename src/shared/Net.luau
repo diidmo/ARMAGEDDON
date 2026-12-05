@@ -9,7 +9,10 @@
 	  CastRejected      server -> caster  (castSeq: number, reason: string)
 	  ProjectileSpawned server -> all     (id, ownerUserId, castSeq, skillId, origin: Vector3, direction: Vector3, speed, maxDistance)
 	  ProjectileEnded   server -> all     (id, position: Vector3, reason: "Hit" | "Blocked" | "Expired")
-	  DamageDealt       server -> all     (targetId, position: Vector3, amount, isCrit, damageType)
+	  DamageDealt       server -> all     (batch: { { targetId, position: Vector3, amount, isCrit, damageType, isSplash } })
+	  BeamCast          server -> all     (casterUserId, castId, castSeq, skillId, splashRadius, beams: { { targetId, position, impactIn } })
+	  BeamImpact        server -> all     (castId, beamIndex, position: Vector3, splashRadius)
+	  BeamCancel        server -> all     (castId) pending strikes removed (caster died / encounter reset)
 
 	Clients only ever send intent (CastRequest). Every server handler validates its arguments.
 	Dev-only remotes are NOT here (see DevService).
@@ -26,6 +29,9 @@ local EVENTS: { [string]: boolean } = {
 	ProjectileSpawned = true,
 	ProjectileEnded = true,
 	DamageDealt = true,
+	BeamCast = true,
+	BeamImpact = true,
+	BeamCancel = true,
 	EnemyEvents = true,
 	EnemySyncRequest = true,
 }

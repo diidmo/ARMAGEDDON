@@ -17,4 +17,8 @@ return table.freeze({
 	Level = "Level",
 	Experience = "Experience",
 	ExperienceToNext = "ExperienceToNext", -- set from M6 (XP curve); HUD shows an empty bar until then
+
+	-- JSON { [skillId]: Modifiers } of the player's active skill modifiers (M5: Studio test
+	-- presets only). Clients use it for tooltips/local gating; the server never reads it back.
+	SkillModifiers = "SkillModifiers",
 })

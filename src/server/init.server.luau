@@ -12,6 +12,7 @@ local SERVICE_ORDER = {
 	"CharacterService",
 	"ArenaService", -- builds the Infernal Arena in Init (before anything spawns)
 	"ProjectileService",
+	"BeamService",
 	"CombatService",
 	"EnemyService",
 	"WaveService",

@@ -27,4 +27,13 @@ return table.freeze({
 	FacingHoldTime = 0.3, -- keep facing the aim this long after the last cast
 	PredictedConfirmTimeout = 1.5, -- remove a predicted visual the server never confirmed
 	NoManaFlashInterval = 0.4, -- seconds between "not enough mana" slot flashes
+
+	-- Skill resolution and beam strikes (M5).
+	MaxResolvedTargets = 20, -- technical cap on beams per cast, whatever modifiers say
+	MaxSplashTargetsPerBeam = 60, -- technical cap on splash hits per beam
+	BeamStagger = 0.06, -- seconds between the impacts of successive beams of one cast
+	-- true: splash from one beam may also hit enemies struck/splashed by other beams of the
+	-- same cast (prototype rule). false: each enemy takes damage from at most one beam per cast.
+	SplashOverlapBetweenBeams = true,
+	NoTargetRetryDelay = 0.35, -- client: wait before retrying a skill refused for no targets
 })

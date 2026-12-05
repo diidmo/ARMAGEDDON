@@ -484,10 +484,16 @@ local function onSnapshot(packet: unknown)
 	end)
 end
 
-local function onDamageDealt(targetId: number)
-	local enemy = enemies[targetId]
-	if enemy then
-		enemy.flashUntil = os.clock() + R.HitFlashTime
+local function onDamageDealt(batch: unknown)
+	if type(batch) ~= "table" then
+		return
+	end
+	local flashUntil = os.clock() + R.HitFlashTime
+	for _, entry in batch :: { any } do
+		local enemy = enemies[entry[1]]
+		if enemy then
+			enemy.flashUntil = flashUntil
+		end
 	end
 end
 
@@ -653,6 +659,27 @@ function EnemyController.ProbeSegment(from: Vector3, to: Vector3, radius: number
 		end
 	end)
 	return best
+end
+
+-- Rendered (interpolated) ground position of an enemy, or nil if it is not known/alive.
+function EnemyController.GetRenderedPosition(id: number): Vector3?
+	local enemy = enemies[id]
+	if not enemy then
+		return nil
+	end
+	return Vector3.new(enemy.x, FLOOR_Y, enemy.z)
+end
+
+-- True if any rendered, targetable enemy is within range of (x, z) (client-side precheck only).
+function EnemyController.AnyWithin(x: number, z: number, range: number): boolean
+	local found = false
+	grid:query(x, z, range, function(id)
+		local enemy = enemies[id]
+		if enemy and enemy.state ~= STATES.Spawning then
+			found = true
+		end
+	end)
+	return found
 end
 
 function EnemyController.GetCount(): number

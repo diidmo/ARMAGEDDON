@@ -3,15 +3,21 @@
 	CombatService – server-authoritative casting pipeline.
 
 	Client sends intent: CastRequest(skillId, aimPoint, castSeq). The server validates, in order:
-	  rate limit -> cast sequence -> skill id -> ownership -> aim vector -> alive/character
-	  -> aim range -> cast interval -> mana (spent last, only when everything else passed)
-	then decides origin and direction itself and spawns the effect (projectile for M3).
-	Rejections are reported to the caster (CastRejected) so predicted visuals can be removed;
-	rejected casts never spend mana or create projectiles.
+	  rate limit -> cast sequence -> skill id -> ownership -> (aim vector, projectile skills only)
+	  -> alive/character -> resolve parameters -> (aim range) -> reuse interval (cast time and
+	  cooldown) -> mana available -> (targets, beam skills) -> spend mana -> execute
+	Rejections are reported to the caster (CastRejected) so the client can react; rejected casts
+	never spend mana, never start cooldowns and never create effects.
 
-	On hit, damage is rolled here (DamageMath) and applied through the TargetRegistry interface.
-	Future skill kinds (AoE, melee, minions) plug into executeSkill(); on-hit / on-kill effects
-	will hook into onProjectileHit().
+	Skill parameters always come from SkillResolver (base definition + the player's modifiers,
+	server-side only): clients never send damage, targets, counts or radii.
+
+	Skill kinds:
+	  projectile  Holy Bolt: ProjectileService; damage rolled on hit.
+	  beam        Flame of Judgment: the SERVER picks distinct random living enemies within range
+	              (spatial grid, uniform, no priority, aim point ignored); BeamService resolves
+	              impacts. No eligible enemy -> "NoTargets" (no mana, no cooldown).
+	Damage numbers are batched through Combat/DamageFeedback.
 ]]
 
 local Players = game:GetService("Players")
@@ -24,7 +30,12 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local CastMath = require(ReplicatedStorage.Shared.Util.CastMath)
 local DamageMath = require(ReplicatedStorage.Shared.Util.DamageMath)
 local RateLimiter = require(ReplicatedStorage.Shared.Util.RateLimiter)
+local SkillResolver = require(ReplicatedStorage.Shared.Util.SkillResolver)
+local TargetSelection = require(ReplicatedStorage.Shared.Util.TargetSelection)
+local DamageFeedback = require(script.Parent.Parent.Combat.DamageFeedback)
+local SkillModifiers = require(script.Parent.Parent.Combat.SkillModifiers)
 local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
+local BeamService = require(script.Parent.BeamService)
 local CharacterService = require(script.Parent.CharacterService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProjectileService = require(script.Parent.ProjectileService)
@@ -41,10 +52,13 @@ local limiter = RateLimiter.new(CombatConfig.CastRequestBurst, CombatConfig.Cast
 local castStates: { [Player]: CastState } = {}
 
 local castRejectedEvent: RemoteEvent
-local damageDealtEvent: RemoteEvent
 
 local function randomNumber(): number
 	return rng:NextNumber()
+end
+
+local function randomInt(low: number, high: number): number
+	return rng:NextInteger(low, high)
 end
 
 local function reject(player: Player, castSeq: number, reason: string)
@@ -76,26 +90,33 @@ local function onProjectileHit(
 	if not skill then
 		return
 	end
+	local owner = projectile.owner
+	local resolved = SkillResolver.resolve(
+		skill,
+		if owner then SkillModifiers.Get(owner, skill.id) else nil,
+		CombatConfig.MaxResolvedTargets
+	)
 	local roll = DamageMath.rollHit({
-		min = skill.damage.min,
-		max = skill.damage.max,
-		damageType = skill.damage.damageType,
-		critChance = skill.critChance,
-		critMultiplier = skill.critMultiplier,
+		min = resolved.damageMin,
+		max = resolved.damageMax,
+		damageType = resolved.damageType,
+		critChance = resolved.critChance,
+		critMultiplier = resolved.critMultiplier,
+		increased = resolved.increasedDamage,
+		more = resolved.moreDamage,
 	}, randomNumber)
 
 	target.applyDamage({
 		amount = roll.amount,
 		isCrit = roll.isCrit,
 		damageType = roll.damageType,
-		sourcePlayer = projectile.owner,
+		sourcePlayer = owner,
 		skillId = skill.id,
 	})
-	damageDealtEvent:FireAllClients(target.id, hitPosition, roll.amount, roll.isCrit, roll.damageType)
+	DamageFeedback.Push(target.id, hitPosition, roll.amount, roll.isCrit, roll.damageType, false)
 end
 
--- Spawns the skill's effect. Returns false if it could not be created (e.g. projectile limit).
-local function executeSkill(
+local function spawnProjectile(
 	player: Player,
 	skill: SkillsConfig.SkillDefinition,
 	castSeq: number,
@@ -103,23 +124,46 @@ local function executeSkill(
 	direction: Vector3
 ): boolean
 	local spec = skill.projectile
-	if spec then
-		local id = ProjectileService.Spawn({
-			owner = player,
-			ownerFaction = TargetRegistry.Factions.Players,
-			skillId = skill.id,
-			castSeq = castSeq,
-			origin = origin,
-			direction = direction,
-			speed = spec.speed,
-			maxDistance = spec.maxDistance,
-			radius = spec.radius,
-			pierce = spec.pierce,
-			onHit = onProjectileHit,
-		})
-		return id ~= nil
+	if not spec then
+		return false
 	end
-	return false
+	local id = ProjectileService.Spawn({
+		owner = player,
+		ownerFaction = TargetRegistry.Factions.Players,
+		skillId = skill.id,
+		castSeq = castSeq,
+		origin = origin,
+		direction = direction,
+		speed = spec.speed,
+		maxDistance = spec.maxDistance,
+		radius = spec.radius,
+		pierce = spec.pierce,
+		onHit = onProjectileHit,
+	})
+	return id ~= nil
+end
+
+-- Every living enemy within range of (x, z): spatial-grid query + exact centre-distance check.
+-- The result order is whatever the grid yields; selection below is uniform random anyway.
+local function findBeamCandidates(x: number, z: number, range: number): { TargetRegistry.Target }
+	local candidates: { TargetRegistry.Target } = {}
+	TargetRegistry.forEachNear(x, z, range, function(target)
+		if target.faction ~= TargetRegistry.Factions.Players and target.isAlive() then
+			local center = target.getPosition()
+			if TargetSelection.inRadius(x, z, range, center.X, center.Z) then
+				table.insert(candidates, target)
+			end
+		end
+	end)
+	return candidates
+end
+
+local function hasMana(player: Player, cost: number): boolean
+	if cost <= 0 then
+		return true
+	end
+	local resources = CharacterService.GetResources(player)
+	return resources ~= nil and resources.mana >= cost
 end
 
 local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown, castSeq: unknown)
@@ -143,8 +187,9 @@ local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown
 		return reject(player, seq, "NotOwned")
 	end
 
-	-- 3. Aim vector.
-	if typeof(aimPoint) ~= "Vector3" or not isFiniteVector(aimPoint) then
+	-- 3. Aim vector (only skills that are aimed use it; beams ignore the aim point entirely).
+	local isProjectile = skill.projectile ~= nil
+	if isProjectile and (typeof(aimPoint) ~= "Vector3" or not isFiniteVector(aimPoint :: Vector3)) then
 		return reject(player, seq, "InvalidAim")
 	end
 
@@ -154,41 +199,69 @@ local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown
 		return reject(player, seq, "Dead")
 	end
 
-	-- 5. Range and direction (server decides origin).
+	-- 5. Resolved parameters (base skill + server-side modifiers).
+	local resolved =
+		SkillResolver.resolve(skill, SkillModifiers.Get(player, skillId), CombatConfig.MaxResolvedTargets)
+
+	-- 6. Range and direction for aimed skills (server decides origin).
 	local origin = root.Position + Vector3.new(0, CombatConfig.ProjectileHeightOffset, 0)
-	local dirX, dirZ, distance = CastMath.horizontalDirection(origin.X, origin.Z, aimPoint.X, aimPoint.Z)
-	if
-		distance > CombatConfig.MaxAimDistance
-		or math.abs(aimPoint.Y - origin.Y) > CombatConfig.MaxAimHeightDifference
-	then
-		return reject(player, seq, "OutOfRange")
-	end
-	local direction: Vector3
-	if dirX and dirZ and distance >= CombatConfig.MinAimDistance then
-		direction = Vector3.new(dirX, 0, dirZ)
-	else
-		local look = root.CFrame.LookVector
-		local flat = Vector3.new(look.X, 0, look.Z)
-		direction = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+	local direction = Vector3.new(0, 0, -1)
+	if isProjectile then
+		local aim = aimPoint :: Vector3
+		local dirX, dirZ, distance = CastMath.horizontalDirection(origin.X, origin.Z, aim.X, aim.Z)
+		if
+			distance > CombatConfig.MaxAimDistance
+			or math.abs(aim.Y - origin.Y) > CombatConfig.MaxAimHeightDifference
+		then
+			return reject(player, seq, "OutOfRange")
+		end
+		if dirX and dirZ and distance >= CombatConfig.MinAimDistance then
+			direction = Vector3.new(dirX, 0, dirZ)
+		else
+			local look = root.CFrame.LookVector
+			local flat = Vector3.new(look.X, 0, look.Z)
+			direction = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+		end
 	end
 
-	-- 6. Cast interval.
-	local interval = CastMath.castInterval(skill.castTime)
+	-- 7. Reuse interval: max(cast interval, cooldown). Only committed when the cast succeeds.
 	local now = os.clock()
-	local ready, nextAllowed =
-		CastMath.tryConsumeCooldown(state.nextAllowed[skillId] or 0, now, interval, CombatConfig.CastTimingTolerance)
+	local ready, nextAllowed = CastMath.tryConsumeCooldown(
+		state.nextAllowed[skillId] or 0,
+		now,
+		resolved.reuseInterval,
+		CombatConfig.CastTimingTolerance
+	)
 	if not ready then
 		return reject(player, seq, "Cooldown")
 	end
 
-	-- 7. Mana last, so no other rejection can cost mana. Zero-cost skills (LMB basic attacks)
-	-- skip mana entirely: they work at 0 mana and never change it.
-	local manaCost = skill.manaCost
-	if manaCost > 0 and not CharacterService.SpendMana(player, manaCost) then
+	-- 8. Mana must be available (zero-cost skills such as LMB basic attacks skip mana entirely).
+	local manaCost = resolved.manaCost
+	if not hasMana(player, manaCost) then
 		return reject(player, seq, "NoMana")
 	end
 
-	if not executeSkill(player, skill, seq, origin, direction) then
+	-- 9a. Beam: pick distinct random targets BEFORE spending anything.
+	if skill.beam then
+		local candidates = findBeamCandidates(root.Position.X, root.Position.Z, resolved.range)
+		if #candidates == 0 then
+			return reject(player, seq, "NoTargets")
+		end
+		local targets = TargetSelection.pickRandomDistinct(candidates, resolved.targetCount, randomInt)
+		if manaCost > 0 and not CharacterService.SpendMana(player, manaCost) then
+			return reject(player, seq, "NoMana")
+		end
+		state.nextAllowed[skillId] = nextAllowed
+		BeamService.Cast(player, seq, resolved, targets)
+		return
+	end
+
+	-- 9b. Projectile.
+	if manaCost > 0 and not CharacterService.SpendMana(player, manaCost) then
+		return reject(player, seq, "NoMana")
+	end
+	if not spawnProjectile(player, skill, seq, origin, direction) then
 		if manaCost > 0 then
 			CharacterService.RestoreMana(player, manaCost) -- refund: nothing was created
 		end
@@ -203,7 +276,7 @@ function CombatService.Init()
 		assert(ok, "Invalid skill config " .. id .. ": " .. tostring(reason))
 	end
 	castRejectedEvent = Net.event("CastRejected")
-	damageDealtEvent = Net.event("DamageDealt")
+	DamageFeedback.Init()
 	Net.event("CastRequest").OnServerEvent:Connect(onCastRequest)
 end
 

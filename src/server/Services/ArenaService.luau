@@ -409,6 +409,7 @@ local function applyLighting()
 	end
 	Lighting.ClockTime = settings.ClockTime
 	Lighting.Brightness = settings.Brightness
+	Lighting.ExposureCompensation = settings.ExposureCompensation
 	Lighting.Ambient = rgb(settings.Ambient)
 	Lighting.OutdoorAmbient = rgb(settings.OutdoorAmbient)
 	Lighting.GlobalShadows = true

@@ -27,6 +27,7 @@ local RunService = game:GetService("RunService")
 local ArenaConfig = require(ReplicatedStorage.Shared.Config.Arena)
 local WaveMath = require(ReplicatedStorage.Shared.Util.WaveMath)
 local ArenaService = require(script.Parent.ArenaService)
+local BeamService = require(script.Parent.BeamService)
 local CharacterService = require(script.Parent.CharacterService)
 local EnemyService = require(script.Parent.EnemyService)
 
@@ -73,6 +74,7 @@ local function startCountdown(delay: number)
 end
 
 local function reset(newState: string)
+	BeamService.CancelAll() -- pending strikes never leak into the reset encounter
 	EnemyService.Clear(TAG, "Reset")
 	wave, total, queued = 0, 0, 0
 	state = newState
