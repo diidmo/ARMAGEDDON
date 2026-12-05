@@ -112,8 +112,10 @@ function Progression.isConsistent(config: Config, character: Character): boolean
 		and character.level <= config.MaxLevel
 		and character.unspentAttributePoints >= 0
 		and character.unspentSkillPoints >= 0
-		and Progression.allocatedAttributePoints(character) + character.unspentAttributePoints
-			== Progression.earnedAttributePoints(config, character)
+		and Progression.allocatedAttributePoints(character) + character.unspentAttributePoints == Progression.earnedAttributePoints(
+			config,
+			character
+		)
 		and character.unspentSkillPoints == Progression.earnedSkillPoints(config, character)
 end
 
@@ -151,7 +153,12 @@ function Progression.addExperience(config: Config, character: Character, amount:
 end
 
 -- Validates an allocation request. Returns (true, nil) or (false, reason).
-function Progression.validateAllocation(character: Character, attributeId: any, amount: any, maxPerRequest: number): (boolean, string?)
+function Progression.validateAllocation(
+	character: Character,
+	attributeId: any,
+	amount: any,
+	maxPerRequest: number
+): (boolean, string?)
 	if type(attributeId) ~= "string" or character.attributes[attributeId] == nil then
 		return false, "InvalidAttribute"
 	end
@@ -165,7 +172,12 @@ function Progression.validateAllocation(character: Character, attributeId: any, 
 end
 
 -- Atomic: either everything changes or nothing does.
-function Progression.allocate(character: Character, attributeId: any, amount: any, maxPerRequest: number): (boolean, string?)
+function Progression.allocate(
+	character: Character,
+	attributeId: any,
+	amount: any,
+	maxPerRequest: number
+): (boolean, string?)
 	local ok, reason = Progression.validateAllocation(character, attributeId, amount, maxPerRequest)
 	if not ok then
 		return false, reason

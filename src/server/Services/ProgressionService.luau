@@ -38,8 +38,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local ProgressionService = {}
 
-local limiter =
-	RateLimiter.new(AttributesConfig.AllocationRequestBurst, AttributesConfig.AllocationRequestsPerSecond)
+local limiter = RateLimiter.new(AttributesConfig.AllocationRequestBurst, AttributesConfig.AllocationRequestsPerSecond)
 local levelUpEvent: RemoteEvent
 local allocateResultEvent: RemoteEvent
 
@@ -137,8 +136,7 @@ local function onAllocate(player: Player, attributeId: unknown, amount: unknown)
 		allocateResultEvent:FireClient(player, false, "NoProfile")
 		return
 	end
-	local ok, reason =
-		Progression.allocate(character, attributeId, amount, AttributesConfig.MaxPointsPerRequest)
+	local ok, reason = Progression.allocate(character, attributeId, amount, AttributesConfig.MaxPointsPerRequest)
 	if ok then
 		CharacterService.RefreshStats(player, false)
 	end

@@ -540,11 +540,8 @@ function CharacterPanelController.Start()
 	RunService.RenderStepped:Connect(function()
 		local camera = workspace.CurrentCamera
 		if camera and panel.Visible then
-			local scale = IsoMath.clamp(
-				camera.ViewportSize.Y / HUDConfig.ReferenceHeight,
-				HUDConfig.MinScale,
-				HUDConfig.MaxScale
-			)
+			local scale =
+				IsoMath.clamp(camera.ViewportSize.Y / HUDConfig.ReferenceHeight, HUDConfig.MinScale, HUDConfig.MaxScale)
 			if uiScale.Scale ~= scale then
 				uiScale.Scale = scale
 			end

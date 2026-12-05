@@ -73,7 +73,8 @@ function CharacterStats.compute(
 	stats.maxMana += AttributesConfig.PerLevel.maxMana * levelsGained
 
 	for _, attributeId in AttributesConfig.Order do
-		local points = (character.attributes[attributeId] or 0) + (if extraAttributes then extraAttributes[attributeId] or 0 else 0)
+		local points = (character.attributes[attributeId] or 0)
+			+ (if extraAttributes then extraAttributes[attributeId] or 0 else 0)
 		local bonuses = AttributesConfig.PerPoint[attributeId]
 		for statKey, perPoint in bonuses do
 			(stats :: any)[statKey] += perPoint * points

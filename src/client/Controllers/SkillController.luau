@@ -120,7 +120,10 @@ local function tooltipFor(skill: SkillsConfig.SkillDefinition, r: SkillResolver.
 		table.insert(lines, string.format("Casts per second: %.1f", 1 / r.castInterval))
 	end
 	if r.increasedDamage ~= 0 then
-		table.insert(lines, string.format("  (base %d–%d, %+.1f%% increased)", r.damageMin, r.damageMax, r.increasedDamage * 100))
+		table.insert(
+			lines,
+			string.format("  (base %d–%d, %+.1f%% increased)", r.damageMin, r.damageMax, r.increasedDamage * 100)
+		)
 	end
 	if skill.beam then
 		table.insert(

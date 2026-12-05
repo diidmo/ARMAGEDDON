@@ -92,7 +92,7 @@ local function resolveFor(player: Player?, skill: SkillsConfig.SkillDefinition):
 		return SkillResolver.resolve(skill, nil, CombatConfig.MaxResolvedTargets)
 	end
 	local stats = CharacterService.GetStats(player)
-	local statModifiers = if stats then (CharacterStats.skillModifiers(stats :: any, skill) :: any) else nil
+	local statModifiers = if stats then CharacterStats.skillModifiers(stats :: any, skill) :: any else nil
 	local modifiers = SkillResolver.combine(SkillModifiers.Get(player, skill.id), statModifiers)
 	return SkillResolver.resolve(skill, modifiers, CombatConfig.MaxResolvedTargets)
 end

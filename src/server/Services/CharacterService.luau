@@ -77,7 +77,11 @@ local function syncProgress(player: Player, state: State?)
 	setAttribute(player, PlayerAttributes.Level, character.level)
 	setAttribute(player, PlayerAttributes.MaxLevel, ExperienceConfig.MaxLevel)
 	setAttribute(player, PlayerAttributes.Experience, character.experience)
-	setAttribute(player, PlayerAttributes.ExperienceToNext, Progression.experienceToNext(ExperienceConfig, character.level))
+	setAttribute(
+		player,
+		PlayerAttributes.ExperienceToNext,
+		Progression.experienceToNext(ExperienceConfig, character.level)
+	)
 	setAttribute(player, PlayerAttributes.UnspentAttributePoints, character.unspentAttributePoints)
 	setAttribute(player, PlayerAttributes.UnspentSkillPoints, character.unspentSkillPoints)
 	for attributeId, attributeName in PlayerAttributes.Attributes do
