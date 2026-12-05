@@ -40,12 +40,19 @@ Folders in `src/` with an `init.*.luau` become the script itself; other files be
 | Service / controller | Milestone | Responsibility |
 |---|---|---|
 | PlayerDataService | M0 ✅ | In-memory player profiles, versioned schema |
-| CameraController, InputController | M1 *(planned)* | Isometric camera, action-based input, mouse ground aim |
+| CameraController, MovementController, AimController | M1 ✅ | Fixed isometric camera + zoom; screen-relative movement (replaces default controls); mouse ground aim (`GetAimPoint()`) |
+| InputController | M3 *(planned)* | Action-based input (skills, later gamepad/mobile) |
 | CharacterService, HUDController | M2 *(planned)* | Server-owned HP/mana/regen, death, respawn, HUD |
 | CombatService, CombatController | M3 *(planned)* | Cast validation, projectiles, damage |
 | EnemyService, EnemyRenderer | M4 *(planned)* | Central enemy simulation; client rendering |
 | ExperienceService | M6 *(planned)* | XP, level-ups, point grants |
 | EffectsController | M9 *(planned)* | VFX/audio, damage numbers |
+
+### Camera, movement and aim (M1)
+- Render-step order each frame: movement input (`Input + 1`) → Roblox default camera (`Camera`) → CameraController (`Camera + 1`, overrides) → AimController (`Camera + 2`, uses this frame's camera).
+- Camera is `Scriptable`, re-applied every frame, so respawns and camera resets cannot restore default behaviour.
+- Movement direction is derived from the configured camera yaw (not the live camera), normalized, and passed to `Humanoid:Move`.
+- Aim = cursor ray (`GetMouseLocation` + `ViewportPointToRay`) intersected with the horizontal plane at the character's feet.
 
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.

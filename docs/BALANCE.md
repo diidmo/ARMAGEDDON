@@ -36,4 +36,29 @@ Act I 0% · Act II 0% · Act III 3% · Act IV 5% · Abyss 10%. Phase 1 arena use
 
 ## Phase 1 values
 
-Added per milestone (camera, skills, enemies, XP curve). None yet in M0.
+### Camera – `src/shared/Config/Camera.luau` [Preliminary]
+
+| Key | Value | Meaning |
+|---|---|---|
+| Pitch | 55° | angle above the horizon (90 = top-down) |
+| Yaw | 45° | rotation around the vertical axis |
+| FieldOfView | 40 | vertical FOV |
+| DefaultDistance | 70 studs | starting zoom |
+| MinDistance / MaxDistance | 40 / 110 studs | zoom limits (110 shows roughly 140 × 100 studs of ground) |
+| ZoomStep | 8 studs | per mouse-wheel notch |
+| FollowSharpness | 25 | follow smoothing (0 = instant); lag ≈ speed / sharpness ≈ 0.8 studs at 20 speed |
+| ZoomSharpness | 14 | zoom smoothing (0 = instant) |
+| FocusHeightOffset | 2 studs | look-at point above HumanoidRootPart |
+| SnapDistance | 60 studs | snap instead of glide (respawn/teleport) |
+
+### Movement – `src/shared/Config/Movement.luau` [Preliminary]
+
+| Key | Value |
+|---|---|
+| WalkSpeed | 20 studs/s (Roblox default 16) |
+| JumpEnabled | false (Space reserved for dodge) |
+| Keys | WASD + arrow keys, screen-relative |
+
+### Debug – `src/shared/Config/Debug.luau`
+
+AimMarker: Enabled = true, StudioOnly = true, Diameter = 2, red-orange neon.

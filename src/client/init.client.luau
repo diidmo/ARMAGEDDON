@@ -2,12 +2,18 @@
 --[[
 	Client bootstrap.
 	Requires controllers in a fixed order, calls every Init() first, then every Start().
-	Controllers are added from M1 onwards (CameraController, InputController, ...).
+	Add new controllers (ModuleScripts in ./Controllers) to CONTROLLER_ORDER.
 ]]
 
 local Players = game:GetService("Players")
 
-local CONTROLLER_ORDER: { string } = {}
+local Controllers = script:WaitForChild("Controllers")
+
+local CONTROLLER_ORDER: { string } = {
+	"CameraController",
+	"MovementController",
+	"AimController",
+}
 
 type Controller = {
 	Init: (() -> ())?,
@@ -17,7 +23,7 @@ type Controller = {
 local loaded: { { name: string, module: Controller } } = {}
 
 for _, name in CONTROLLER_ORDER do
-	local moduleScript = script:WaitForChild(name)
+	local moduleScript = Controllers:WaitForChild(name)
 	assert(moduleScript:IsA("ModuleScript"), "Controller is not a ModuleScript: " .. name)
 	table.insert(loaded, { name = name, module = require(moduleScript) :: any })
 end

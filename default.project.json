@@ -13,6 +13,13 @@
 			}
 		},
 		"StarterPlayer": {
+			"$properties": {
+				"EnableMouseLockOption": false,
+				"CameraMode": "Classic",
+				"DevComputerMovementMode": "KeyboardMouse",
+				"CharacterUseJumpPower": true,
+				"CharacterJumpPower": 0
+			},
 			"StarterPlayerScripts": {
 				"Client": {
 					"$path": "src/client"

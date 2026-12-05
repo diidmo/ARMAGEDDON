@@ -2,7 +2,7 @@
 
 A celestial dark-fantasy Roblox ARPG inspired by Hero Siege and Path of Exile. Angels versus demons during Armageddon: fast four-act campaign, levels 1–255, and an infinitely scaling endgame, The Abyss.
 
-**Status:** Phase 1 (core prototype), milestone M0 – project setup. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+**Status:** Phase 1 (core prototype), milestone M1 – camera, movement and aiming. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Documentation
 
@@ -18,26 +18,16 @@ A celestial dark-fantasy Roblox ARPG inspired by Hero Siege and Path of Exile. A
 
 ## Getting started (Windows)
 
-You need: [Git for Windows](https://git-scm.com/download/win), [Rojo 7.7.1](https://github.com/rojo-rbx/rojo/releases) (CLI) and the **Rojo plugin** in Roblox Studio.
+You need: [GitHub Desktop](https://desktop.github.com/), [Rojo 7.7.1](https://github.com/rojo-rbx/rojo/releases) (CLI) and the matching **Rojo plugin** in Roblox Studio (`rojo plugin install`, with Studio closed).
 
-1. **Download the project.** Open *PowerShell* and run:
-   ```powershell
-   cd $HOME\Documents
-   git clone https://github.com/diidmo/ARMAGEDDON.git
-   cd ARMAGEDDON
-   ```
-   Later, to get the newest version: `git pull` inside the `ARMAGEDDON` folder.
-2. **Start Rojo** in the same window:
-   ```powershell
-   rojo serve
-   ```
-   Leave this window open. It should say it is listening on port `34872`.
-3. **Open Roblox Studio** → *New* → **Baseplate**.
-4. **Connect:** *Plugins* tab → **Rojo** → **Connect**. The code now appears in *ReplicatedStorage › Shared*, *ServerScriptService › Server* and *StarterPlayer › StarterPlayerScripts › Client*.
-5. **Play:** press **Play** (F5). Open *View* → **Output** to see the log messages.
-6. Save the place anywhere *outside* the repository folder if you want (e.g. `Documents\ARMAGEDDON-dev.rbxl`). The code always comes from the repository.
+1. **Download the project:** GitHub Desktop → *File → Clone repository* → `diidmo/ARMAGEDDON`.
+2. **Get the newest version later:** select the repository, click **Fetch origin**, then **Pull origin**.
+3. **Start Rojo:** in GitHub Desktop choose *Repository → Open in Command Prompt* (or open PowerShell in the project folder) and run `rojo serve`. Leave the window open (port `34872`).
+4. **Open Roblox Studio** → *New* → **Baseplate**.
+5. **Connect:** *Plugins* tab → **Rojo** → **Connect**. Code appears in *ReplicatedStorage › Shared*, *ServerScriptService › Server* and *StarterPlayer › StarterPlayerScripts › Client*.
+6. **Play:** press **Play** (F5). Open *View* → **Output** for log messages.
 
-**Never edit the synced scripts inside Studio** – Rojo overwrites them. Code changes happen in the repository.
+Save test places *outside* the repository folder. **Never edit the synced scripts inside Studio** – Rojo overwrites them; code changes happen in the repository.
 
 ## Developer tools (optional)
 

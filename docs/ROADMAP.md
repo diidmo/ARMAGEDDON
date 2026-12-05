@@ -8,10 +8,10 @@ Goal: prove that movement, combat and enemy interactions feel good, with one cla
 
 | # | Milestone | Status | Acceptance criteria |
 |---|---|---|---|
-| M0 | Project setup and documentation | ✅ Done (awaiting local verification) | Repo structure, docs, Rojo config, toolchain config, CI, unit tests. `rojo serve` syncs into Studio; Play shows bootstrap logs with zero errors. |
-| M1 | Isometric camera, movement, aiming | ⬜ | Fixed configurable camera (pitch, yaw, distance, FOV, zoom limits, smoothing) follows smoothly; W moves up-screen; no camera rotation; ground aim point within 1 stud of cursor on flat ground; character faces aim while casting. |
+| M0 | Project setup and documentation | ✅ Approved | Repo structure, docs, Rojo config, toolchain config, CI, unit tests. `rojo serve` syncs into Studio; Play shows bootstrap logs with zero errors. |
+| M1 | Isometric camera, movement, aiming | 🟨 Implemented, awaiting verification | Fixed configurable camera (pitch, yaw, distance, FOV, zoom limits, smoothing) keeps the character centred; mouse-wheel zoom within limits; W moves up-screen; diagonals not faster; no right-click rotation; no jumping; ground aim point within 1 stud of cursor on flat ground, also while moving; everything still works after respawn; dev aim marker (Studio only). |
 | M2 | Health, mana, HUD | ⬜ | Server-owned HP/mana with regen; client changes have no effect; HUD bars update; death respawns at arena spawn with 0% XP loss. |
-| M3 | Holy Bolt projectile combat | ⬜ | Hold LMB casts continuously per cast speed, cooldown and mana; local visual same frame; server rejects invalid/spammed casts; swept collision hits first enemy; expires at max range. |
+| M3 | Holy Bolt projectile combat | ⬜ | Character faces the aim point while casting; hold LMB casts continuously per cast speed, cooldown and mana; local visual same frame; server rejects invalid/spammed casts; swept collision hits first enemy; expires at max range. |
 | M4 | Lesser Demon | ⬜ | Waves spawn; chase nearest player with separation; telegraphed melee (~0.5 s wind-up) that can be avoided; death and pooling; reliable spawn/despawn + unreliable snapshots; late-join sync; no ghosts. |
 | M5 | Flame of Judgment | ⬜ | Ground telegraph; after delay damages all enemies inside radius and none outside; target clamped to max range. |
 | M6 | XP and leveling | ⬜ | XP to the damaging player; level-up grants +3 attribute points, +1 skill point, small HP/mana increase; level-up effect; unit tests for curve and penalty. |

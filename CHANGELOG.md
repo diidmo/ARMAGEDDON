@@ -5,6 +5,10 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 ## [Unreleased]
 
 ### Added
+- M1: fixed isometric camera with configurable pitch, yaw, FOV, zoom limits and smoothing; mouse-wheel zoom.
+- M1: screen-relative WASD movement with normalized diagonals; jumping disabled; shift-lock disabled.
+- M1: mouse ground aiming (`AimController.GetAimPoint`) and Studio-only developer aim marker.
+- M1: `IsoMath` pure math module with unit tests.
 - M0: project structure, Rojo configuration, toolchain configuration (Rokit, StyLua, Selene, Luau strict mode).
 - M0: server and client bootstrap; in-memory `PlayerDataService`; versioned save schema v1 with migrations.
 - M0: Lune unit test runner and SaveSchema tests; GitHub Actions CI.

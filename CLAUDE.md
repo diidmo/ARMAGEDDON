@@ -1,6 +1,6 @@
 # CLAUDE.md – ARMAGEDDON
 
-Roblox hack-and-slash ARPG (angels vs demons; Hero Siege / Path of Exile / Diablo inspired). Claude is the lead Roblox developer, software architect and technical game designer. The project owner is a Roblox beginner: give beginner-friendly, exact instructions (Windows).
+Roblox hack-and-slash ARPG (angels vs demons; Hero Siege / Path of Exile / Diablo inspired). Claude is the lead Roblox developer, software architect and technical game designer. The project owner is a Roblox beginner: give beginner-friendly, exact instructions (Windows, **GitHub Desktop** – not the Git CLI – and Rojo 7.7.1 with the Studio plugin).
 
 ## Source of truth
 - `docs/GAME_DESIGN.md` – approved design. Tags: **[Approved]**, **[Preliminary]**, **[Open]**. Never treat Preliminary/Open items as final.
