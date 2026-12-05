@@ -419,8 +419,7 @@ local function refresh()
 
 	healthFill.target = if alive then ratio(health, maxHealth) else 0
 	manaFill.target = ratio(mana, maxMana)
-	healthText.Text =
-		string.format("%d\n/ %d", ResourcePool.displayHealth(health, alive), math.floor(maxHealth + 0.5))
+	healthText.Text = string.format("%d\n/ %d", ResourcePool.displayHealth(health, alive), math.floor(maxHealth + 0.5))
 	manaText.Text = string.format("%d\n/ %d", ResourcePool.displayMana(mana), math.floor(maxMana + 0.5))
 
 	local classId = player:GetAttribute(PlayerAttributes.ClassId)

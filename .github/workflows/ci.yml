@@ -32,12 +32,15 @@ jobs:
         run: stylua --check src tests
 
       - name: Lint (Selene)
+        if: success() || failure()
         run: selene src
 
       - name: Unit tests (Lune)
+        if: success() || failure()
         run: lune run tests/run
 
       - name: Build place (Rojo)
+        if: success() || failure()
         run: |
           mkdir -p build
           rojo build default.project.json --output build/ARMAGEDDON.rbxl
