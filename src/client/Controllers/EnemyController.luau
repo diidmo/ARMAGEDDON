@@ -67,7 +67,6 @@ type PartSpec = {
 	aimLine: boolean?, -- ranged windup ground line (hidden otherwise)
 }
 
-
 local DEMON_SPECS: { PartSpec } = {
 	{ size = Vector3.new(1, 1, 1), offset = CFrame.new(0, 2.5, 0), color = SKIN, root = true },
 	{ size = Vector3.new(0.75, 1.9, 0.8), offset = CFrame.new(-0.5, 0.95, 0.1), color = SKIN_DARK },
@@ -118,7 +117,11 @@ local IMP_SPECS: { PartSpec } = {
 	{ size = Vector3.new(0.42, 0.2, 0.62), offset = CFrame.new(-0.3, 0.1, -0.08), color = IMP_BONE },
 	{ size = Vector3.new(0.42, 0.2, 0.62), offset = CFrame.new(0.3, 0.1, -0.08), color = IMP_BONE },
 	{ size = Vector3.new(1.05, 0.38, 0.72), offset = CFrame.new(0, 1.08, 0), color = IMP_CLOTH },
-	{ size = Vector3.new(0.95, 0.95, 0.62), offset = CFrame.new(0, 1.62, 0) * CFrame.Angles(-0.12, 0, 0), color = IMP_SKIN },
+	{
+		size = Vector3.new(0.95, 0.95, 0.62),
+		offset = CFrame.new(0, 1.62, 0) * CFrame.Angles(-0.12, 0, 0),
+		color = IMP_SKIN,
+	},
 	{ size = Vector3.new(1.5, 1.25, 1.3), offset = CFrame.new(0, 2.6, -0.12), color = IMP_SKIN },
 	{ size = Vector3.new(0.4, 0.32, 0.12), offset = CFrame.new(-0.34, 2.7, -0.8), color = IMP_EYE, neon = true },
 	{ size = Vector3.new(0.4, 0.32, 0.12), offset = CFrame.new(0.34, 2.7, -0.8), color = IMP_EYE, neon = true },

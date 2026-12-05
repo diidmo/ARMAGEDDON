@@ -201,7 +201,14 @@ local function correct(player: Player, state: PlayerState, root: BasePart, reaso
 	state.graceUntil = os.clock() + 0.3 -- let the correction replicate
 	state.corrections += 1
 	if RunService:IsStudio() then
-		warn(string.format("[MovementService] Corrected %s (%s); corrections: %d", player.Name, reason, state.corrections))
+		warn(
+			string.format(
+				"[MovementService] Corrected %s (%s); corrections: %d",
+				player.Name,
+				reason,
+				state.corrections
+			)
+		)
 	end
 end
 

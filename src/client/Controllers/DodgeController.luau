@@ -99,7 +99,8 @@ local function computeTravel(start: Vector3, dirX: number, dirZ: number): number
 		return 0
 	end
 	refreshCastFilter()
-	local hit = workspace:Spherecast(start, DodgeConfig.CollisionRadius, Vector3.new(dirX, 0, dirZ) * travel, castParams)
+	local hit =
+		workspace:Spherecast(start, DodgeConfig.CollisionRadius, Vector3.new(dirX, 0, dirZ) * travel, castParams)
 	if hit then
 		travel = math.max(0, hit.Distance - DodgeConfig.WallMargin)
 	end

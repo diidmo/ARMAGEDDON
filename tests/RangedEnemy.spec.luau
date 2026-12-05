@@ -198,7 +198,10 @@ return function(t)
 
 	t:test("composition supports more enemy types; spawn order spreads them", function()
 		local custom = {
-			{ fromWave = 1, shares = { { id = "A", share = 0.5 }, { id = "B", share = 0.3 }, { id = "C", share = 0.2 } } },
+			{
+				fromWave = 1,
+				shares = { { id = "A", share = 0.5 }, { id = "B", share = 0.3 }, { id = "C", share = 0.2 } },
+			},
 		}
 		local result = WaveMath.composition(custom, 1, 10)
 		expectEqual(result[1].count + result[2].count + result[3].count, 10)
