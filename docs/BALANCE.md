@@ -79,9 +79,11 @@ HUD rounding: health rounds up while alive (never shows 0 while alive), mana rou
 | Tags | Spell, Holy, Projectile |
 | Damage | 15–25 Holy (whole numbers) |
 | Cast time | 0.5 s → 2 casts per second (projectile released at cast start) |
-| Mana cost | 3 (sustained: 6 mana/s vs 5 mana/s regen → ~100 s of continuous casting from full) |
+| Mana cost | **0** – basic attack (changed from 3 at M3 approval) |
 | Projectile | speed 100 studs/s, max distance 90 studs, collision radius 0.6, count 1, pierce 0, chain 0 |
 | Critical strike | 5% chance, ×1.5 → crits deal 23–38 |
+
+**Rule [Approved, M3 review]:** LMB basic attacks never cost mana. Secondary and active skills may cost mana and have cooldowns. Dodge is free but limited by its cooldown. Enforced by a unit test (every class's LMB skill has `manaCost = 0`).
 
 Damage formula (M3): `round((roll(min..max) × (1 + Σincreased) × Π(1 + more)) × (crit ? critMultiplier : 1))`. No modifiers exist yet; the increased/more structure is **[Preliminary]**, final stacking rules not approved.
 
@@ -101,7 +103,59 @@ Damage formula (M3): `round((roll(min..max) × (1 + Σincreased) × Π(1 + more)
 
 ### Training dummies – `Config/Debug.TrainingDummies` (Studio only, not balance)
 
-5000 HP, reset 1.5 s after defeat, radius 2, height 7, placed "up-screen" from the world origin at 25, 85 and 100 studs (85 is inside Holy Bolt range, 100 is outside).
+Not spawned automatically since M4 (`AutoSpawn = false`); use the dev panel "Spawn Dummies". 5000 HP, reset 1.5 s after defeat, radius 2, height 7, placed "up-screen" from the world origin at 25, 85 and 100 studs (85 is inside Holy Bolt range, 100 is outside).
+
+### Lesser Demon – `src/shared/Config/Enemies.luau` (`Definitions.LesserDemon`) [Preliminary]
+
+| Key | Value | Notes |
+|---|---|---|
+| Level | 1 | |
+| Max health | 40 | Holy Bolt 15–25: 2 hits on average rolls, at most 3 (a 25+15 pair kills; 15+15 does not) |
+| Damage | 5–8 Physical (whole numbers) | applied through `CharacterService.ApplyDamage` |
+| Move speed | 10 studs/s | player walk speed 16 → players can outrun demons |
+| Attack interval | 1.5 s | minimum time between attack starts |
+| Attack windup | 0.5 s | telegraph visible on the ground; attack area locked at windup start |
+| Attack impact time | 0.15 s | strike animation; damage lands at its end (0.65 s after windup start) |
+| Attack recovery | 0.45 s | pause before chasing again |
+| Attack range | 4 studs | starts an attack when the target centre is this close |
+| Attack area | circle r = 2.5 studs, 2 studs in front | hits players whose body (r = 1) overlaps it at impact |
+| Collision radius / height | 1.4 / 5 studs | projectile hits |
+| Spawn time | 0.8 s | rising from the ground: harmless and cannot be hit |
+| Separation | radius 3.2 studs, push up to 1.2 × move speed | keeps hordes from stacking |
+
+Worst case if a player stands still: 8 damage per 1.5 s per demon (≈5.3 DPS); health regen is 1/s.
+
+### Enemy simulation – `Config/Enemies.Simulation` / `.Rendering` (technical, not balance)
+
+| Key | Value |
+|---|---|
+| TickRate | 20 Hz server AI steps (one loop for all enemies) |
+| SnapshotRate | 15 Hz unreliable position snapshots (only changed enemies) |
+| KeyframeInterval | 1 s (every enemy resent at least this often) |
+| MaxEntriesPerPacket | 80 → 806 bytes per packet (< ~900 byte limit) |
+| MaxEnemies | 400 alive at once (hard cap) |
+| PlayerHitRadius | 1 stud |
+| GridCellSize | 8 studs |
+| SyncRequestCooldown | 2 s |
+| TargetSearchRadius | 400 studs |
+| Client InterpolationDelay | 0.11 s |
+| Client HitFlashTime / DeathTime | 0.12 s / 0.45 s |
+
+Snapshot entry = 10 bytes (u32 id, i16 x, i16 z at 1/16 stud, u8 yaw, u8 state) + 6-byte header per packet.
+
+### Infernal Arena and waves – `src/shared/Config/Arena.luau` [Preliminary]
+
+| Key | Value |
+|---|---|
+| Size | 200 × 200 studs, floor top at Y = 0, built from 25-stud tiles |
+| Walls | 6 studs high (low so the isometric camera always sees the player), 6 thick; pillars 16 |
+| Portals (enemy spawns) | (0, −88), (88, 0), (0, 88), (−88, 0), random spread ±10 studs |
+| MinSpawnDistance | 30 studs from every living player (falls back to the farthest portal) |
+| Wave size | 5 + (wave − 1) × 5 → 5, 10, 15 … wave 10 = 50 |
+| FirstWaveDelay / WaveDelay / RestartDelay | 5 s / 6 s / 3 s |
+| MaxActiveWaveEnemies | 60 (the rest of the wave queues) |
+| SpawnInterval / SpawnBatch | 0.25 s / 4 enemies |
+| Reset rule (temporary) | all players dead → wave enemies removed; after respawn wave 1 restarts |
 
 ### HUD – `src/shared/Config/HUD.luau` (UI, not balance)
 

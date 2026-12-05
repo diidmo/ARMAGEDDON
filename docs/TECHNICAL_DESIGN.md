@@ -46,7 +46,8 @@ Folders in `src/` with an `init.*.luau` become the script itself; other files be
 | CombatService, ProjectileService, TargetRegistry | M3 ✅ | Cast validation, central projectile simulation, damageable-target interface, damage rolls |
 | InputController, SkillController, EffectsController | M3 ✅ | Raw input ownership, casting/facing/HUD slot state, cosmetic combat effects |
 | TrainingDummyService | M3 ✅ | Studio-only damageable test targets |
-| EnemyService, EnemyRenderer | M4 *(planned)* | Central enemy simulation; client rendering |
+| EnemyService, EnemyBrain, EnemyController | M4 ✅ | Central data-only enemy simulation and behaviour; client rendering (pooled models, interpolation) |
+| ArenaService, WaveService, EncounterController | M4 ✅ | Infernal Arena built from code; wave encounter; wave UI |
 | ExperienceService | M6 *(planned)* | XP, level-ups, point grants |
 | EffectsController | M9 *(planned)* | VFX/audio, damage numbers |
 
@@ -81,13 +82,32 @@ Rejections are sent to the caster (`CastRejected`) so predicted visuals disappea
 
 **Projectiles** (`ProjectileService`): plain data, one Heartbeat loop. Each step tests the whole segment travelled against world geometry (`workspace:Raycast`, characters and `CombatTargets` excluded, `RespectCanCollide`) and against every registered target (`CastMath.segmentCircleT` + vertical extent). Earliest hit wins; each target is hit at most once; pierce is supported by the data model. Ends: Hit, Blocked, Expired (max distance or lifetime cap).
 
-**Targets** (`Combat/TargetRegistry`): `{ id, faction, radius, height, getPosition, isAlive, applyDamage }`. Ids are never reused. Dummies use it now; M4 server-simulated enemies will register the same way (a spatial grid can be added behind the registry for hordes).
+**Targets** (`Combat/TargetRegistry`): `{ id, faction, radius, height, getPosition, isAlive, applyDamage }`. Ids are never reused. Dummies use it now; M4 server-simulated enemies will register the same way – done in M4, see below.
 
 **Damage** (`DamageMath`): integer base roll, increased/more modifier hook (unused yet), crit roll. Damage numbers come from `DamageDealt`.
 
 **Client prediction and reconciliation** (`SkillController` + `EffectsController`): the client gates locally (alive, cooldown, mana) and shows a visual immediately keyed by castSeq. `ProjectileSpawned` with that castSeq links it to the server id (no duplicate), `CastRejected` removes it, an unconfirmed visual times out. Visuals collide locally for instant impacts; a server `ProjectileEnded` that comes earlier stops the visual at the server position. Finished visuals keep a short tombstone mapping so late server events never create duplicates.
 
 **Input** (`InputController`): the single owner of raw keyboard/mouse state. Presses only count when not captured by UI/text boxes; chat or text-box focus and window focus loss clear all state; real device state is double-checked. MovementController and SkillController read from it.
+
+### Enemy system (M4)
+
+Server order: PlayerDataService → CharacterService → **ArenaService** → ProjectileService → CombatService → **EnemyService** → **WaveService** → TrainingDummyService → DevService. Client: … EffectsController → **EnemyController** → **EncounterController** → SkillController → DevPanelController.
+
+**Simulation** (`EnemyService` + pure `Combat/EnemyBrain`): enemies are plain records, no Instances on the server. One Heartbeat handler runs a fixed 20 Hz accumulator (max 3 ticks per frame) and steps every enemy through the brain. The brain gets a context with callbacks (nearest living target, neighbours from a spatial grid, arena clamp, attack started/impact) so it is unit-tested without Roblox. Movement is straight-line chasing plus separation (open arena, no pathfinding). The attack area is locked at windup start; damage is applied once at impact to players whose body overlaps it (re-sampled at impact), via `CharacterService.ApplyDamage`.
+
+**Targets:** each enemy registers in `TargetRegistry` with id = enemy id (`allocateId`, never reused). `TargetRegistry` keeps a `SpatialGrid` (8-stud cells); EnemyService calls `updatePosition` each tick and `ProjectileService` queries `forEachNear` around the segment travelled instead of scanning all targets. Spawning enemies are not targetable. On the killing hit the enemy is removed from the registry, the grid and the list **immediately** (one guarded `remove`, so no double death).
+
+**Networking:**
+- `EnemyEvents` (reliable `RemoteEvent`): every message produced in a frame goes out in **one** `FireAllClients(batch)`. Messages are arrays: `S` spawn/upsert (id, type, x, z, yaw, health, maxHealth, state, stateElapsed), `D` despawn (id, reason Killed/Cleared/Reset), `H` health, `A` attack telegraph (id, centre, radius, windup), `Y` full sync (list of `S` records, sent only to the requester).
+- `EnemySnapshot` (`UnreliableRemoteEvent`, `buffer`): 15 Hz; entries only for enemies that moved/turned/changed state, plus a keyframe of every enemy each second, so lost packets heal. 10 bytes per entry, ≤ 80 entries (806 bytes) per packet, chunked. Packets carry a u32 sequence; clients ignore entries older than the newest they have for that enemy.
+- `EnemySyncRequest` (client → server, 1 per 2 s per player): sent on client start (late join) and when snapshots keep naming an unknown id for > 0.5 s. Snapshot ids of enemies removed in the last 3 s are ignored (no ghosts); a `D` for an unknown id is ignored; an `S` for a known id updates it (no duplicates); `Y` removes everything not in the list.
+
+**Rendering** (`EnemyController`): enemies are drawn 0.11 s in the past, interpolating between timestamped samples. Original low-poly placeholder models (19 anchored, non-collidable, non-queryable Parts) are pooled and moved with a single `workspace:BulkMoveTo` per frame; poses (spawn rise, chase bob, windup with raised arms, strike, recovery, death collapse) are computed from state and time. Pooled ground telegraph discs, hit flash (colour swap on `DamageDealt`), health bar `BillboardGui` only while damaged. `EnemyController.ProbeSegment` lets `EffectsController` stop projectile visuals at the enemy the player sees (cosmetic; the server result stays authoritative).
+
+**Arena** (`ArenaService`): built in `Init` from `Config/Arena` (removes the template Baseplate and SpawnLocations): floor tiles, summoning circle with a transparent `SpawnLocation` (Duration 0), 6-stud walls, corner pillars, lava moat, crystals, four portals, Lighting (Atmosphere, Bloom, ColorCorrection). Decoration is `CanCollide = false`, `CanQuery = false`. `PickSpawnPosition()` picks a portal point ≥ 30 studs from living players.
+
+**Waves** (`WaveService`): Waiting → Countdown → Active (+ Paused for dev); replicated with attributes on `ReplicatedStorage.EncounterState` (State, Wave, Remaining, Total, CountdownEnd in server time). Wave enemies are tagged `Wave`, dev spawns `Dev`, so dev commands never break wave counting. In Studio, EnemyService also publishes `DevEnemies`, `DevSimMs`, `DevSnapshotKBps`, `DevPacketsPerSec` for the dev panel readout.
 
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.
@@ -102,7 +122,7 @@ All balancing values live in `src/shared/Config/` modules (created as milestones
 - All remotes defined in one shared `Net` module; server creates them, client waits for them.
 - **Client sends intent, never results.** E.g. `Cast(skillId, aimPoint, castSeq)`, `Dodge(direction)`.
 - Server validates: types, finite numbers (reject NaN/inf), ranges, alive state, cooldowns, mana, per-remote rate limits.
-- **Enemies:** reliable `EnemySpawned` / `EnemyDespawned` events (id, type, state); **unreliable** position snapshots (`UnreliableRemoteEvent`, packed with `buffer`) at ~15 Hz. Snapshots are replaceable: dropped packets are harmless, the next one corrects state.
+- **Enemies (implemented in M4, see §3 Enemy system):** reliable spawn/despawn events (id, type, state); **unreliable** position snapshots (`UnreliableRemoteEvent`, packed with `buffer`) at ~15 Hz. Snapshots are replaceable: dropped packets are harmless, the next one corrects state.
   - Recovery: a snapshot entry for an unknown id is ignored (client may request a resync); a despawn for an unknown id is ignored; ids are never reused within a server session → no ghosts or duplicates.
   - Late joiners receive a full reliable state sync of all live enemies before snapshots are applied.
 - **Projectiles:** simulated on the server as points with swept (segment) collision per step, so fast projectiles cannot tunnel through enemies. Caster's client predicts the visual immediately.

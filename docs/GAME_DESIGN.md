@@ -373,6 +373,17 @@ Audio: impacts, crits, spells, rare loot, unique drops, boss music, ambience, di
 
 All assets must be original, appropriately licensed or otherwise authorized.
 
+### Infernal art direction [Approved 2026-12-05, from the owner's M4 reference images]
+
+The owner supplied five reference images to define the *mood* of demonic areas. They are references for direction only; ARMAGEDDON's models and environments must be original and must not copy them.
+
+- **Style:** stylized low-poly dark fantasy. Simple, bold shapes and flat-ish materials; detail comes from lighting and silhouette, not textures.
+- **Environment:** dark stone floors and walls, crimson and black palette, glowing infernal crystals (red/orange neon), lava cracks and lava channels, demonic portals (horned stone arches with a glowing surface), atmospheric red fog and bloom.
+- **Demons:** crimson skin, black horns and claws, glowing yellow-orange eyes, hunched aggressive posture, clear and *distinct silhouettes* per enemy type so players can read a horde at a glance.
+- **Readability first:** enemy telegraphs (red ground circles) must remain visible on the dark floor and through player effects; decoration never blocks movement or projectiles unexpectedly.
+- **Performance:** enemy models must stay lightweight (few parts, no Humanoids, no per-model scripts) so hundreds can be on screen; one model per enemy type, built in one replaceable function.
+- **Phase 1 (M4):** placeholder geometry built from Parts in code (`ArenaService`, `EnemyController.buildModel`). Final meshes/VFX in M9.
+
 ---
 
 ## 18. Monetization [Approved principles]

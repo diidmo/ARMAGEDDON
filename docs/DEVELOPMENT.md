@@ -3,8 +3,8 @@
 ## Current status
 
 - **Phase:** 1 – Core Prototype
-- **Milestone:** M3 (Holy Bolt and combat foundation) implemented, CI green, **awaiting Studio verification by the project owner**. M4 not started (requires approval).
-- **M0, M1, M2:** approved by the owner (M2: all 16 Studio tests passed, including the M1 chat re-test).
+- **Milestone:** M4 (enemy system, Lesser Demon, Infernal Arena) implemented, CI green, **awaiting Studio verification by the project owner**. M5 not started (requires approval).
+- **M0, M1, M2, M3:** approved by the owner. M3 was approved with one mandatory change, done in M4: Holy Bolt mana cost 3 → 0 (LMB basic attacks never cost mana).
 
 ## Completed work
 
@@ -46,8 +46,17 @@
 - **Networking:** `Shared/Net` declares all gameplay remotes (CastRequest, CastRejected, ProjectileSpawned, ProjectileEnded, DamageDealt).
 - **Server:** `Combat/TargetRegistry` (damageable-target interface), `ProjectileService` (one Heartbeat loop, data-only projectiles, swept collision vs world raycast and targets, limits), `CombatService` (validation pipeline, damage rolls), `TrainingDummyService` (Studio only: dummies at 25 / 85 / 100 studs, 5000 HP, auto reset, dev reset).
 - **Client:** `InputController` now owns all raw input (keys + mouse, chat-safe; MovementController uses it), `SkillController` (hold LMB, local gating, facing, HUD slot state), `EffectsController` (predicted projectile visuals with reconciliation, cast flash, impacts, crit burst, damage numbers).
-- **HUD:** LMB slot shows the cooldown sweep, a blue tint when Holy Bolt cannot be used (mana < 3 or dead) and a red flash when a cast is refused.
+- **HUD:** LMB slot shows the cooldown sweep, a blue tint when Holy Bolt cannot be used (dead; originally also mana < 3) and a red flash when a cast is refused.
 - **Dev panel:** new "Reset Dummies" button.
+
+### M4 – Enemy system, Lesser Demon and Infernal Arena (2026-12-05)
+
+- **Holy Bolt change (M3 approval):** `manaCost = 0`. CombatService skips mana entirely for zero-cost skills (no spend, no refund, never `NoMana`); cast interval, alive state, validation and rate limits unchanged. SkillController/HUD only check mana for skills with `manaCost > 0` (LMB never greys out or flashes for mana). Mana validation remains for future mana-costing skills. Unit test: every class's LMB skill costs 0 mana.
+- **Config:** `Config/Enemies` (Lesser Demon, simulation and rendering settings), `Config/Arena` (layout, colours, lighting, waves), `Debug.TrainingDummies.AutoSpawn = false`.
+- **Pure logic (unit-tested):** `Util/SpatialGrid`, `Util/EnemySnapshot` (buffer codec, chunking, sequence wrap), `Util/WaveMath`, `Combat/EnemyBrain` (state machine).
+- **Server:** `EnemyService` (data enemies, fixed 20 Hz loop, TargetRegistry integration, batched reliable events, unreliable snapshots, sync requests, Studio perf stats), `TargetRegistry` spatial grid + `ProjectileService` grid queries, `ArenaService` (arena from code, spawn picking), `WaveService` (waves, reset on death, dev restart/pause), `DevService` new commands.
+- **Client:** `EnemyController` (pooled original demon models, interpolation, telegraphs, hit flash, health bars, spawn/death animation, resync, cosmetic projectile probe), `EncounterController` (wave panel + banner), `EffectsController` projectile visuals stop at rendered enemies, dev panel performance readout.
+- **Dev panel:** Spawn Dummies, Spawn 25 / 50 / 100 Demons, Clear Enemies, Restart Encounter, Pause/Resume Waves; FPS / server enemies / sim ms / snapshot KB/s readout.
 
 ## Testing record
 
@@ -60,7 +69,9 @@
 | 2026-12-05 | M2: StyLua, Selene, Lune (29 tests: SaveSchema, IsoMath, ResourcePool), `rojo build` | GitHub Actions CI | **Passed** (first run failed on one formatting line; fixed) |
 | 2026-12-05 | M2 resources/HUD/dev panel + M1 chat re-test in Studio | Owner | **Passed** – 16/16 |
 | 2026-12-05 | M3: StyLua, Selene, Lune (48 tests: + DamageMath, CastMath, RateLimiter, skill/class config), `rojo build` | GitHub Actions CI | **Passed** (first run: formatting only – lint, tests and build already passed) |
-| 2026-12-05 | M3 Holy Bolt in Studio | Owner | **Pending** |
+| 2026-12-05 | M3 Holy Bolt in Studio | Owner | **Passed** – approved, with the mandatory change Holy Bolt mana cost → 0 (done in M4) |
+| 2026-12-05 | M4: StyLua, Selene, Lune (68 tests: + SpatialGrid, EnemySnapshot, EnemyBrain/WaveMath, LMB-zero-mana rule), `rojo build` | GitHub Actions CI | **Passed** (first run: formatting only – lint, tests and build already passed) |
+| 2026-12-05 | M4 enemies/arena/waves in Studio | Owner | **Pending** |
 
 ## Known issues
 
@@ -71,16 +82,53 @@
 - M1: character still faces its movement direction; facing the aim point while casting is part of M3.
 - M2: if a movement key is still held when chat closes, it must be pressed again to move (intentional: prevents stuck movement).
 - M2: XP bar stays empty until the XP curve exists (M6). Level shows the profile value (1).
-- M2: no death penalty applied yet (Phase 1 arena = 0%; XP is M6). Respawn uses the place's default spawn until the arena exists.
+- M2: no death penalty applied yet (Phase 1 arena = 0%; XP is M6). Since M4 players respawn on the arena's summoning circle.
 - M2: skill icons are emoji placeholders; final icons in M9.
 - M3: the server spawns projectiles from its own (slightly older) view of the character, so with network latency the authoritative bolt can start up to ~1–2 studs behind the predicted visual. Invisible in Studio solo testing; acceptable for now.
 - M3: target collision is a vertical cylinder test on the horizontal plane (flat arena); good enough until varied terrain exists.
 - M3: projectiles are released at the start of the cast (cast time = time between casts); no cast wind-up animation yet.
 - M3: damage numbers are sent one event per hit; batching is planned for M9/M10 hordes.
-- M3: the "refused" flash on server rejection always targets the LMB slot (only one skill exists).
+- M3: the "refused" flash for `NoMana` now targets whichever bound skill costs mana (none yet, since Holy Bolt is free).
 - M3: walking into a training dummy is blocked (it is solid); bolts pass through player characters.
+- M4: enemies chase in a straight line (no pathfinding) – correct for the open arena; obstacles would need pathing later.
+- M4: enemies are rendered ~0.11 s in the past. The local projectile visual stops at the enemy you see; the server decides the real hit with its current positions, so at a fast-moving edge a visual impact can occasionally differ from a server miss/hit (damage numbers always come from the server).
+- M4: snapshot traffic grows with moving enemies (~806 bytes per 80 enemies per snapshot). Estimated ~12 KB/s at 100 moving enemies, ~48 KB/s at 400 – to be measured (see below).
+- M4: enemy positions use the flat arena floor height (no terrain heights).
+- M4: client-side damage numbers are still one event per hit (batching in M9/M10).
+- M4: the wave reset rule (everyone dead → wave 1) is temporary until the encounter design is final.
+- M4: "Clear Enemies" removes wave enemies too; the wave then continues with the enemies still queued, or counts down to the next wave if none are left.
+- M4: the arena replaces Lighting effects/sky of the open place at runtime (the repo is the source of truth); Studio edit mode still shows the template Baseplate until you press Play.
 - Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
+
+## M4 acceptance criteria
+
+1. Holy Bolt casts at 0 mana, never changes mana, never shows the "no mana" state, and still respects its cast interval, alive state and validation.
+2. Play starts in the Infernal Arena (dark stone floor, summoning circle, low walls, lava moat, crystals, four portals, crimson lighting); the template Baseplate is gone; camera and aiming work as before.
+3. The player spawns and respawns on the summoning circle.
+4. After ~5 s wave 1 starts with 5 Lesser Demons from the portals, at least 30 studs away; later waves have 10, 15 … (wave 10 = 50).
+5. Wave UI shows the wave number, demons remaining and the countdown between waves; a "WAVE N" banner appears at wave start.
+6. Demons rise from the ground (harmless, cannot be hit), then chase the nearest living player.
+7. Demons separate instead of stacking into one point.
+8. Demons stop when attacking; a red ground telegraph appears ~0.5 s before the strike (windup pose: raised arms).
+9. Standing in the telegraph at impact deals 5–8 damage; leaving it before impact avoids all damage.
+10. Demons ignore dead players and resume chasing after respawn.
+11. Holy Bolt hits demons; damage numbers and crits appear; demons flash when hit; a health bar appears once damaged.
+12. A demon dies after 2–3 bolts with a death animation and burst, exactly once; it immediately stops attacking and can no longer be hit.
+13. When the last demon of a wave dies the next wave counts down and starts.
+14. When the player dies, wave enemies are removed and the encounter restarts from wave 1 after respawn.
+15. Dev panel (Studio only): Spawn 25 / 50 / 100 Demons, Clear Enemies, Restart Encounter, Pause/Resume Waves, Spawn/Reset Dummies all work; dev spawns do not count towards the wave.
+16. Training dummies no longer appear automatically, but can be spawned from the dev panel and still work.
+17. Late join (2-player Studio test): the second player sees every existing demon in the right place; no ghosts or duplicates for either player.
+18. With 100 demons, enemies move smoothly and the game stays playable; the dev readout values are recorded below.
+19. No red errors in Output during any test; no enemy models remain after Clear Enemies / reset.
+20. CI passes (format, lint, unit tests, build).
 
 ## Performance measurements
 
-None yet (M10).
+M4 numbers must be read from the Studio dev panel readout (FPS, server sim ms/tick, snapshot KB/s) by the owner. Nothing has been measured yet; full measurements are M10.
+
+| Date | Enemies | Client FPS | Server sim (ms/tick) | Snapshot traffic (KB/s) | Machine / notes |
+|---|---|---|---|---|---|
+| – | 25 | – | – | – | pending |
+| – | 50 | – | – | – | pending |
+| – | 100 | – | – | – | pending |

@@ -4,6 +4,20 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (M4)
+- Server-simulated enemy system: data-only enemies (no Humanoids), one fixed-rate simulation loop, pure `EnemyBrain` state machine (Spawning, Idle, Chasing, Windup, Attacking, Recovery, Dead), spatial grids for separation and projectile hits.
+- Lesser Demon (40 HP, 5–8 damage, telegraphed avoidable melee with a locked attack area).
+- Enemy networking: reliable batched `EnemyEvents`, unreliable buffer-packed `EnemySnapshot` (chunked under the payload limit), `EnemySyncRequest` for late join / resync.
+- Client `EnemyController`: pooled original low-poly demon models, snapshot interpolation, ground telegraphs, hit flash, health bars, spawn and death animations.
+- Infernal Arena built from code (`ArenaService`): dark stone floor, summoning circle, low walls, lava moat, infernal crystals, four demonic portals, crimson lighting.
+- Wave encounter (`WaveService`) with top-centre UI and wave banner; resets when all players are dead.
+- Dev panel: Spawn Dummies, Spawn 25/50/100 Demons, Clear Enemies, Restart Encounter, Pause/Resume Waves, live performance readout.
+
+### Changed (M4)
+- **Holy Bolt mana cost 3 → 0.** Rule: LMB basic attacks never cost mana (unit-tested); mana checks remain for future mana-costing skills.
+- `TargetRegistry` has a spatial grid; `ProjectileService` queries nearby targets instead of all targets.
+- Training dummies are no longer spawned automatically (dev panel button or `AutoSpawn`).
+
 ### Added (M3)
 - Holy Bolt (LMB, hold to cast): server-authoritative cast pipeline, central swept-collision projectile simulation, damage rolls with critical strikes.
 - Damageable-target interface (`TargetRegistry`) and Studio-only training dummies.
