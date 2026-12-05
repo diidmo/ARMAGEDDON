@@ -16,7 +16,28 @@ return table.freeze({
 	ClassId = "ClassId",
 	Level = "Level",
 	Experience = "Experience",
-	ExperienceToNext = "ExperienceToNext", -- set from M6 (XP curve); HUD shows an empty bar until then
+	ExperienceToNext = "ExperienceToNext", -- 0 at the maximum level
+	UnspentAttributePoints = "UnspentAttributePoints",
+	UnspentSkillPoints = "UnspentSkillPoints",
+	MaxLevel = "MaxLevel",
+
+	-- Allocated attribute points (M6), attribute id -> attribute name.
+	Attributes = table.freeze({
+		strength = "Strength",
+		dexterity = "Dexterity",
+		intelligence = "Intelligence",
+		vitality = "Vitality",
+	}),
+
+	-- Derived stats published by CharacterService (Util/CharacterStats keys -> attribute name).
+	-- maxLife / maxMana are published as MaxHealth / MaxMana above.
+	Stats = table.freeze({
+		lifeRegen = "LifeRegen",
+		manaRegen = "ManaRegen",
+		increasedPhysicalAttackDamage = "IncreasedPhysicalAttackDamage",
+		increasedSpellDamage = "IncreasedSpellDamage",
+		increasedAttackSpeed = "IncreasedAttackSpeed",
+	}),
 
 	-- JSON { [skillId]: Modifiers } of the player's active skill modifiers (M5: Studio test
 	-- presets only). Clients use it for tooltips/local gating; the server never reads it back.

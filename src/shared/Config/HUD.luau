@@ -40,6 +40,22 @@ return table.freeze({
 		Numbers = bold(Enum.Font.BuilderSans),
 	}),
 
+	-- Level-up feedback (M6). Placeholder visuals. SoundId stays empty until a verified,
+	-- licensed asset exists (the controller plays nothing while it is "").
+	LevelUp = table.freeze({
+		BannerSeconds = 2.6,
+		AggregateWindow = 0.6, -- level-ups this close together share one banner
+		SoundId = "",
+		SoundVolume = 0.6,
+		BeamColor = Color3.fromRGB(255, 244, 214),
+		BeamHeight = 26,
+		BeamWidth = 3.2,
+		RingColor = Color3.fromRGB(240, 196, 92),
+		RingStartDiameter = 3,
+		RingEndDiameter = 16,
+		EffectSeconds = 1.1,
+	}),
+
 	-- Skill hotbar. icon is placeholder text/emoji until real icons exist (M9).
 	Slots = table.freeze({
 		{ key = "LMB", icon = "⚡", iconColor = Color3.fromRGB(240, 200, 90) }, -- Holy Bolt (M3)

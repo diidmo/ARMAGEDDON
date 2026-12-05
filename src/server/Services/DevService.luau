@@ -18,6 +18,7 @@ local SkillModifiers = require(script.Parent.Parent.Combat.SkillModifiers)
 local CharacterService = require(script.Parent.CharacterService)
 local ArenaService = require(script.Parent.ArenaService)
 local EnemyService = require(script.Parent.EnemyService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local TrainingDummyService = require(script.Parent.TrainingDummyService)
 local WaveService = require(script.Parent.WaveService)
 
@@ -29,11 +30,14 @@ local DevService = {}
 
 -- Dev-spawned enemies are tagged "Dev": they do not count towards the wave and are not
 -- removed by a wave reset. Respects the EnemyService MaxEnemies cap.
+-- M6: they use the current wave's monster level and award no XP unless
+-- Config/Debug.DevEnemiesAwardXp is true.
 local function spawnDemons(count: number)
 	local spawned = 0
+	local options = { level = WaveService.GetMonsterLevel(), xpEligible = DebugConfig.DevEnemiesAwardXp }
 	for _ = 1, count do
 		local x, z = ArenaService.PickSpawnPosition()
-		if EnemyService.Spawn(ArenaConfig.Waves.EnemyId, x, z, "Dev") then
+		if EnemyService.Spawn(ArenaConfig.Waves.EnemyId, x, z, "Dev", options) then
 			spawned += 1
 		end
 	end
@@ -91,6 +95,43 @@ local HANDLERS: { [string]: (Player) -> () } = {
 	ToggleWaves = function()
 		local paused = WaveService.TogglePaused()
 		print("[DevService] Waves " .. (if paused then "paused" else "resumed"))
+	end,
+	-- M6 progression (fixed amounts; the server validates and keeps point totals consistent).
+	Grant100Xp = function(player)
+		ProgressionService.GrantExperience(player, 100)
+	end,
+	Grant1000Xp = function(player)
+		ProgressionService.GrantExperience(player, 1000)
+	end,
+	GainLevel = function(player)
+		ProgressionService.GainLevel(player)
+	end,
+	SetLevel60 = function(player)
+		ProgressionService.SetLevel(player, 60)
+	end,
+	SetLevel150 = function(player)
+		ProgressionService.SetLevel(player, 150)
+	end,
+	SetLevel254 = function(player)
+		ProgressionService.SetLevel(player, 254)
+	end,
+	SetLevel255 = function(player)
+		ProgressionService.SetLevel(player, 255)
+	end,
+	ResetAttributes = function(player)
+		ProgressionService.ResetAttributes(player)
+	end,
+	ResetProgression = function(player)
+		ProgressionService.ResetProgression(player)
+	end,
+	TestWave10 = function()
+		WaveService.SetTestWave(10)
+	end,
+	TestWave50 = function()
+		WaveService.SetTestWave(50)
+	end,
+	TestWave150 = function()
+		WaveService.SetTestWave(150)
 	end,
 }
 

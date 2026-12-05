@@ -68,6 +68,18 @@ local Simulation = table.freeze({
 	TargetSearchRadius = 400, -- enemies chase players within this distance
 })
 
+-- Prototype monster-level scaling [Preliminary – testing formulas, NOT final Abyss scaling].
+-- Health = base × HealthGrowth^(level − 1), damage = base × DamageGrowth^(level − 1),
+-- each clamped to a technical maximum. Level and XP scaling are separate (Config/Experience).
+local Scaling = table.freeze({
+	HealthGrowth = 1.10,
+	DamageGrowth = 1.06,
+	MinLevel = 1,
+	MaxLevel = 255,
+	MaxHealth = 1e9,
+	MaxDamage = 1e6,
+})
+
 -- Client rendering (cosmetic only).
 local Rendering = table.freeze({
 	InterpolationDelay = 0.11, -- seconds behind the newest snapshot (smooths 15 Hz updates)
@@ -82,5 +94,6 @@ local Rendering = table.freeze({
 return table.freeze({
 	Definitions = Definitions,
 	Simulation = Simulation,
+	Scaling = Scaling,
 	Rendering = Rendering,
 })

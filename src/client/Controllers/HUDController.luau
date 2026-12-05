@@ -11,6 +11,9 @@
 	- One RenderStepped connection smooths orb/XP fills and updates the respawn countdown.
 	- Scales with viewport height (UIScale), anchored bottom-centre for any aspect ratio.
 	- SetSlotCooldown() is the hook for skill cooldown overlays (M3+).
+	- M6: the level line shows XP progress in percent ("MAX LEVEL" at the cap); hovering the XP
+	  bar shows current / required XP; a gold badge appears while attribute or skill points are
+	  unspent (click it or press C to open the character panel, see OnPointsBadgeClicked).
 ]]
 
 local Players = game:GetService("Players")
@@ -62,6 +65,15 @@ local tooltipTitle: TextLabel
 local tooltipBody: TextLabel
 local messageLabel: TextLabel
 local messageTween: Tween? = nil
+local pointsBadge: TextButton
+local pointsBadgeHandler: (() -> ())? = nil
+local xpHovered = false
+
+local function formatNumber(value: number): string
+	local text = tostring(math.floor(value))
+	local formatted = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (formatted:gsub("^,", ""))
+end
 
 -- Instance helper ------------------------------------------------------------------------------
 
@@ -396,6 +408,36 @@ local function buildGui(): ScreenGui
 		BorderSizePixel = 0,
 	}, { corner(UDim.new(0, 4)), stroke(C.GoldDim, 1, 0.3), xpFrame })
 
+	-- Invisible, taller hover zone over the thin XP bar (tooltip: current / required XP).
+	local xpHover = create("Frame", {
+		Name = "ExperienceHover",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, XP_TOP + XP_HEIGHT / 2),
+		Size = UDim2.fromOffset(XP_WIDTH, 22),
+		BackgroundTransparency = 1,
+	})
+
+	pointsBadge = create("TextButton", {
+		Name = "PointsBadge",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, -64),
+		Size = UDim2.fromOffset(330, 26),
+		BackgroundColor3 = C.PanelDark,
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		AutoButtonColor = true,
+		FontFace = F.Numbers,
+		TextSize = 16,
+		TextColor3 = C.Gold,
+		Text = "",
+		Visible = false,
+	}, { corner(UDim.new(0, 6)), stroke(C.Gold, 1.5) })
+	pointsBadge.Activated:Connect(function()
+		if pointsBadgeHandler then
+			pointsBadgeHandler()
+		end
+	end)
+
 	tooltipTitle = label({
 		Name = "Title",
 		Size = UDim2.new(1, 0, 0, 24),
@@ -458,7 +500,28 @@ local function buildGui(): ScreenGui
 		Position = UDim2.new(0.5, 0, 1, -HUDConfig.BottomMargin),
 		Size = UDim2.fromOffset(HUD_WIDTH, HUD_HEIGHT),
 		BackgroundTransparency = 1,
-	}, { scaled(), classText, levelText, ornament, panel, healthOrb, manaOrb, xpBar, tooltipFrame, messageLabel })
+	}, {
+		scaled(),
+		classText,
+		levelText,
+		ornament,
+		panel,
+		healthOrb,
+		manaOrb,
+		xpBar,
+		xpHover,
+		pointsBadge,
+		tooltipFrame,
+		messageLabel,
+	})
+	xpHover.MouseEnter:Connect(function()
+		xpHovered = true
+		HUDController.RefreshExperienceTooltip()
+	end)
+	xpHover.MouseLeave:Connect(function()
+		xpHovered = false
+		tooltipFrame.Visible = false
+	end)
 
 	deathTimerText = label({
 		Name = "Timer",
@@ -523,9 +586,31 @@ local function refresh()
 
 	local classId = player:GetAttribute(PlayerAttributes.ClassId)
 	classText.Text = if type(classId) == "string" then string.upper(classId) else ""
-	levelText.Text = string.format("LEVEL %d", getNumber(PlayerAttributes.Level, 1))
+	local level = getNumber(PlayerAttributes.Level, 1)
+	local experience = getNumber(PlayerAttributes.Experience, 0)
+	local toNext = getNumber(PlayerAttributes.ExperienceToNext, 0)
+	local isMax = level >= getNumber(PlayerAttributes.MaxLevel, math.huge) or toNext <= 0
+	if isMax then
+		levelText.Text = string.format("LEVEL %d  ·  MAX LEVEL", level)
+		xpFill.target = 1
+	else
+		local fraction = ratio(experience, toNext)
+		levelText.Text = string.format("LEVEL %d  ·  %.1f%%", level, math.floor(fraction * 1000) / 10)
+		xpFill.target = fraction
+	end
 
-	xpFill.target = ratio(getNumber(PlayerAttributes.Experience, 0), getNumber(PlayerAttributes.ExperienceToNext, 0))
+	local attributePoints = getNumber(PlayerAttributes.UnspentAttributePoints, 0)
+	local skillPoints = getNumber(PlayerAttributes.UnspentSkillPoints, 0)
+	local parts = {}
+	if attributePoints > 0 then
+		table.insert(parts, string.format("%d attribute", attributePoints))
+	end
+	if skillPoints > 0 then
+		table.insert(parts, string.format("%d skill", skillPoints))
+	end
+	pointsBadge.Visible = #parts > 0
+	pointsBadge.Text = if #parts > 0 then "✦ " .. table.concat(parts, " · ") .. " points  [C]" else ""
+	HUDController.RefreshExperienceTooltip()
 
 	deathFrame.Visible = not alive and player:GetAttribute(PlayerAttributes.RespawnAt) ~= nil
 end
@@ -596,6 +681,9 @@ function HUDController.Start()
 		PlayerAttributes.Level,
 		PlayerAttributes.Experience,
 		PlayerAttributes.ExperienceToNext,
+		PlayerAttributes.MaxLevel,
+		PlayerAttributes.UnspentAttributePoints,
+		PlayerAttributes.UnspentSkillPoints,
 	}
 	for _, name in watched do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
@@ -610,6 +698,35 @@ function HUDController.Start()
 	xpFill.frame.Size = UDim2.fromScale(xpFill.displayed, 1)
 
 	RunService.RenderStepped:Connect(onRenderStepped)
+end
+
+-- XP tooltip text while the XP bar is hovered.
+function HUDController.RefreshExperienceTooltip()
+	if not xpHovered or not tooltipFrame then
+		return
+	end
+	local level = getNumber(PlayerAttributes.Level, 1)
+	local toNext = getNumber(PlayerAttributes.ExperienceToNext, 0)
+	tooltipTitle.Text = "Experience"
+	if level >= getNumber(PlayerAttributes.MaxLevel, math.huge) or toNext <= 0 then
+		tooltipBody.Text = string.format("Level %d\nMAX LEVEL", level)
+	else
+		local experience = getNumber(PlayerAttributes.Experience, 0)
+		tooltipBody.Text = string.format(
+			"Level %d\n%s / %s XP\n%s XP to level %d",
+			level,
+			formatNumber(experience),
+			formatNumber(toNext),
+			formatNumber(toNext - experience),
+			level + 1
+		)
+	end
+	tooltipFrame.Visible = true
+end
+
+-- Called when the "points available" badge is clicked (CharacterPanelController opens itself).
+function HUDController.OnPointsBadgeClicked(handler: () -> ())
+	pointsBadgeHandler = handler
 end
 
 -- Cooldown overlay hook for skills (M3+). fraction: 0 = ready, 1 = full cooldown.

@@ -10,10 +10,16 @@
 	[Preliminary – stacking rules not final]:
 
 	  damage        = base roll × (1 + increasedDamage) × Π(1 + moreDamage)      (DamageMath)
+	  reuse speed   = castTime / (1 + increasedSpeed)   (attack OR cast speed, decided by the
+	                  modifier source from skill tags – see CharacterStats.skillModifiers)
 	  target count  = baseTargets + baseAdditional + additionalTargets  (clamped to a technical cap)
 	  splash radius = baseRadius × sqrt(1 + increasedAreaOfEffect)       (AoE scales AREA, not radius)
 	  splash %      = (basePercent + splashDamagePoints) × (1 + increasedSplashDamage)
 	  targeting range is NOT affected by area of effect.
+
+	Sources are merged with combine() (increased values add, "more" lists concatenate), so
+	each bonus is applied exactly once, inside DamageMath. Splash derives from the FINAL beam
+	damage, so damage bonuses are never applied to splash a second time.
 
 	Not implemented yet (planned modifier kinds): cooldown recovery, mana cost, extra
 	projectiles, pierce, chain, crit modifiers, behaviour modifiers.
@@ -28,6 +34,7 @@ export type Modifiers = {
 	increasedAreaOfEffect: number?, -- 1 = 100% increased area
 	splashDamagePoints: number?, -- percentage points added to the base splash %, e.g. 20
 	increasedSplashDamage: number?, -- 0.5 = 50% increased splash %
+	increasedSpeed: number?, -- 0.1 = 10% faster casts/attacks of THIS skill (shorter castTime)
 }
 
 export type Resolved = {
@@ -54,6 +61,39 @@ export type Resolved = {
 
 local EMPTY: Modifiers = {}
 
+local ADDITIVE_KEYS = {
+	"increasedDamage",
+	"additionalTargets",
+	"increasedAreaOfEffect",
+	"splashDamagePoints",
+	"increasedSplashDamage",
+	"increasedSpeed",
+}
+
+-- Merges modifier sets (nil entries are skipped). Additive fields sum; moreDamage lists concatenate.
+function SkillResolver.combine(...: Modifiers?): Modifiers
+	local result: { [string]: any } = {}
+	for index = 1, select("#", ...) do
+		local mods = select(index, ...)
+		if mods then
+			for _, key in ADDITIVE_KEYS do
+				local value = (mods :: any)[key]
+				if type(value) == "number" then
+					result[key] = (result[key] or 0) + value
+				end
+			end
+			if mods.moreDamage then
+				local more = result.moreDamage or {}
+				for _, value in mods.moreDamage do
+					table.insert(more, value)
+				end
+				result.moreDamage = more
+			end
+		end
+	end
+	return result :: Modifiers
+end
+
 -- Radius after increased area of effect: area scales linearly, radius by the square root.
 function SkillResolver.areaRadius(baseRadius: number, increasedArea: number): number
 	return baseRadius * math.sqrt(math.max(0, 1 + increasedArea))
@@ -66,7 +106,7 @@ end
 
 function SkillResolver.resolve(skill: any, modifiers: Modifiers?, maxTargets: number?): Resolved
 	local mods = modifiers or EMPTY
-	local castInterval = skill.castTime
+	local castInterval = skill.castTime / math.max(0.01, 1 + (mods.increasedSpeed or 0))
 	local cooldown = skill.cooldown or 0
 
 	local more = {}

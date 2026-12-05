@@ -4,6 +4,24 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (M6)
+- Experience and levels 1–255 (preliminary formulas in `Config/Experience`): XP from eligible wave kills (killing blow), low-level penalty, carry-over, multiple levels per reward, max level, no XP loss on death.
+- Attributes (Strength, Dexterity, Intelligence, Vitality) with manual, server-validated allocation; +3 attribute and +1 skill point per level; +2 life and +1 mana per level.
+- `Util/CharacterStats`: one derived-stat calculation; stats feed `SkillResolver` once (Intelligence scales Holy Bolt and Flame of Judgment; splash not double-scaled).
+- Monster level = wave number with separate health (×1.10/level) and damage (×1.06/level) scaling; encounter panel shows the monster level.
+- Character panel (C): class, level, XP, points, attributes with +1/+10, calculated stats, current skill damage.
+- Level-up: stat recalculation, full refill, aggregated "LEVEL UP" banner, white-gold beam and golden ring (visible to all players), sound hook (no audio yet).
+- HUD: XP percentage, XP tooltip, MAX LEVEL, "points available" badge.
+- Studio dev commands: Grant 100/1,000 XP, Gain 1 Level, Set Level 60/150/254/255, Reset Attributes, Reset Character Progression, Test Wave 10/50/150.
+- Unit tests: Progression, CharacterStats, EnemyScaling, save schema v1→v2 migration (108 tests total).
+
+### Changed (M6)
+- Save schema v2: `bonusAttributePoints`, `bonusSkillPoints`, `skills` per character (still memory only).
+- `EnemyService.OnRemoved` callbacks receive `{level, xpEligible, killer, typeId}`; `Spawn` takes `{level, xpEligible}` options.
+- Max life/mana and regeneration now come from level and attributes; allocation keeps current health/mana, level-ups refill.
+- Dev panel scrolls (capped height).
+- M5 approved; M4 multiplayer, training-dummy and performance criteria remain unverified.
+
 ### Added (M5)
 - Flame of Judgment (RMB): manually activated, auto-targeted divine beam on uniformly random enemies within 60 studs; 100% primary + 30% splash; golden marker, gathering light, sky beam, shockwave sized to the splash radius.
 - `SkillResolver`: base skill definitions vs resolved runtime parameters (additional targets, √ area scaling, splash points / increased splash, damage hook, technical caps) – foundation for the planned Divine Runes.

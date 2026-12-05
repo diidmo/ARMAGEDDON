@@ -11,6 +11,10 @@
 
 	Skill parameters always come from SkillResolver (base definition + the player's modifiers,
 	server-side only): clients never send damage, targets, counts or radii.
+	M6: modifiers = SkillModifiers (test/future sources) combined with the character's derived
+	stats (CharacterStats.skillModifiers: increased spell damage for Spell skills, attack
+	speed/physical damage for Attack skills). resolveFor() is the ONLY place they are combined,
+	so a stat bonus is applied exactly once; beam splash derives from the resolved strike.
 
 	Skill kinds:
 	  projectile  Holy Bolt: ProjectileService; damage rolled on hit.
@@ -28,6 +32,7 @@ local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
 local SkillsConfig = require(ReplicatedStorage.Shared.Config.Skills)
 local Net = require(ReplicatedStorage.Shared.Net)
 local CastMath = require(ReplicatedStorage.Shared.Util.CastMath)
+local CharacterStats = require(ReplicatedStorage.Shared.Util.CharacterStats)
 local DamageMath = require(ReplicatedStorage.Shared.Util.DamageMath)
 local RateLimiter = require(ReplicatedStorage.Shared.Util.RateLimiter)
 local SkillResolver = require(ReplicatedStorage.Shared.Util.SkillResolver)
@@ -81,6 +86,17 @@ local function getRootPart(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- Resolved runtime parameters for one player's skill: base + modifiers + character stats.
+local function resolveFor(player: Player?, skill: SkillsConfig.SkillDefinition): SkillResolver.Resolved
+	if not player then
+		return SkillResolver.resolve(skill, nil, CombatConfig.MaxResolvedTargets)
+	end
+	local stats = CharacterService.GetStats(player)
+	local statModifiers = if stats then CharacterStats.skillModifiers(stats :: any, skill) :: any else nil
+	local modifiers = SkillResolver.combine(SkillModifiers.Get(player, skill.id), statModifiers)
+	return SkillResolver.resolve(skill, modifiers, CombatConfig.MaxResolvedTargets)
+end
+
 local function onProjectileHit(
 	projectile: ProjectileService.Projectile,
 	target: TargetRegistry.Target,
@@ -91,11 +107,7 @@ local function onProjectileHit(
 		return
 	end
 	local owner = projectile.owner
-	local resolved = SkillResolver.resolve(
-		skill,
-		if owner then SkillModifiers.Get(owner, skill.id) else nil,
-		CombatConfig.MaxResolvedTargets
-	)
+	local resolved = resolveFor(owner, skill)
 	local roll = DamageMath.rollHit({
 		min = resolved.damageMin,
 		max = resolved.damageMax,
@@ -200,7 +212,7 @@ local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown
 	end
 
 	-- 5. Resolved parameters (base skill + server-side modifiers).
-	local resolved = SkillResolver.resolve(skill, SkillModifiers.Get(player, skillId), CombatConfig.MaxResolvedTargets)
+	local resolved = resolveFor(player, skill)
 
 	-- 6. Range and direction for aimed skills (server decides origin).
 	local origin = root.Position + Vector3.new(0, CombatConfig.ProjectileHeightOffset, 0)

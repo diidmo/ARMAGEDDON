@@ -11,19 +11,31 @@
 	  only used to play the death and trigger Roblox's normal respawn after Players.RespawnTime.
 	- Other server systems (combat from M3) call the public API below. There is deliberately
 	  no RemoteEvent that lets clients change resources.
+	- M6: maximum life/mana and regeneration come from Util/CharacterStats (level + attributes),
+	  the single derived-stat calculation. RefreshStats() recalculates after a level-up or an
+	  attribute change: maxima change, CURRENT values keep their absolute amount (clamped), and
+	  only a level-up refills. This service also publishes progression (level, XP, points,
+	  attributes, derived stats) as Player attributes for the HUD and character panel.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AttributesConfig = require(ReplicatedStorage.Shared.Config.Attributes)
 local CharacterConfig = require(ReplicatedStorage.Shared.Config.Character)
+local ExperienceConfig = require(ReplicatedStorage.Shared.Config.Experience)
 local PlayerAttributes = require(ReplicatedStorage.Shared.PlayerAttributes)
+local CharacterStats = require(ReplicatedStorage.Shared.Util.CharacterStats)
+local Progression = require(ReplicatedStorage.Shared.Util.Progression)
 local ResourcePool = require(ReplicatedStorage.Shared.Util.ResourcePool)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
+local STAT_CONFIG: CharacterStats.StatConfig = { Attributes = AttributesConfig, Character = CharacterConfig }
+
 type State = {
 	pool: ResourcePool.Pool,
+	stats: CharacterStats.Stats,
 	character: Model?,
 	connections: { RBXScriptConnection },
 	diedConnection: RBXScriptConnection?,
@@ -49,15 +61,37 @@ local function syncResources(player: Player, state: State)
 	setAttribute(player, PlayerAttributes.Alive, pool.alive)
 end
 
--- Level / class / XP from the in-memory profile (XP gain arrives in M6).
-local function syncProgress(player: Player)
+local function computeStats(player: Player): CharacterStats.Stats
+	local character = PlayerDataService.GetActiveCharacter(player)
+	local input = if character then character else { level = 1, attributes = {} }
+	return CharacterStats.compute(STAT_CONFIG, input)
+end
+
+-- Level, XP, points, attributes and derived stats from the in-memory profile.
+local function syncProgress(player: Player, state: State?)
 	local character = PlayerDataService.GetActiveCharacter(player)
 	if not character then
 		return
 	end
 	setAttribute(player, PlayerAttributes.ClassId, character.classId)
 	setAttribute(player, PlayerAttributes.Level, character.level)
+	setAttribute(player, PlayerAttributes.MaxLevel, ExperienceConfig.MaxLevel)
 	setAttribute(player, PlayerAttributes.Experience, character.experience)
+	setAttribute(
+		player,
+		PlayerAttributes.ExperienceToNext,
+		Progression.experienceToNext(ExperienceConfig, character.level)
+	)
+	setAttribute(player, PlayerAttributes.UnspentAttributePoints, character.unspentAttributePoints)
+	setAttribute(player, PlayerAttributes.UnspentSkillPoints, character.unspentSkillPoints)
+	for attributeId, attributeName in PlayerAttributes.Attributes do
+		setAttribute(player, attributeName, character.attributes[attributeId] or 0)
+	end
+	if state then
+		for statKey, attributeName in PlayerAttributes.Stats do
+			setAttribute(player, attributeName, (state.stats :: any)[statKey])
+		end
+	end
 end
 
 local function getHumanoid(character: Model?): Humanoid?
@@ -83,10 +117,11 @@ local function onCharacterAdded(player: Player, state: State, character: Model)
 	end
 	state.character = character
 
-	ResourcePool.setMax(state.pool, CharacterConfig.BaseMaxHealth, CharacterConfig.BaseMaxMana)
+	state.stats = computeStats(player)
+	ResourcePool.setMax(state.pool, state.stats.maxLife, state.stats.maxMana)
 	ResourcePool.revive(state.pool)
 	setAttribute(player, PlayerAttributes.RespawnAt, nil)
-	syncProgress(player)
+	syncProgress(player, state)
 	syncResources(player, state)
 
 	local humanoid = character:WaitForChild("Humanoid", 10)
@@ -107,14 +142,16 @@ local function onPlayerAdded(player: Player)
 	if states[player] then
 		return
 	end
+	local stats = computeStats(player)
 	local state: State = {
-		pool = ResourcePool.new(CharacterConfig.BaseMaxHealth, CharacterConfig.BaseMaxMana, false),
+		pool = ResourcePool.new(stats.maxLife, stats.maxMana, false),
+		stats = stats,
 		character = nil,
 		connections = {},
 		diedConnection = nil,
 	}
 	states[player] = state
-	syncProgress(player)
+	syncProgress(player, state)
 	syncResources(player, state)
 
 	table.insert(
@@ -152,12 +189,7 @@ local function onHeartbeat(dt: number)
 
 	for player, state in states do
 		if state.pool.alive then
-			ResourcePool.regenerate(
-				state.pool,
-				step,
-				CharacterConfig.HealthRegenPerSecond,
-				CharacterConfig.ManaRegenPerSecond
-			)
+			ResourcePool.regenerate(state.pool, step, state.stats.lifeRegen, state.stats.manaRegen)
 			syncResources(player, state)
 		end
 	end
@@ -249,6 +281,31 @@ end
 function CharacterService.IsAlive(player: Player): boolean
 	local state = states[player]
 	return state ~= nil and state.pool.alive
+end
+
+--[[
+	Recalculates derived stats after a level/attribute change and republishes progression.
+	refill = true (level-up): restore health and mana to the new maxima, if alive.
+	refill = false (attribute allocation/reset): keep the absolute current values, clamped.
+]]
+function CharacterService.RefreshStats(player: Player, refill: boolean)
+	local state = states[player]
+	if not state then
+		return
+	end
+	state.stats = computeStats(player)
+	ResourcePool.setMax(state.pool, state.stats.maxLife, state.stats.maxMana)
+	if refill and state.pool.alive then
+		ResourcePool.revive(state.pool)
+	end
+	syncProgress(player, state)
+	syncResources(player, state)
+end
+
+-- Current derived stats (a copy).
+function CharacterService.GetStats(player: Player): CharacterStats.Stats?
+	local state = states[player]
+	return if state then table.clone(state.stats) else nil
 end
 
 -- Snapshot of the current resources (a copy; modifying it has no effect).

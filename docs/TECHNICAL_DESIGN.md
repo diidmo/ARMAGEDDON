@@ -124,6 +124,22 @@ Server order: PlayerDataService → CharacterService → **ArenaService** → Pr
 
 **Client:** `SkillController` loops the hotbar (LMB and RMB independent), resolves skills locally, prechecks mana and "any rendered enemy/dummy in range", sets an optimistic reuse timer and undoes it on rejection (`NoTargets`, `NoMana`, …) with a skill-specific HUD message. No prediction for beams. `BeamController` renders markers (tracking `EnemyController.GetRenderedPosition`), the descending column, a shockwave that grows to exactly the splash radius, sparks and a light flash; all client-only and destroyed afterwards.
 
+### Progression and character statistics (M6)
+
+**Single derived-stat calculation.** `Util/CharacterStats.compute(config, character, extraAttributes?)` turns level + allocated attributes (+ future equipment attributes, kept separate) into maximum life/mana, regeneration and the "increased" stats. `CharacterService` is its only server caller: it stores the result per player, uses it for resources and regeneration and publishes it as Player attributes (`PlayerAttributes.Stats`). Clients only display published values.
+
+**Stats into combat exactly once.** `CharacterStats.skillModifiers(stats, skill)` converts stats to SkillResolver modifiers by skill tag (Spell → increased spell damage; Attack → attack speed, plus physical attack damage if the skill deals Physical damage). `CombatService.resolveFor` combines them with `SkillModifiers` via `SkillResolver.combine` (additive keys summed, more-multipliers concatenated) – the one place they meet. Beam splash is computed from the resolved strike's rolled damage, so it is never scaled twice. The client's `SkillController` performs the same combination from published attributes for tooltips and the character panel.
+
+**Experience** (`ProgressionService`): `EnemyService.OnRemoved(id, tag, reason, info)` fires exactly once per enemy (removal is guarded), with `info = {level, xpEligible, killer, typeId}`. The killer is the `sourcePlayer` of the damage that brought health to 0 (temporary killing-blow rule). `Progression.isRewardableRemoval` → `killExperience` → `addExperience` (multi-level loop, cap, points). Any level gained → `CharacterService.RefreshStats(player, true)` (recalculate + refill) and one `LevelUp(userId, newLevel, levelsGained)` to all clients. Grant/level functions are the hooks for future quest and campaign rewards.
+
+**Allocation:** `AllocateAttribute(attributeId, amount)` → rate limiter → `Progression.allocate` (string id that exists, finite whole 1–1000, ≤ unspent; atomic) → `RefreshStats(player, false)` (maxima change; current health/mana keep their absolute value, clamped) → `AllocateResult(ok, reason)` to the caller. Invariant (unit-tested): `(level − 1) × 3 + bonusAttributePoints = allocated + unspent`; skill points likewise.
+
+**Monster level:** `WaveService` spawns wave enemies with `{level = wave, xpEligible = true}`; `EnemyService.Spawn` applies `Util/EnemyScaling` (health/damage, clamped, finite). Spawn messages carry the scaled max health and the level. `EncounterState` adds `MonsterLevel`, `NextMonsterLevel`, `StartWave` (Studio test waves).
+
+**Client:** `CharacterPanelController` (C or HUD badge; Active frames + GuiButtons so clicks are `gameProcessed` and never cast), `LevelUpController` (banner aggregation, beam + ring for any player, optional sound), HUD XP percentage/tooltip/MAX LEVEL/points badge.
+
+**Save schema v2:** characters gain `bonusAttributePoints`, `bonusSkillPoints` (future quest rewards keep totals verifiable) and `skills` (future skill-tree investments). `MIGRATIONS[1]` upgrades v1 profiles. Still in memory only.
+
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.
 
@@ -134,7 +150,7 @@ All balancing values live in `src/shared/Config/` modules (created as milestones
 
 ## 4. Networking *(planned, approved design)*
 
-- All remotes defined in one shared `Net` module; server creates them, client waits for them.
+- All remotes defined in one shared `Net` module; server creates them, client waits for them. M6 adds `AllocateAttribute` (client → server, validated + rate limited), `AllocateResult` (server → caller) and `LevelUp` (server → all).
 - **Client sends intent, never results.** E.g. `Cast(skillId, aimPoint, castSeq)`, `Dodge(direction)`.
 - Server validates: types, finite numbers (reject NaN/inf), ranges, alive state, cooldowns, mana, per-remote rate limits.
 - **Enemies (implemented in M4, see §3 Enemy system):** reliable spawn/despawn events (id, type, state); **unreliable** position snapshots (`UnreliableRemoteEvent`, packed with `buffer`) at ~15 Hz. Snapshots are replaceable: dropped packets are harmless, the next one corrects state.

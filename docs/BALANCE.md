@@ -9,7 +9,7 @@ Every value here is **[Preliminary]** unless marked otherwise. Values live in `s
 | Max level | 255 |
 | Attribute points per level | 3 (762 total at 255) |
 | Skill points per level | 1 (254 total at 255) |
-| Base HP/mana per level | small automatic increase (amount TBD in M2/M6) |
+| Base HP/mana per level | +2 maximum life, +1 maximum mana per level above 1 (M6, [Preliminary] amounts) |
 
 ## Campaign level targets [Approved]
 
@@ -67,6 +67,11 @@ Act I 0% · Act II 0% · Act III 3% · Act IV 5% · Abyss 10%. Phase 1 arena use
 | BaseMaxMana | 100 |
 | HealthRegenPerSecond | 1 |
 | ManaRegenPerSecond | 5 |
+
+These are the level-1 base values; since M6 level and attributes add to them (see "Attributes and derived stats").
+
+| Key | Value |
+|---|---|
 | RegenTickInterval | 0.1 s (server update rate) |
 | RespawnDelay | 3 s |
 
@@ -193,10 +198,59 @@ Snapshot entry = 10 bytes (u32 id, i16 x, i16 z at 1/16 stud, u8 yaw, u8 state) 
 | SpawnInterval / SpawnBatch | 0.25 s / 4 enemies |
 | Reset rule (temporary) | all players dead → wave enemies removed; after respawn wave 1 restarts |
 
+### Experience and levels – `src/shared/Config/Experience.luau` (M6) [Preliminary, experimental prototype formulas]
+
+Not the final campaign or endgame curves (those must later match the act/playtime targets above). Formulas in `Util/Progression` (unit-tested).
+
+| Rule | Formula / value |
+|---|---|
+| XP to next level | `floor(100 × level ^ 1.65)` → L1 100, L2 313, L3 612, L10 4,466, L60 85,891, L254 928,914; 0 at 255. Total 1→255 ≈ 89.5 million |
+| Normal monster XP | `floor(25 × monsterLevel ^ 1.3)` → L1 25, L2 61, L10 498, L50 4,042, L150 16,860 |
+| Low-level penalty | none while the monster is ≤ 10 levels below the player; then −5 percentage points per extra level; multiplier ≥ 1%; every eligible kill ≥ 1 XP |
+| Higher-level monsters | no bonus multiplier (base XP already grows with monster level) |
+| Rarity multipliers | Normal 1, Elite 1, Boss 1 (hooks for later) |
+| Increased XP | hook `× (1 + increased)` (no sources yet) |
+| Overflow | XP carries over; one reward can grant several levels; at 255 XP stays 0 |
+| Points | 3 attribute + 1 skill point per level (approved) |
+| Death penalty (arena) | 0% – no XP loss; levels are never lost |
+| Kill credit (temporary) | the player who lands the killing blow gets the full XP (party sharing later) |
+| Eligibility | wave enemies: yes. Dev-spawned demons: no (`Debug.DevEnemiesAwardXp = false`). Training dummies: never |
+
+### Attributes and derived stats – `src/shared/Config/Attributes.luau` (M6) [Preliminary]
+
+Manual allocation. Formulas in `Util/CharacterStats` (the only derived-stat calculation; server-authoritative).
+
+| Attribute | Per point |
+|---|---|
+| Strength | +0.5% increased Physical Attack Damage (Attack skills dealing Physical damage only) |
+| Dexterity | +0.15% increased Attack Speed (Attack skills only, never spells) |
+| Intelligence | +0.5% increased Spell Damage (Spell skills), +1 maximum mana |
+| Vitality | +3 maximum life, +0.02 life regeneration per second |
+
+- Starting values (level 1, 0 points): 100 life, 100 mana, 1 life/s, 5 mana/s (`Config/Character`).
+- Per level above 1: +2 maximum life, +1 maximum mana.
+- `maxLife = 100 + 2 × (level − 1) + 3 × VIT`; `maxMana = 100 + (level − 1) + INT`; `lifeRegen = 1 + 0.02 × VIT`; `manaRegen = 5`.
+- Equipment/passive attributes will be passed separately (`extraAttributes`), never mixed with allocated points.
+- Increased spell damage joins the skill's other "increased" modifiers additively in `SkillResolver` (`Σ increased`), e.g. 200 INT = 100% increased → a 20-damage hit becomes 40. Flame of Judgment splash is 30% of that final strike (not scaled again).
+- Allocation: 1–1000 whole points per request, 10 requests burst, 10/s refill. Allocation never refills health/mana; a level-up refills both.
+
+### Monster level scaling – `Config/Enemies.Scaling`, `Config/Arena.Waves` (M6) [Preliminary prototype rule]
+
+| Rule | Value |
+|---|---|
+| Monster level | wave number × `MonsterLevelPerWave` (1), clamped 1–255 |
+| Health | `round(base × 1.10 ^ (level − 1))`, cap 1,000,000,000 → Lesser Demon L10 94, L50 4,269, L150 ≈ 58.8 million |
+| Damage | `round(base × 1.06 ^ (level − 1))`, cap 1,000,000 → Lesser Demon L10 8–14, L50 87–139, L150 29,481–47,170 |
+| Enemy count | unchanged (5 + (wave − 1) × 5) |
+
+Level, health, damage and XP scaling are separate settings. Abyss depth scaling (above) is a different, later rule and must not be stacked on top of this one.
+
 ### HUD – `src/shared/Config/HUD.luau` (UI, not balance)
 
 Designed at 1080p, scaled by viewport height (0.6–1.5×); fill smoothing sharpness 10.
+Level-up (M6): banner 2.6 s, level-ups within 0.6 s of an open banner merge, beam 26 studs high, ring 3 → 16 studs over 1.1 s, `SoundId = ""` (no verified audio).
 
 ### Debug – `src/shared/Config/Debug.luau`
 
 AimMarker: Enabled = true, StudioOnly = true, Diameter = 2, red-orange neon.
+DevEnemiesAwardXp = false (M6): dev-spawned demons give no XP.

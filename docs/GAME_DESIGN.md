@@ -148,6 +148,8 @@ For an average efficient player. Not hard requirements; strong builds may progre
 - **[Approved]** Enemy XP scales with monster level and difficulty.
 - **[Approved]** An XP penalty discourages farming enemies far below the player's level.
 - **[Open]** Exact XP formula. Do not finalize before testing real kill rates and encounter times. The curve must be configurable in a dedicated balancing module.
+- **[Preliminary – M6 prototype, owner-specified]** XP to next level `floor(100 × level^1.65)`; normal monster XP `floor(25 × monsterLevel^1.3)`; no penalty up to 10 levels below the player, then −5 percentage points per level (min 1%, min 1 XP per eligible kill); no bonus for higher-level monsters. Lives in `Config/Experience` (see BALANCE.md). Not the final campaign/endgame curve.
+- **[Preliminary – M6 prototype rule]** Arena monster level = wave number. XP goes to the player with the killing blow (temporary until party rules exist, §15). Training dummies and Studio stress-test enemies give no XP.
 
 ---
 
@@ -171,6 +173,8 @@ For an average efficient player. Not hard requirements; strong builds may progre
 **Farming stats:** item rarity, item quantity, gold find, experience gain.
 
 **[Open]** Exact conversion values, caps and stacking rules must be defined before the final combat system. Avoid stats that do not provide meaningful build choices.
+
+**[Preliminary – M6 prototype values, owner-specified]** Strength +0.5% increased physical attack damage; Dexterity +0.15% increased attack speed (attacks only); Intelligence +0.5% increased spell damage and +1 maximum mana; Vitality +3 maximum life and +0.02 life regeneration per second. Per level: +2 maximum life, +1 maximum mana. Start: 100 life, 100 mana, 1 life/s, 5 mana/s. Increased modifiers add together before multiplying. Equipment attributes will be tracked separately from allocated points. Character panel (C) shows these values; attribute reset is a Studio dev tool for now (the player-facing reset system is **[Open]**).
 
 ---
 

@@ -3,8 +3,9 @@
 ## Current status
 
 - **Phase:** 1 – Core Prototype
-- **Milestone:** M5 (revised Flame of Judgment + skill resolution layer + arena lighting fix) implemented, CI green, **awaiting Studio verification by the project owner**. M6 not started (requires approval).
-- **M0–M3:** approved. **M4:** functionally approved (17 Studio tests passed). Not yet verified in Studio: training dummies, multiplayer / late join, quantitative performance benchmarks. The arena was too dark → small lighting fix in M5; further polish is in the ROADMAP visual-polish backlog.
+- **Milestone:** M6 (experience, leveling, attributes, character statistics, character panel) implemented, CI green, **awaiting Studio verification by the project owner**. M7 not started (requires approval).
+- **M0–M3:** approved. **M5:** approved (all 21 manual test categories passed).
+- **M4:** functionally approved (17 Studio tests passed). **Still unverified:** training dummies, multiplayer / late join, quantitative performance benchmarks (M4 criteria 16–18 below). The arena was too dark → small lighting fix in M5; further polish is in the ROADMAP visual-polish backlog.
 
 ## Completed work
 
@@ -66,6 +67,14 @@
 - **Server:** generic cast pipeline in `CombatService` (resolver, beam branch, `NoTargets` before any cost), `BeamService` (tracking, impact, primary + splash, cancellation), `Combat/SkillModifiers`, `Combat/DamageFeedback` (batched numbers), `WaveService` cancels pending strikes on reset, `DevService` FoJ presets.
 - **Client:** `SkillController` rewritten around resolved skills (LMB + RMB independent, local prechecks, rejection handling, tooltips), `BeamController` (marker, gathering light, sky beam, shockwave, sparks), `HUDController` tooltip + refusal message, batched damage numbers (splash numbers smaller), `EnemyController.GetRenderedPosition/AnyWithin`.
 
+### M6 – Experience, leveling, attributes and character statistics (2026-12-05)
+
+All new formulas are **[Preliminary]** prototype values (see BALANCE.md).
+- **Config:** `Config/Experience` (max level 255, 3 attribute + 1 skill point per level, XP curve, monster XP, low-level penalty, rarity multipliers, death penalty 0, killing-blow credit), `Config/Attributes` (per-point bonuses, per-level life/mana, allocation limits), `Enemies.Scaling` (health ×1.10 / damage ×1.06 per monster level, caps), `Arena.Waves.MonsterLevelPerWave` + `AwardExperience`, `Debug.DevEnemiesAwardXp = false`, `HUD.LevelUp` (banner, beam/ring, empty sound id).
+- **Pure logic (unit-tested):** `Util/Progression` (XP curve, monster XP, penalty, multi-level rewards, cap, points, validated atomic allocation, reset, set level, reward eligibility), `Util/CharacterStats` (the single derived-stat calculation + conversion to skill modifiers by tag), `Util/EnemyScaling`, `SkillResolver.combine` + `increasedSpeed`, save schema v2 (bonus point counters, skills table) with v1→v2 migration.
+- **Server:** `ProgressionService` (XP from eligible kills, level-ups, `AllocateAttribute` validation + rate limit, dev/quest hooks), `CharacterService` (stats from CharacterStats, `RefreshStats`, progression attributes), `EnemyService` (monster level, scaled health/damage, XP-eligibility flag, killer recorded once), `WaveService` (monster level = wave, Studio test waves), `CombatService.resolveFor` (character stats enter SkillResolver once), dev commands.
+- **Client:** `CharacterPanelController` (C), `LevelUpController` (banner, beam, ring), HUD XP percentage / tooltip / MAX LEVEL / points badge, `SkillController` uses stat-modified resolved skills (tooltips), encounter panel shows monster level, scrolling dev panel.
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -81,7 +90,9 @@
 | 2026-12-05 | M4: StyLua, Selene, Lune (68 tests: + SpatialGrid, EnemySnapshot, EnemyBrain/WaveMath, LMB-zero-mana rule), `rojo build` | GitHub Actions CI | **Passed** (first run: formatting only – lint, tests and build already passed) |
 | 2026-12-05 | M4 enemies/arena/waves in Studio | Owner | **17 passed – functionally approved.** Arena too dark (fixed in M5). **Not tested:** training dummies, multiplayer/late join, quantitative performance benchmarks. |
 | 2026-12-05 | M5: StyLua, Selene, Lune (80 tests: + SkillResolver, TargetSelection incl. statistical uniformity, FoJ config), `rojo build` | GitHub Actions CI | **Passed** (first run: formatting, and one uniformity test failed because the test's own LCG random generator was too correlated → replaced by xorshift32) |
-| 2026-12-05 | M5 Flame of Judgment in Studio | Owner | **Pending** |
+| 2026-12-05 | M5 Flame of Judgment in Studio | Owner | **Passed – all 21 manual test categories. Approved.** |
+| 2026-12-05 | M6: StyLua, Selene, Lune (+ Progression, CharacterStats, EnemyScaling, SaveSchema v2 migration), `rojo build` | GitHub Actions CI | **Passed** – 108 tests, 0 lint errors/warnings, place builds (first run: formatting only) |
+| 2026-12-05 | M6 progression in Studio | Owner | **Pending** |
 
 ## Known issues
 
@@ -91,8 +102,7 @@
 - M1: the aim plane is the floor height under the character; on multi-level terrain the aim point uses the character's current floor (fine for the flat Phase 1 arena).
 - M1: character still faces its movement direction; facing the aim point while casting is part of M3.
 - M2: if a movement key is still held when chat closes, it must be pressed again to move (intentional: prevents stuck movement).
-- M2: XP bar stays empty until the XP curve exists (M6). Level shows the profile value (1).
-- M2: no death penalty applied yet (Phase 1 arena = 0%; XP is M6). Since M4 players respawn on the arena's summoning circle.
+- M2: no death penalty (Phase 1 arena = 0%, M6 keeps all XP on death). Since M4 players respawn on the arena's summoning circle.
 - M2: skill icons are emoji placeholders; final icons in M9.
 - M3: the server spawns projectiles from its own (slightly older) view of the character, so with network latency the authoritative bolt can start up to ~1–2 studs behind the predicted visual. Invisible in Studio solo testing; acceptable for now.
 - M3: target collision is a vertical cylinder test on the horizontal plane (flat arena); good enough until varied terrain exists.
@@ -114,7 +124,41 @@
 - M5: the client precheck ("any enemy in range") uses rendered positions; at the edge of the 60-stud range the server may still answer "No enemies in range" – no mana or cooldown is lost.
 - M5: modifier presets are per player and reset when the player leaves; they are Studio test tools only and are not saved.
 - M5: no cast animation for Flame of Judgment yet (the character keeps moving/facing normally).
+- M6: all XP, attribute and monster-scaling numbers are preliminary prototype values; the curve is not tuned for campaign/endgame pacing.
+- M6: XP goes entirely to the player who lands the killing blow (temporary rule, `Config/Experience.KillCredit`). In multiplayer, assisting players receive nothing until party sharing exists (Phase 8). Multiplayer XP has not been tested.
+- M6: progression is in memory only – leaving the game loses levels and points (no DataStore yet, by design).
+- M6: high test waves are effectively unkillable with current skills (monster health ×1.10 per level: level 50 ≈ 4,270 HP, level 150 ≈ 59 million HP, capped at 1,000,000,000). Test waves are for checking scaling and XP values, not balance. Wave 150 also keeps the normal count rule (750 enemies, max 60 active).
+- M6: Strength (physical attack damage) and Dexterity (attack speed) show their totals in the panel but no current Archangel skill uses them (both skills are Holy spells) – correct per the design.
+- M6: skill points are stored and shown but cannot be spent yet (no skill tree).
+- M6: the level-up sound hook plays nothing (no verified audio asset; `Config/HUD.LevelUp.SoundId = ""`).
+- M6: dev "Set Level" commands reset allocated attributes (keeps earned = allocated + unspent exact) and do not show the level-up banner when lowering the level.
+- M6: the client also receives the enemy level in spawn messages but does not display it per enemy yet (the encounter panel shows the wave's monster level).
 - Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
+
+## M6 acceptance criteria
+
+1. M5 is marked approved in DEVELOPMENT.md and ROADMAP.md; the untested M4 items (dummies, multiplayer, performance) are still listed as unverified.
+2. A new character starts at level 1 with 0 XP, 0 attribute points, 0 skill points, 100 life, 100 mana, 1 life/s and 5 mana/s regeneration.
+3. Killing a normal wave demon awards XP (wave 1 demon = 25 XP at level 1) exactly once per kill; the XP bar fills smoothly and the level line shows the percentage.
+4. Hovering the XP bar shows current / required XP (100 at level 1, 313 at level 2).
+5. XP carries over; one large reward can grant several levels at once with ONE aggregated "LEVEL UP" notification.
+6. Each level grants exactly 3 attribute points and 1 skill point; level 255 totals 762 and 254.
+7. Level 255 is the cap: the HUD shows "MAX LEVEL", no further XP is gained, and no level is ever lost.
+8. Monsters more than 10 levels below the player give less XP (−5 percentage points per extra level, minimum 1% and at least 1 XP); higher-level monsters give no extra bonus.
+9. Training dummies and dev-spawned demons (Spawn 25/50/100) give no XP; wave demons always do.
+10. Dying keeps all XP and levels.
+11. Monster level = wave number; health ×1.10 and damage ×1.06 per level; the encounter panel shows the monster level; Test Wave 10/50/150 change it; the enemy count rule is unchanged.
+12. Level-up raises maximum life (+2) and mana (+1), refills health and mana, and shows the white-gold beam and golden ring (also visible on other players).
+13. C toggles the character panel (dark charcoal, antique gold borders), which shows class, level, XP, unspent attribute/skill points, the four attributes, the calculated stats and current skill damage – no invented statistics.
+14. +1 / +10 buttons allocate points (+10 shows the remaining number when fewer than 10 remain); buttons disappear at 0 points.
+15. Clicking the panel never casts Holy Bolt or Flame of Judgment; gameplay keeps running while the panel is open.
+16. Vitality: +3 maximum life and +0.02 life/s per point; Intelligence: +1 maximum mana and +0.5% increased spell damage per point – the panel and orbs update immediately.
+17. Allocating never refills health or mana (current values keep their absolute amount).
+18. Intelligence raises Holy Bolt and Flame of Judgment damage (tooltip, panel and real damage numbers agree); FoJ splash stays 30% of the boosted strike (not boosted twice).
+19. Strength and Dexterity do not change Holy Bolt or Flame of Judgment damage or cast speed.
+20. The server rejects invalid allocation requests (unknown attribute, 0 / negative / fractional / NaN / infinite / too large amounts, more than available points) without changing anything; earned = allocated + unspent always holds.
+21. Studio dev commands (Grant 100 / 1,000 XP, Gain 1 Level, Set Level 60/150/254/255, Reset Attributes, Reset Character Progression, Test Wave 10/50/150) work and keep point totals consistent; the "points available" HUD badge appears/disappears correctly; nothing duplicates after respawn.
+22. All M1–M5 behaviour still works, no red script errors, CI passes.
 
 ## M5 acceptance criteria
 
