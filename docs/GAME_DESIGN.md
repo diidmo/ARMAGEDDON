@@ -90,7 +90,7 @@ Four launch classes. Names are **[Preliminary]** working names, except **Archang
 ### Archangel – Mage
 - Primary attribute: Intelligence. Weapons: Staff, Wand, Sceptre.
 - Archetypes: Holy Fire, Divine Lightning, Celestial Frost.
-- Example abilities: Flame of Judgment (area explosion of holy fire), Divine Chain (lightning chaining between enemies), Celestial Orb (persistent orb damaging nearby enemies), Meteor of Heaven (large celestial meteor), Frost Nova (freezing AoE explosion), Absolute Zero (powerful cold ability).
+- Example abilities: Flame of Judgment (beam of divine light striking random nearby enemies, with splash – revised M5), Divine Chain (lightning chaining between enemies), Celestial Orb (persistent orb damaging nearby enemies), Meteor of Heaven (large celestial meteor), Frost Nova (freezing AoE explosion), Absolute Zero (powerful cold ability).
 - Identity: high spell damage, large explosions, elemental effects, excellent screen-clearing potential.
 
 ### Seraphim – Warrior
@@ -186,6 +186,16 @@ The skill system should support: unlocking active abilities, increasing ability 
 
 **[Open]** Skill level cap, tree layout, point costs.
 
+### Divine Runes – planned skill support system [Preliminary concept, NOT implemented]
+
+Inspired by Path of Exile's support gems. Skills will be modified by **skill levels, class skill trees, passive bonuses, equipment affixes, unique item effects and Divine Runes** (support runes socketed to a skill). None of these systems exist yet; only the architecture is prepared (M5).
+
+- **Architecture rule [Approved M5]:** base skill definitions stay separate from *resolved* runtime parameters. Every source of modification produces modifiers; one server-side resolution layer (`SkillResolver`) combines them. Skills are never rewritten per modifier.
+- **Modifier kinds the resolver must eventually support:** increased damage, more damage, additional targets, increased area of effect, splash damage modifiers, cooldown recovery rate, mana cost modifiers, additional projectiles, pierce, chain, critical strike modifiers, and behaviour modifiers. M5 implements only additional targets, area of effect, splash points/increased splash and the existing increased/more damage hook.
+- **Formulas [Preliminary]:** target count = base + additional; **increased area of effect scales the area**, so radius = base radius × √(1 + increased AoE) (100% increased AoE → radius ×1.414, area ×2); targeting range is separate and not changed by AoE; splash % = (base % + added percentage points) × (1 + increased splash).
+- **Example future runes (design examples only):** additional targets, increased AoE, more damage, increased cooldown recovery, increased splash damage, reduced mana cost, additional strikes, on-kill triggered beams.
+- **[Open]:** socket counts, rune acquisition, rune levels/quality, stacking rules, which skills accept which runes.
+
 ---
 
 ## 8. Combat System
@@ -207,7 +217,7 @@ Combat must feel responsive, satisfying and powerful. Large enemy groups and vis
 | C | Character statistics | Preliminary |
 | M | World or Abyss map | Preliminary |
 
-Players move with WASD and aim toward the mouse cursor. Movement and aiming are independent. Players can move while attacking when appropriate for the ability. **No automatic targeting.**
+Players move with WASD and aim toward the mouse cursor. Movement and aiming are independent. Players can move while attacking when appropriate for the ability. **No automatic attacks:** nothing activates without player input. Aimed skills use the mouse; a skill may *select* its own targets once the player activates it (approved exception, M5: Flame of Judgment picks random nearby enemies).
 
 ### Combat requirements [Approved]
 Responsive input; reliable hit detection; server-authoritative damage; attack and cast speed scaling; critical strikes; cooldowns; mana consumption; status effects; AoE, projectile, melee and minion combat; damage numbers; enemy health bars; clear enemy attack telegraphs; dodge/dash; satisfying impact effects; visually distinct abilities.
@@ -402,8 +412,8 @@ Scope of the first vertical slice (see ROADMAP.md for milestones):
 - **Camera:** isometric; pitch, yaw, distance, FOV, zoom limits and smoothing configurable.
 - **Movement:** WASD; mouse-based aiming independent of movement.
 - **Holy Bolt** (LMB): projectile. Holding LMB casts continuously according to cast speed, cooldowns and available mana.
-- **Flame of Judgment** (RMB): telegraphed area-of-effect spell.
-- Combat is manual with mouse aiming. **No automatic targeting.**
+- **Flame of Judgment** (RMB) **[Approved, revised at M5]:** manually activated, automatically targeted. Calls down a beam of divine light on a *uniformly random* living enemy within range (no nearest/health/elite/cursor priority); the primary target takes full damage, enemies around it take a percentage as splash damage (inherits damage type and crit). Base: 45–65 Holy, 1 target, 60-stud targeting range, 30% splash in 8 studs, 20 mana, 2 s cooldown, 0.25 s impact delay, 5% crit ×1.5. No eligible enemy → the cast does nothing and costs nothing. Holding RMB recasts whenever possible. Replaces the earlier ground-targeted AoE design.
+- Combat is manual: abilities only activate on player input. Holy Bolt is aimed with the mouse; Flame of Judgment selects its own random targets after activation.
 - **Dodge/dash** (Space): configurable distance and cooldown; server-validated movement; responsive client presentation; **no invulnerability frames by default**.
 - **Enemies:** Lesser Demon (melee) first; **Infernal Imp** (ranged) required before Phase 1 is complete.
 - **Boss:** *The Gatekeeper* – simple prototype boss with telegraphed melee and AoE attacks and a boss health bar.

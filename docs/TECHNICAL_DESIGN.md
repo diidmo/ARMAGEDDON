@@ -48,6 +48,7 @@ Folders in `src/` with an `init.*.luau` become the script itself; other files be
 | TrainingDummyService | M3 ✅ | Studio-only damageable test targets |
 | EnemyService, EnemyBrain, EnemyController | M4 ✅ | Central data-only enemy simulation and behaviour; client rendering (pooled models, interpolation) |
 | ArenaService, WaveService, EncounterController | M4 ✅ | Infernal Arena built from code; wave encounter; wave UI |
+| BeamService, SkillModifiers, DamageFeedback, SkillResolver, BeamController | M5 | Pending beam strikes; server modifier source; batched damage numbers; base → resolved skill parameters; beam visuals |
 | ExperienceService | M6 *(planned)* | XP, level-ups, point grants |
 | EffectsController | M9 *(planned)* | VFX/audio, damage numbers |
 
@@ -108,6 +109,20 @@ Server order: PlayerDataService → CharacterService → **ArenaService** → Pr
 **Arena** (`ArenaService`): built in `Init` from `Config/Arena` (removes the template Baseplate and SpawnLocations): floor tiles, summoning circle with a transparent `SpawnLocation` (Duration 0), 6-stud walls, corner pillars, lava moat, crystals, four portals, Lighting (Atmosphere, Bloom, ColorCorrection). Decoration is `CanCollide = false`, `CanQuery = false`. `PickSpawnPosition()` picks a portal point ≥ 30 studs from living players.
 
 **Waves** (`WaveService`): Waiting → Countdown → Active (+ Paused for dev); replicated with attributes on `ReplicatedStorage.EncounterState` (State, Wave, Remaining, Total, CountdownEnd in server time). Wave enemies are tagged `Wave`, dev spawns `Dev`, so dev commands never break wave counting. In Studio, EnemyService also publishes `DevEnemies`, `DevSimMs`, `DevSnapshotKBps`, `DevPacketsPerSec` for the dev panel readout.
+
+### Skill resolution and Flame of Judgment (M5)
+
+**Base vs resolved.** `Config/Skills` holds base definitions only. `Util/SkillResolver.resolve(skill, modifiers, maxTargets)` returns the runtime parameters (damage range and increased/more, crit, mana cost, cooldown, cast interval, reuse interval, beam target count, range, splash fraction and radius, impact delay). The server resolves with `Combat/SkillModifiers.Get(player, skillId)` – the single place future skill levels, passives, equipment, uniques and Divine Runes will feed into. M5's only source is the Studio-only test presets (DevService). Modifiers are published to the client as a JSON Player attribute purely for tooltips and local gating; the client never sends modifiers, targets, counts, radii or damage.
+
+**Cast pipeline** (`CombatService`, generic for both skills): rate limit → cast sequence → skill → ownership → aim (projectile skills only) → alive → resolve → aim range (projectile) → reuse interval `max(castInterval, cooldown)` (committed only on success) → mana available → beam: candidates → `NoTargets` if none → spend mana → `BeamService.Cast`; projectile: spend → spawn (refund on limit). Zero-cost skills never touch mana.
+
+**Target selection:** `TargetRegistry.forEachNear(caster, range)` + exact centre-distance check, enemies only, `isAlive()` (spawning enemies excluded). `Util/TargetSelection.pickRandomDistinct` is a partial Fisher–Yates over a copy: uniform, without replacement, no sorting or priority; fewer candidates than targets → strike only those. All enemies in the arena belong to its single encounter (training dummies count as targets in Studio).
+
+**Strikes** (`BeamService`, one Heartbeat loop): each beam tracks its target's position until impact (`impactDelay + index × BeamStagger`); if the target died, it strikes the last position (no reroll). At impact: one damage roll; primary takes 100% if alive; splash candidates are collected from the grid first (damage can unregister targets), then damaged: enemies, alive, centre within the resolved radius, not this beam's primary, once per beam, capped. With `SplashOverlapBetweenBeams = false`, an enemy takes damage from at most one beam per cast. Splash is never re-triggered (no recursion). Pending casts are cancelled when the caster dies or leaves and by `CancelAll()` from `WaveService` resets/restarts.
+
+**Networking:** `BeamCast(casterUserId, castId, castSeq, skillId, splashRadius, beams{targetId, position, impactIn})`, `BeamImpact(castId, index, position, splashRadius)`, `BeamCancel(castId)`; `DamageDealt` is now a per-frame batch `{targetId, position, amount, isCrit, damageType, isSplash}` (via `Combat/DamageFeedback`).
+
+**Client:** `SkillController` loops the hotbar (LMB and RMB independent), resolves skills locally, prechecks mana and "any rendered enemy/dummy in range", sets an optimistic reuse timer and undoes it on rejection (`NoTargets`, `NoMana`, …) with a skill-specific HUD message. No prediction for beams. `BeamController` renders markers (tracking `EnemyController.GetRenderedPosition`), the descending column, a shockwave that grows to exactly the splash radius, sparks and a light flash; all client-only and destroyed afterwards.
 
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.

@@ -4,6 +4,18 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (M5)
+- Flame of Judgment (RMB): manually activated, auto-targeted divine beam on uniformly random enemies within 60 studs; 100% primary + 30% splash; golden marker, gathering light, sky beam, shockwave sized to the splash radius.
+- `SkillResolver`: base skill definitions vs resolved runtime parameters (additional targets, √ area scaling, splash points / increased splash, damage hook, technical caps) – foundation for the planned Divine Runes.
+- `BeamService` (pending strikes, cancelled on caster death / encounter reset), `SkillModifiers` (server-side modifier source), batched damage feedback.
+- HUD: RMB slot with divine-light icon, hover tooltips with resolved values, skill-specific refusal messages ("No enemies in range", "Not enough mana").
+- Dev panel: Flame of Judgment modifier test presets (Studio only).
+
+### Changed (M5)
+- Arena lighting: dusk light, brighter ambient, lighter fog, exposure compensation (owner feedback: too dark).
+- `DamageDealt` is now one batched event per frame (also used by Holy Bolt); splash numbers are smaller.
+- Skills gained a `cooldown` field; reuse time = max(cast time, cooldown).
+
 ### Added (M4)
 - Server-simulated enemy system: data-only enemies (no Humanoids), one fixed-rate simulation loop, pure `EnemyBrain` state machine (Spawning, Idle, Chasing, Windup, Attacking, Recovery, Dead), spatial grids for separation and projectile hits.
 - Lesser Demon (40 HP, 5–8 damage, telegraphed avoidable melee with a locked attack area).

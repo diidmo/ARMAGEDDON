@@ -87,6 +87,36 @@ HUD rounding: health rounds up while alive (never shows 0 while alive), mana rou
 
 Damage formula (M3): `round((roll(min..max) × (1 + Σincreased) × Π(1 + more)) × (crit ? critMultiplier : 1))`. No modifiers exist yet; the increased/more structure is **[Preliminary]**, final stacking rules not approved.
 
+### Flame of Judgment – `src/shared/Config/Skills.luau` (`beam`) [Preliminary, experimental]
+
+| Key | Value |
+|---|---|
+| Tags | Spell, Holy, AoE, Beam |
+| Input | RMB (hold to recast whenever ready) |
+| Damage | 45–65 Holy per beam (one roll per beam) |
+| Targets | 1 base + 0 additional; uniformly random distinct living enemies |
+| Targeting range | 60 studs around the caster (centre distance; not affected by AoE) |
+| Splash | 30% of that beam's final damage (inherits type and crit), radius 8 studs, centre-based, not on the beam's own primary target |
+| Mana cost | 20 |
+| Cooldown | 2 s (cast time 0.25 s; reuse = the longer of the two) |
+| Impact delay | 0.25 s (+0.06 s per extra beam, `Combat.BeamStagger`) |
+| Critical strike | 5% ×1.5 → crit beams 68–98, crit splash 20–29 |
+| If the target dies first | strike its last position, no reroll (`retargetOnDeath = false`) |
+| No eligible enemy | rejected: no mana spent, no cooldown |
+
+Examples: beam rolls 60 → primary 60, each nearby enemy 18. A Lesser Demon (40 HP) dies to any direct beam; splash alone needs 2–3 hits.
+
+Resolution formulas (`Util/SkillResolver`) [Preliminary]:
+
+| Parameter | Formula |
+|---|---|
+| Target count | base + additional (clamped 1 … `MaxResolvedTargets` = 20) |
+| Splash radius | base × √(1 + increased AoE) – 100% → 11.31, 300% → 16 studs |
+| Splash % | (base % + percentage points) × (1 + increased splash) – e.g. 30 + 30 points = 60% |
+| Damage | roll × (1 + Σ increased) × Π(1 + more), then crit |
+
+Studio-only test presets (`Config/Debug.SkillModifierTests`, not progression): Base, +2 targets, +5 targets, 100% / 300% increased AoE, 60% splash (+30 points). Presets of different kinds combine; Base clears.
+
 ### Combat rules – `src/shared/Config/Combat.luau` [Preliminary]
 
 | Key | Value | Meaning |
@@ -100,6 +130,11 @@ Damage formula (M3): `round((roll(min..max) × (1 + Σincreased) × Π(1 + more)
 | ProjectileLifetimeGrace | 1 s | forced cleanup after maxDistance / speed + grace |
 | FacingHoldTime | 0.3 s | keep facing the aim after the last cast |
 | PredictedConfirmTimeout | 1.5 s | remove unconfirmed predicted visuals |
+| MaxResolvedTargets | 20 | technical cap on beams per cast |
+| MaxSplashTargetsPerBeam | 60 | technical cap on splash hits per beam |
+| BeamStagger | 0.06 s | delay between successive beams of one cast |
+| SplashOverlapBetweenBeams | true | splash of one beam may hit enemies hit by other beams of the same cast (prototype rule) |
+| NoTargetRetryDelay | 0.35 s | client retry delay after a "no targets"/refused cast |
 
 ### Training dummies – `Config/Debug.TrainingDummies` (Studio only, not balance)
 
@@ -148,6 +183,7 @@ Snapshot entry = 10 bytes (u32 id, i16 x, i16 z at 1/16 stud, u8 yaw, u8 state) 
 | Key | Value |
 |---|---|
 | Size | 200 × 200 studs, floor top at Y = 0, built from 25-stud tiles |
+| Lighting (M5 visibility pass) | ClockTime 17.4 (dusk, was 0.2), Brightness 2.4 (was 1.6), ExposureCompensation 0.3, Ambient 118/72/70, OutdoorAmbient 138/92/88, Atmosphere density 0.22 (was 0.32), tint 255/234/226 |
 | Walls | 6 studs high (low so the isometric camera always sees the player), 6 thick; pillars 16 |
 | Portals (enemy spawns) | (0, −88), (88, 0), (0, 88), (−88, 0), random spread ±10 studs |
 | MinSpawnDistance | 30 studs from every living player (falls back to the farthest portal) |

@@ -12,13 +12,23 @@ Goal: prove that movement, combat and enemy interactions feel good, with one cla
 | M1 | Isometric camera, movement, aiming | ✅ Approved | Fixed configurable camera (pitch, yaw, distance, FOV, zoom limits, smoothing) keeps the character centred; mouse-wheel zoom within limits; W moves up-screen; diagonals not faster; no right-click rotation; no jumping; ground aim point within 1 stud of cursor on flat ground, also while moving; everything still works after respawn; dev aim marker (Studio only). |
 | M2 | Health, mana, HUD | ✅ Approved | Chat no longer moves the character; M1 still works; server-owned HP/mana with regen, clamped to 0..max; regen stops while dead with no duplicate loops; death and respawn work; HUD (orbs, hotbar, level, class, XP bar) updates accurately and survives respawn without duplicates; Studio-only dev test panel; no red errors; CI passes. |
 | M3 | Holy Bolt projectile combat | ✅ Approved | Character faces the aim point while casting; hold LMB casts continuously per cast speed and cast interval (basic attacks cost no mana, changed at M3 approval); local visual same frame; server rejects invalid/spammed casts; swept collision hits first enemy; expires at max range. |
-| M4 | Enemy system, Lesser Demon, Infernal Arena | 🟨 Implemented, awaiting verification | Holy Bolt costs 0 mana; 200×200 Infernal Arena built from code; waves 5/10/15… (wave 10 = 50) with UI and reset on death; Lesser Demon chases nearest living player with separation, telegraphed avoidable melee (0.5 s wind-up), dies in 2–3 bolts; server data enemies, reliable spawn/despawn + unreliable snapshots, late-join sync, no ghosts/duplicates; pooled client models; Studio dev spawn 25/50/100, clear, restart. Full list: DEVELOPMENT.md → M4 acceptance criteria. |
-| M5 | Flame of Judgment | ⬜ | Ground telegraph; after delay damages all enemies inside radius and none outside; target clamped to max range. |
+| M4 | Enemy system, Lesser Demon, Infernal Arena | ✅ Functionally approved (17 tests passed; dummies, multiplayer and performance benchmarks not yet tested) | Holy Bolt costs 0 mana; 200×200 Infernal Arena built from code; waves 5/10/15… (wave 10 = 50) with UI and reset on death; Lesser Demon chases nearest living player with separation, telegraphed avoidable melee (0.5 s wind-up), dies in 2–3 bolts; server data enemies, reliable spawn/despawn + unreliable snapshots, late-join sync, no ghosts/duplicates; pooled client models; Studio dev spawn 25/50/100, clear, restart. Full list: DEVELOPMENT.md → M4 acceptance criteria. |
+| M5 | Flame of Judgment (revised: auto-targeted divine beam) + skill resolution layer | 🟨 Implemented, awaiting verification | Arena visibility improved; RMB casts a sky beam on a uniformly random enemy within 60 studs (no nearest/cursor priority); 100% primary + 30% splash in 8 studs (not on its own primary); additional targets = distinct beams; increased AoE scales area (√ rule); no-target casts cost nothing; mana/cooldown enforced; Holy Bolt free; LMB+RMB together; independent HUD feedback; pending strikes cleaned on death/reset. Full list: DEVELOPMENT.md → M5 acceptance criteria. |
 | M6 | XP and leveling | ⬜ | XP to the damaging player; level-up grants +3 attribute points, +1 skill point, small HP/mana increase; level-up effect; unit tests for curve and penalty. |
 | M7 | Dodge and Infernal Imp | ⬜ | Space dash with configurable distance/cooldown, server-validated, no i-frames by default; Imp keeps distance and fires dodgeable projectiles. |
 | M8 | Basic boss: The Gatekeeper | ⬜ | Telegraphed melee and AoE attacks; boss health bar; defeat ends the encounter. |
 | M9 | Combat feedback, VFX, audio | ⬜ | Batched damage numbers, enemy HP bars, hit flash, placeholder sounds, hotbar cooldown sweep, arena dark-fantasy look (dark stone, crimson light, infernal crystals, portals). |
 | M10 | Performance, security, playtesting | ⬜ | 25/50/100 enemy measurements recorded in DEVELOPMENT.md (optional 200/300 dev stress test); remote abuse checks; full playtest checklist passes. |
+
+## Visual-polish backlog (owner request at M4 review; not scheduled before M9)
+
+- Animated lava (flowing/pulsing moat and cracks).
+- Improved materials for floor, walls and portals.
+- Animated portals (swirling surface, pulsing light).
+- Glowing floor cracks with subtle animation.
+- Environmental particles (embers, ash, smoke).
+- Improved environmental audio (lava, wind, portal hum).
+- Full arena redesign only after core gameplay is settled (M4 got a small configurable lighting fix only).
 
 ## Later phases (from GDD, not started)
 
