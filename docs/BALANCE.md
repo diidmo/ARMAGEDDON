@@ -59,6 +59,23 @@ Act I 0% · Act II 0% · Act III 3% · Act IV 5% · Abyss 10%. Phase 1 arena use
 | JumpEnabled | false (Space reserved for dodge) |
 | Keys | WASD + arrow keys, screen-relative |
 
+### Character resources – `src/shared/Config/Character.luau` [Preliminary placeholders]
+
+| Key | Value |
+|---|---|
+| BaseMaxHealth | 100 |
+| BaseMaxMana | 100 |
+| HealthRegenPerSecond | 1 |
+| ManaRegenPerSecond | 5 |
+| RegenTickInterval | 0.1 s (server update rate) |
+| RespawnDelay | 3 s |
+
+HUD rounding: health rounds up while alive (never shows 0 while alive), mana rounds down (never shows unspendable mana).
+
+### HUD – `src/shared/Config/HUD.luau` (UI, not balance)
+
+Designed at 1080p, scaled by viewport height (0.6–1.5×); fill smoothing sharpness 10.
+
 ### Debug – `src/shared/Config/Debug.luau`
 
 AimMarker: Enabled = true, StudioOnly = true, Diameter = 2, red-orange neon.

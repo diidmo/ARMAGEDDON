@@ -4,7 +4,13 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Fixed
+- M1 bug: typing WASD in Roblox chat moved the character.
+
 ### Added
+- M2: server-authoritative health, mana, regeneration, death and respawn (`CharacterService`, `ResourcePool`).
+- M2: dark-fantasy HUD – health/mana orbs, six-slot hotbar, class and level, XP bar, death countdown.
+- M2: Studio-only developer test panel.
 - M1: fixed isometric camera with configurable pitch, yaw, FOV, zoom limits and smoothing; mouse-wheel zoom.
 - M1: screen-relative WASD movement with normalized diagonals; jumping disabled; shift-lock disabled.
 - M1: mouse ground aiming (`AimController.GetAimPoint`) and Studio-only developer aim marker.
