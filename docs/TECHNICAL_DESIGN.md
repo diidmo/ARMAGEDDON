@@ -41,10 +41,11 @@ Folders in `src/` with an `init.*.luau` become the script itself; other files be
 |---|---|---|
 | PlayerDataService | M0 ✅ | In-memory player profiles, versioned schema |
 | CameraController, MovementController, AimController | M1 ✅ | Fixed isometric camera + zoom; screen-relative movement (replaces default controls); mouse ground aim (`GetAimPoint()`) |
-| InputController | M3 *(planned)* | Action-based input (skills, later gamepad/mobile) |
 | CharacterService, HUDController | M2 ✅ | Server-owned HP/mana/regen, death, respawn (Player attributes); HUD |
 | DevService, DevPanelController | M2 ✅ | Studio-only test commands (remote only exists in Studio) |
-| CombatService, CombatController | M3 *(planned)* | Cast validation, projectiles, damage |
+| CombatService, ProjectileService, TargetRegistry | M3 ✅ | Cast validation, central projectile simulation, damageable-target interface, damage rolls |
+| InputController, SkillController, EffectsController | M3 ✅ | Raw input ownership, casting/facing/HUD slot state, cosmetic combat effects |
+| TrainingDummyService | M3 ✅ | Studio-only damageable test targets |
 | EnemyService, EnemyRenderer | M4 *(planned)* | Central enemy simulation; client rendering |
 | ExperienceService | M6 *(planned)* | XP, level-ups, point grants |
 | EffectsController | M9 *(planned)* | VFX/audio, damage numbers |
@@ -62,6 +63,31 @@ Folders in `src/` with an `init.*.luau` become the script itself; other files be
 - Death sources: pool reaching 0 (`ApplyDamage`/`Kill`) or `Humanoid.Died` (Reset Character, void). Roblox respawns after `Players.RespawnTime`; `CharacterAdded` revives the pool at full resources.
 - Roblox's default Health script is replaced with an empty one, so the Humanoid never regenerates on its own.
 - Dev tools: `DevService` creates `ReplicatedStorage.DevRemotes.DevCommand` only in Studio; whitelisted ids, rate-limited, affect only the sender.
+
+### Combat foundation (M3)
+
+**Cast pipeline** (`CombatService.onCastRequest`), in order – the first failure stops the cast:
+1. Rate limit (token bucket per player) – excess requests dropped silently.
+2. Cast sequence: whole, increasing, < 2^31 – replays/malformed dropped silently.
+3. Skill id exists (`Config/Skills`) → else `InvalidSkill`.
+4. Ownership: skill listed in the character's class (`Config/Classes`) → else `NotOwned`.
+5. Aim is a `Vector3` with finite components → else `InvalidAim`.
+6. Alive with a HumanoidRootPart → else `Dead`.
+7. Aim within MaxAimDistance / MaxAimHeightDifference → else `OutOfRange`. Server computes origin and direction.
+8. Cast interval (`CastMath.tryConsumeCooldown`, jitter tolerance) → else `Cooldown`.
+9. Mana via `CharacterService.SpendMana` (last, so nothing else can cost mana) → else `NoMana`.
+10. Execute the skill (projectile). If a projectile cap blocks it, mana is refunded → `Limit`.
+Rejections are sent to the caster (`CastRejected`) so predicted visuals disappear.
+
+**Projectiles** (`ProjectileService`): plain data, one Heartbeat loop. Each step tests the whole segment travelled against world geometry (`workspace:Raycast`, characters and `CombatTargets` excluded, `RespectCanCollide`) and against every registered target (`CastMath.segmentCircleT` + vertical extent). Earliest hit wins; each target is hit at most once; pierce is supported by the data model. Ends: Hit, Blocked, Expired (max distance or lifetime cap).
+
+**Targets** (`Combat/TargetRegistry`): `{ id, faction, radius, height, getPosition, isAlive, applyDamage }`. Ids are never reused. Dummies use it now; M4 server-simulated enemies will register the same way (a spatial grid can be added behind the registry for hordes).
+
+**Damage** (`DamageMath`): integer base roll, increased/more modifier hook (unused yet), crit roll. Damage numbers come from `DamageDealt`.
+
+**Client prediction and reconciliation** (`SkillController` + `EffectsController`): the client gates locally (alive, cooldown, mana) and shows a visual immediately keyed by castSeq. `ProjectileSpawned` with that castSeq links it to the server id (no duplicate), `CastRejected` removes it, an unconfirmed visual times out. Visuals collide locally for instant impacts; a server `ProjectileEnded` that comes earlier stops the visual at the server position. Finished visuals keep a short tombstone mapping so late server events never create duplicates.
+
+**Input** (`InputController`): the single owner of raw keyboard/mouse state. Presses only count when not captured by UI/text boxes; chat or text-box focus and window focus loss clear all state; real device state is double-checked. MovementController and SkillController read from it.
 
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.

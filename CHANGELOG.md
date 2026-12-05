@@ -4,6 +4,15 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (M3)
+- Holy Bolt (LMB, hold to cast): server-authoritative cast pipeline, central swept-collision projectile simulation, damage rolls with critical strikes.
+- Damageable-target interface (`TargetRegistry`) and Studio-only training dummies.
+- Client prediction with reconciliation, cast flash, impacts, crit bursts and damage numbers; character faces the aim while casting.
+- HUD LMB slot: cooldown sweep, insufficient-mana/dead tint, refusal flash. Dev panel: Reset Dummies.
+
+### Changed (M3)
+- `InputController` now owns all raw input; `MovementController` reads keys from it (same chat-safe rules as the M2 fix).
+
 ### Fixed
 - M1 bug: typing WASD in Roblox chat moved the character.
 

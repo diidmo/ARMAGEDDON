@@ -72,6 +72,37 @@ Act I 0% · Act II 0% · Act III 3% · Act IV 5% · Abyss 10%. Phase 1 arena use
 
 HUD rounding: health rounds up while alive (never shows 0 while alive), mana rounds down (never shows unspendable mana).
 
+### Holy Bolt – `src/shared/Config/Skills.luau` [Preliminary, experimental]
+
+| Key | Value |
+|---|---|
+| Tags | Spell, Holy, Projectile |
+| Damage | 15–25 Holy (whole numbers) |
+| Cast time | 0.5 s → 2 casts per second (projectile released at cast start) |
+| Mana cost | 3 (sustained: 6 mana/s vs 5 mana/s regen → ~100 s of continuous casting from full) |
+| Projectile | speed 100 studs/s, max distance 90 studs, collision radius 0.6, count 1, pierce 0, chain 0 |
+| Critical strike | 5% chance, ×1.5 → crits deal 23–38 |
+
+Damage formula (M3): `round((roll(min..max) × (1 + Σincreased) × Π(1 + more)) × (crit ? critMultiplier : 1))`. No modifiers exist yet; the increased/more structure is **[Preliminary]**, final stacking rules not approved.
+
+### Combat rules – `src/shared/Config/Combat.luau` [Preliminary]
+
+| Key | Value | Meaning |
+|---|---|---|
+| ProjectileHeightOffset | 0 | projectile height above HumanoidRootPart centre |
+| MaxAimDistance / MaxAimHeightDifference | 400 / 100 studs | aim points beyond are rejected as malformed |
+| MinAimDistance | 0.5 studs | closer aim fires in the facing direction |
+| CastTimingTolerance | 0.08 s | network jitter allowance; long-run rate still capped |
+| CastRequestBurst / CastRequestsPerSecond | 6 / 6 | per-player request rate limit |
+| MaxProjectilesPerPlayer / MaxProjectilesTotal | 40 / 600 | hard caps |
+| ProjectileLifetimeGrace | 1 s | forced cleanup after maxDistance / speed + grace |
+| FacingHoldTime | 0.3 s | keep facing the aim after the last cast |
+| PredictedConfirmTimeout | 1.5 s | remove unconfirmed predicted visuals |
+
+### Training dummies – `Config/Debug.TrainingDummies` (Studio only, not balance)
+
+5000 HP, reset 1.5 s after defeat, radius 2, height 7, placed "up-screen" from the world origin at 25, 85 and 100 studs (85 is inside Holy Bolt range, 100 is outside).
+
 ### HUD – `src/shared/Config/HUD.luau` (UI, not balance)
 
 Designed at 1080p, scaled by viewport height (0.6–1.5×); fill smoothing sharpness 10.
