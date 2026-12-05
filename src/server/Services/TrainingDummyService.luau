@@ -70,7 +70,8 @@ local function buildModel(name: string, groundPosition: Vector3, folder: Instanc
 	body.Name = "Body"
 	body.Shape = Enum.PartType.Cylinder
 	body.Size = Vector3.new(settings.Height, settings.Radius * 2, settings.Radius * 2)
-	body.CFrame = CFrame.new(groundPosition + Vector3.new(0, settings.Height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	body.CFrame = CFrame.new(groundPosition + Vector3.new(0, settings.Height / 2, 0))
+		* CFrame.Angles(0, 0, math.rad(90))
 	body.Color = Color3.fromRGB(110, 28, 32)
 	body.Material = Enum.Material.Fabric
 	body.Anchored = true

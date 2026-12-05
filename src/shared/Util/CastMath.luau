@@ -25,7 +25,12 @@ end
 	early (within tolerance) never raises the long-run cast rate above 1 / interval.
 	Returns (accepted, newNextAllowed). On rejection newNextAllowed is unchanged.
 ]]
-function CastMath.tryConsumeCooldown(nextAllowed: number, now: number, interval: number, tolerance: number): (boolean, number)
+function CastMath.tryConsumeCooldown(
+	nextAllowed: number,
+	now: number,
+	interval: number,
+	tolerance: number
+): (boolean, number)
 	if now + tolerance < nextAllowed then
 		return false, nextAllowed
 	end
@@ -39,7 +44,12 @@ end
 
 -- Normalized horizontal direction and distance from (fromX, fromZ) to (toX, toZ).
 -- Returns nil if the points are (almost) the same.
-function CastMath.horizontalDirection(fromX: number, fromZ: number, toX: number, toZ: number): (number?, number?, number)
+function CastMath.horizontalDirection(
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number
+): (number?, number?, number)
 	local dx, dz = toX - fromX, toZ - fromZ
 	local distance = math.sqrt(dx * dx + dz * dz)
 	if distance < EPSILON then

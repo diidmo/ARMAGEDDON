@@ -400,7 +400,13 @@ end
 -- Public API -----------------------------------------------------------------------------------
 
 -- Instant visual for the local player's own cast (prediction).
-function EffectsController.SpawnPredicted(castSeq: number, origin: Vector3, direction: Vector3, speed: number, maxDistance: number)
+function EffectsController.SpawnPredicted(
+	castSeq: number,
+	origin: Vector3,
+	direction: Vector3,
+	speed: number,
+	maxDistance: number
+)
 	burst(origin + direction * 1.5, CORE_COLOR, 0.5, 2.4, 0.14) -- cast flash
 	local visual = createVisual(origin, direction, speed, maxDistance)
 	visual.castSeq = castSeq

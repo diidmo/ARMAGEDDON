@@ -67,7 +67,11 @@ local function getRootPart(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
-local function onProjectileHit(projectile: ProjectileService.Projectile, target: TargetRegistry.Target, hitPosition: Vector3)
+local function onProjectileHit(
+	projectile: ProjectileService.Projectile,
+	target: TargetRegistry.Target,
+	hitPosition: Vector3
+)
 	local skill = SkillsConfig[projectile.skillId]
 	if not skill then
 		return
@@ -91,7 +95,13 @@ local function onProjectileHit(projectile: ProjectileService.Projectile, target:
 end
 
 -- Spawns the skill's effect. Returns false if it could not be created (e.g. projectile limit).
-local function executeSkill(player: Player, skill: SkillsConfig.SkillDefinition, castSeq: number, origin: Vector3, direction: Vector3): boolean
+local function executeSkill(
+	player: Player,
+	skill: SkillsConfig.SkillDefinition,
+	castSeq: number,
+	origin: Vector3,
+	direction: Vector3
+): boolean
 	local spec = skill.projectile
 	if spec then
 		local id = ProjectileService.Spawn({
@@ -147,7 +157,10 @@ local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown
 	-- 5. Range and direction (server decides origin).
 	local origin = root.Position + Vector3.new(0, CombatConfig.ProjectileHeightOffset, 0)
 	local dirX, dirZ, distance = CastMath.horizontalDirection(origin.X, origin.Z, aimPoint.X, aimPoint.Z)
-	if distance > CombatConfig.MaxAimDistance or math.abs(aimPoint.Y - origin.Y) > CombatConfig.MaxAimHeightDifference then
+	if
+		distance > CombatConfig.MaxAimDistance
+		or math.abs(aimPoint.Y - origin.Y) > CombatConfig.MaxAimHeightDifference
+	then
 		return reject(player, seq, "OutOfRange")
 	end
 	local direction: Vector3
