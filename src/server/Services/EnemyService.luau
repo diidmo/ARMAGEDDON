@@ -243,7 +243,10 @@ local function sendSnapshots(now: number)
 		then
 			record.sentX, record.sentZ, record.sentYaw, record.sentState, record.sentAt =
 				brain.x, brain.z, yawQ, brain.state, now
-			table.insert(snapshotEntries, { id = record.id, x = brain.x, z = brain.z, yaw = brain.yaw, state = brain.state })
+			table.insert(
+				snapshotEntries,
+				{ id = record.id, x = brain.x, z = brain.z, yaw = brain.yaw, state = brain.state }
+			)
 		end
 	end
 	if #snapshotEntries == 0 then

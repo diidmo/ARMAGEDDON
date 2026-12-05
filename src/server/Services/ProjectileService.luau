@@ -111,15 +111,7 @@ local function findTargetHit(projectile: Projectile, p0: Vector3, p1: Vector3): 
 		if math.abs(p0.Y - center.Y) > target.height / 2 + projectile.radius then
 			return
 		end
-		local t = CastMath.segmentCircleT(
-			p0.X,
-			p0.Z,
-			p1.X,
-			p1.Z,
-			center.X,
-			center.Z,
-			target.radius + projectile.radius
-		)
+		local t = CastMath.segmentCircleT(p0.X, p0.Z, p1.X, p1.Z, center.X, center.Z, target.radius + projectile.radius)
 		if t and t < bestT then
 			bestT = t
 			bestTarget = target

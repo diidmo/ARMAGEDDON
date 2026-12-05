@@ -175,7 +175,8 @@ local function buildWalls()
 		part({ name = "Wall", size = wallSize, cframe = CFrame.new(center), color = rgb(colors.Wall) })
 		part({
 			name = "WallTrim",
-			size = wallSize * Vector3.new(1, 0, 1) + Vector3.new(if alongX then 0 else 0.6, 0.6, if alongX then 0.6 else 0),
+			size = wallSize * Vector3.new(1, 0, 1)
+				+ Vector3.new(if alongX then 0 else 0.6, 0.6, if alongX then 0.6 else 0),
 			cframe = CFrame.new(center + Vector3.new(0, height / 2 + 0.3, 0)),
 			color = rgb(colors.Trim),
 			material = Enum.Material.Basalt,
@@ -214,9 +215,7 @@ local function buildWalls()
 		local alongX = side[1] == 0
 		part({
 			name = "Lava",
-			size = if alongX
-				then Vector3.new(moatLength, 1, lavaWidth)
-				else Vector3.new(lavaWidth, 1, moatLength),
+			size = if alongX then Vector3.new(moatLength, 1, lavaWidth) else Vector3.new(lavaWidth, 1, moatLength),
 			cframe = CFrame.new(side[1] * moatOffset, y - 2.5, side[2] * moatOffset),
 			color = rgb(colors.Lava),
 			material = Enum.Material.Neon,

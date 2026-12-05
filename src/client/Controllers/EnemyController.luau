@@ -130,7 +130,15 @@ type ClientEnemy = {
 
 type Dying = { visual: Visual, startedAt: number, base: CFrame }
 
-type Telegraph = { outer: BasePart, inner: BasePart, x: number, z: number, radius: number, startedAt: number, windup: number }
+type Telegraph = {
+	outer: BasePart,
+	inner: BasePart,
+	x: number,
+	z: number,
+	radius: number,
+	startedAt: number,
+	windup: number,
+}
 
 local EnemyController = {}
 
