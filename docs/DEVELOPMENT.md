@@ -3,8 +3,9 @@
 ## Current status
 
 - **Phase:** 1 – Core Prototype
-- **Milestone:** M6 (experience, leveling, attributes, character statistics, character panel) implemented, CI green, **awaiting Studio verification by the project owner**. M7 not started (requires approval).
+- **Milestone:** M7 (dodge, movement validation foundation, Infernal Imp, enemy projectiles, mixed waves) implemented, CI green, **awaiting Studio verification by the project owner**. M8 not started (requires approval).
 - **M0–M3:** approved. **M5:** approved (all 21 manual test categories passed).
+- **M6:** functionally approved (22 of 23 manual test categories passed). **Still unverified:** XP eligibility of training dummies and Studio stress-test (dev-spawned) enemies (M6 criterion 9, second half). The M7 test steps include this check.
 - **M4:** functionally approved (17 Studio tests passed). **Still unverified:** training dummies, multiplayer / late join, quantitative performance benchmarks (M4 criteria 16–18 below). The arena was too dark → small lighting fix in M5; further polish is in the ROADMAP visual-polish backlog.
 
 ## Completed work
@@ -75,6 +76,14 @@ All new formulas are **[Preliminary]** prototype values (see BALANCE.md).
 - **Server:** `ProgressionService` (XP from eligible kills, level-ups, `AllocateAttribute` validation + rate limit, dev/quest hooks), `CharacterService` (stats from CharacterStats, `RefreshStats`, progression attributes), `EnemyService` (monster level, scaled health/damage, XP-eligibility flag, killer recorded once), `WaveService` (monster level = wave, Studio test waves), `CombatService.resolveFor` (character stats enter SkillResolver once), dev commands.
 - **Client:** `CharacterPanelController` (C), `LevelUpController` (banner, beam, ring), HUD XP percentage / tooltip / MAX LEVEL / points badge, `SkillController` uses stat-modified resolved skills (tooltips), encounter panel shows monster level, scrolling dev panel.
 
+### M7 – Dodge, movement validation and ranged enemies (2026-12-05)
+
+All new numbers are **[Preliminary]** (see BALANCE.md).
+- **Config:** `Config/Dodge` (base 15 studs / 0.15 s / 2 s cooldown / 0 mana / 1 charge / no i-frames, limits, collision radius, request rate limit), `Config/MovementValidation` (movement budget model), `Enemies.Definitions.InfernalImp` + `Enemies.Projectiles.ImpFireball`, `attackKind` on every enemy, `Arena.Waves.Composition` (100% Lesser Demons in waves 1–2, 80/20 from wave 3), `Combat.MaxEnemyProjectiles`, `Debug.MixedGroup`.
+- **Pure logic (unit-tested):** `Util/DodgeMath` (base → resolved parameters with future modifier hooks, direction validation/normalization, charges/cooldown, arena clamp along the dash), `Util/MovementMath` (movement budget with debt, grants, bounds), `Util/FactionRules` (no friendly fire), `WaveMath.composition` / `spawnOrder`, ranged behaviour in `EnemyBrain` (hysteresis move modes, standing wind-up, fire once at the end).
+- **Server:** `MovementService` (dodge request validation chain, swept dash end, authoritative result + broadcast, movement sampler with corrections, `Teleport` / `ResetDodge` hooks), `CharacterService` registers players as combat targets (faction Players), `ProjectileService` factions, per-faction cap, `ClearFaction`, pre-rolled damage, `EnemyService` ranged fire, `WaveService` mixed spawn queue and enemy-projectile cleanup on reset, dev commands.
+- **Client:** `DodgeController` (Space, WASD/facing direction, prediction + reconciliation, trail/afterimage/golden particles, also for other players), HUD dodge indicator with tooltip, `InputController.OnKeyPressed`, `MovementController.GetMoveDirection`, Infernal Imp model with charge orb and aim line, fire-style hostile projectiles in `EffectsController`.
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -92,13 +101,15 @@ All new formulas are **[Preliminary]** prototype values (see BALANCE.md).
 | 2026-12-05 | M5: StyLua, Selene, Lune (80 tests: + SkillResolver, TargetSelection incl. statistical uniformity, FoJ config), `rojo build` | GitHub Actions CI | **Passed** (first run: formatting, and one uniformity test failed because the test's own LCG random generator was too correlated → replaced by xorshift32) |
 | 2026-12-05 | M5 Flame of Judgment in Studio | Owner | **Passed – all 21 manual test categories. Approved.** |
 | 2026-12-05 | M6: StyLua, Selene, Lune (+ Progression, CharacterStats, EnemyScaling, SaveSchema v2 migration), `rojo build` | GitHub Actions CI | **Passed** – 108 tests, 0 lint errors/warnings, place builds (first run: formatting only) |
-| 2026-12-05 | M6 progression in Studio | Owner | **Pending** |
+| 2026-12-05 | M6 progression in Studio | Owner | **22 of 23 categories passed – functionally approved.** **Not tested:** XP eligibility of training dummies and Studio stress-test enemies. |
+| 2026-12-05 | M7: StyLua, Selene, Lune (+ Dodge, MovementValidation, RangedEnemy specs), `rojo build` | GitHub Actions CI | **Passed** – 133 tests (108 previous + 25 new), 0 lint errors/warnings, place builds (first run: formatting only) |
+| 2026-12-05 | M7 dodge, imps, mixed waves in Studio | Owner | **Pending** |
 
 ## Known issues
 
 - Studio shows `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type` (x2). No project code loads assets, so this comes from Studio or a plugin, not ARMAGEDDON. Harmless; ignored unless it starts affecting the game.
 - M1: default Roblox keyboard controls are disabled, so mobile/gamepad movement does not work yet (PC-only for Phase 1; InputController abstraction comes with skills in M3).
-- M1: WalkSpeed is applied on the client. Server-side movement validation is planned (M7 dash / M10).
+- M1: WalkSpeed is applied on the client. Since M7 the server validates movement with a tolerant budget model (see M7 notes); full hardening is M10.
 - M1: the aim plane is the floor height under the character; on multi-level terrain the aim point uses the character's current floor (fine for the flat Phase 1 arena).
 - M1: character still faces its movement direction; facing the aim point while casting is part of M3.
 - M2: if a movement key is still held when chat closes, it must be pressed again to move (intentional: prevents stuck movement).
@@ -133,9 +144,52 @@ All new formulas are **[Preliminary]** prototype values (see BALANCE.md).
 - M6: the level-up sound hook plays nothing (no verified audio asset; `Config/HUD.LevelUp.SoundId = ""`).
 - M6: dev "Set Level" commands reset allocated attributes (keeps earned = allocated + unspent exact) and do not show the level-up banner when lowering the level.
 - M6: the client also receives the enemy level in spawn messages but does not display it per enemy yet (the encounter panel shows the wave's monster level).
+- M7: movement validation is a **foundation**, not an anti-cheat. It is tuned to avoid false positives: it allows 1.5× walk speed, absorbs 0.75 s lag bursts and only corrects clearly impossible movement (debt beyond 9 studs). Small speed boosts (< 1.5×), vertical movement (flying, the floor is flat and jumping is disabled), noclip through thin walls shorter than the 3-stud tunnel check, and exploits by a modified client that also fakes its network timing are **not** caught. Full hardening is M10.
+- M7: the dodge is client-predicted. With latency the server's dash start is slightly behind the predicted start; the client reconciles only the travel distance (shortened when the server's sweep stops more than 2 studs earlier), so a small positional difference can remain and is replicated normally afterwards.
+- M7: dashes pass through enemies, training dummies and other players, but not through walls or out of the arena. A dash that ends inside a demon simply leaves the player overlapping it (enemies are data, not physical).
+- M7: imps aim at the player's position at the end of the wind-up (no leading). Projectiles fly straight, no homing; they hit any living player in their path (not only the target).
+- M7: imp projectiles hit at the player's centre with a 1.2-stud body radius on the horizontal plane (flat arena); visual and server hit can differ by a fraction of a stud at the edge.
+- M7: imps can shoot over/through other demons (no line-of-sight check against enemies); arena walls stop projectiles.
+- M7: no dodge or imp sounds yet (audio is M9). No i-frames by design; future modifiers (distance, recovery, charges, duration) exist only as resolver hooks.
+- M7: the dodge HUD indicator shows charges only when more than one charge exists (currently never).
+- M7: multiplayer behaviour (other players' dodge visuals, imps choosing between players) has not been tested yet.
 - Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
 
+## M7 acceptance criteria
+
+1. Space performs a dodge.
+2. The dodge direction follows WASD (screen-relative) or, with no movement input, the character's facing – never the mouse.
+3. Diagonal dodges are not longer than straight dodges.
+4. A dodge travels about 15 studs in open space.
+5. The cooldown is 2 seconds.
+6. Holding Space does not repeat the dodge.
+7. Dodging works at zero mana.
+8. Dead players cannot dodge.
+9. Dodging cannot pass arena walls or leave the arena.
+10. Dodging gives no invulnerability.
+11. Dodge visuals (white-gold trail, afterimage, golden particles, no screen shake) and the HUD Space indicator work.
+12. Movement validation does not interfere with legitimate walking, dodging, respawning or dev repositioning.
+13. Infernal Imps spawn (waves 3+ and dev commands).
+14. Imps keep a ranged distance (approach, hold around 25 studs, retreat when the player is too close).
+15. Ranged attacks are clearly telegraphed (0.6 s casting pose, gathering fire orb, aim line).
+16. Projectiles visibly travel (35 studs/s).
+17. Projectiles can be avoided by walking or dodging.
+18. Projectile damage is correct (8–12 Fire at level 1, scaled by monster level).
+19. Imp projectiles cannot damage demons or imps.
+20. Both enemy types take Holy Bolt, Flame of Judgment and splash damage.
+21. Flame of Judgment selects both types uniformly (no type priority).
+22. Mixed waves progress normally (both types count towards completion).
+23. Both types award XP (once per kill).
+24. Training dummies and Studio stress-test enemies give no XP (includes the unverified M6 check).
+25. Death, respawn and encounter resets clean up enemy attacks and projectiles.
+26. The new dev commands (Spawn 10 Imps, Spawn 25 Imps, Spawn Mixed, Test Wave 3, Reset Dodge Cooldown) work.
+27. All previous gameplay (M1–M6) still works.
+28. No red script errors.
+29. Automated checks (format, lint, tests, build) pass.
+
 ## M6 acceptance criteria
+
+> Owner result: 22 of 23 manual categories passed (functionally approved). Criterion 9 is only **partly verified**: wave demons award XP; dummies and dev-spawned enemies giving no XP has **not** been tested yet (re-checked in the M7 test run).
 
 1. M5 is marked approved in DEVELOPMENT.md and ROADMAP.md; the untested M4 items (dummies, multiplayer, performance) are still listed as unverified.
 2. A new character starts at level 1 with 0 XP, 0 attribute points, 0 skill points, 100 life, 100 mana, 1 life/s and 5 mana/s regeneration.

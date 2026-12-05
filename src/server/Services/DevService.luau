@@ -17,7 +17,11 @@ local DebugConfig = require(ReplicatedStorage.Shared.Config.Debug)
 local SkillModifiers = require(script.Parent.Parent.Combat.SkillModifiers)
 local CharacterService = require(script.Parent.CharacterService)
 local ArenaService = require(script.Parent.ArenaService)
+local WaveMath = require(ReplicatedStorage.Shared.Util.WaveMath)
+local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
 local EnemyService = require(script.Parent.EnemyService)
+local MovementService = require(script.Parent.MovementService)
+local ProjectileService = require(script.Parent.ProjectileService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local TrainingDummyService = require(script.Parent.TrainingDummyService)
 local WaveService = require(script.Parent.WaveService)
@@ -32,19 +36,33 @@ local DevService = {}
 -- removed by a wave reset. Respects the EnemyService MaxEnemies cap.
 -- M6: they use the current wave's monster level and award no XP unless
 -- Config/Debug.DevEnemiesAwardXp is true.
-local function spawnDemons(count: number)
+-- M7: any enemy type list (spread evenly with WaveMath.spawnOrder).
+local function spawnEnemies(counts: { WaveMath.TypeCount })
+	local order = WaveMath.spawnOrder(counts)
 	local spawned = 0
 	local options = { level = WaveService.GetMonsterLevel(), xpEligible = DebugConfig.DevEnemiesAwardXp }
-	for _ = 1, count do
+	for _, typeId in order do
 		local x, z = ArenaService.PickSpawnPosition()
-		if EnemyService.Spawn(ArenaConfig.Waves.EnemyId, x, z, "Dev", options) then
+		if EnemyService.Spawn(typeId, x, z, "Dev", options) then
 			spawned += 1
 		end
 	end
-	if spawned < count then
-		print(string.format("[DevService] Enemy cap reached: spawned %d of %d", spawned, count))
+	if spawned < #order then
+		print(string.format("[DevService] Enemy cap reached: spawned %d of %d", spawned, #order))
 	end
-	print(string.format("[DevService] Enemies alive: %d", EnemyService.GetCount()))
+	print(
+		string.format(
+			"[DevService] Spawned %d (level %d, XP %s). Enemies alive: %d",
+			spawned,
+			options.level,
+			if options.xpEligible then "ON" else "OFF",
+			EnemyService.GetCount()
+		)
+	)
+end
+
+local function spawnDemons(count: number)
+	spawnEnemies({ { id = ArenaConfig.Waves.EnemyId, count = count } })
 end
 
 local HANDLERS: { [string]: (Player) -> () } = {
@@ -88,6 +106,23 @@ local HANDLERS: { [string]: (Player) -> () } = {
 	end,
 	ClearEnemies = function()
 		EnemyService.Clear(nil, "Cleared")
+		ProjectileService.ClearFaction(TargetRegistry.Factions.Enemies, "Expired")
+	end,
+	-- M7
+	SpawnImps10 = function()
+		spawnEnemies({ { id = "InfernalImp", count = 10 } })
+	end,
+	SpawnImps25 = function()
+		spawnEnemies({ { id = "InfernalImp", count = 25 } })
+	end,
+	SpawnMixed = function()
+		spawnEnemies(DebugConfig.MixedGroup)
+	end,
+	TestWave3 = function()
+		WaveService.SetTestWave(3)
+	end,
+	ResetDodge = function(player)
+		MovementService.ResetDodge(player)
 	end,
 	RestartEncounter = function()
 		WaveService.Restart()

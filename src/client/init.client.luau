@@ -20,6 +20,7 @@ local CONTROLLER_ORDER: { string } = {
 	"BeamController",
 	"EncounterController",
 	"SkillController",
+	"DodgeController", -- Space dash, prediction and visuals (M7)
 	"CharacterPanelController", -- C: character sheet and attribute allocation (M6)
 	"LevelUpController", -- level-up banner, beam and ring (M6)
 	"DevPanelController", -- inert outside Studio

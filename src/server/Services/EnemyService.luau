@@ -12,12 +12,16 @@
 	      { "S", id, typeId, x, z, yaw, health, maxHealth, state, stateElapsed, level } spawn / upsert
 	      { "D", id, reason }                                                     despawn
 	      { "H", id, health }                                                     health changed
-	      { "A", id, attackX, attackZ, attackRadius, windup }                     attack telegraph
+	      { "A", id, attackX, attackZ, attackRadius, windup }                     melee telegraph
+	      { "R", id, windup }                                                     ranged windup (M7)
 	      { "Y", { spawn records } }   full sync (sent only to the requesting player)
 	    EnemySnapshot (unreliable, buffer, chunked): positions/yaw/state of enemies that changed,
 	      plus every enemy at least once per KeyframeInterval so lost packets heal.
 	    EnemySyncRequest (client -> server, rate limited): late join / unknown enemy id.
 	- Enemy attacks damage players only through CharacterService.ApplyDamage.
+	- M7 ranged enemies fire through ProjectileService (faction "Enemies", sourceId = enemy id);
+	  the projectile hits players via their TargetRegistry targets and rolls this enemy's
+	  (level-scaled) damage at launch. Fired only while the enemy is alive.
 ]]
 
 local Players = game:GetService("Players")
@@ -35,6 +39,7 @@ local SpatialGrid = require(ReplicatedStorage.Shared.Util.SpatialGrid)
 local EnemyBrain = require(script.Parent.Parent.Combat.EnemyBrain)
 local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
 local CharacterService = require(script.Parent.CharacterService)
+local ProjectileService = require(script.Parent.ProjectileService)
 
 local SIM = EnemiesConfig.Simulation
 local TICK = 1 / SIM.TickRate
@@ -165,7 +170,62 @@ end
 
 local function onAttackStarted(enemy: EnemyBrain.Enemy)
 	local def = enemy.def
+	if EnemyBrain.isRanged(def) then
+		queue({ "R", enemy.id, def.attackWindup })
+		return
+	end
 	queue({ "A", enemy.id, enemy.attackX, enemy.attackZ, def.attackRadius, def.attackWindup })
+end
+
+local function onProjectileHit(projectile: ProjectileService.Projectile, target: TargetRegistry.Target, _hit: Vector3)
+	local spec = EnemiesConfig.Projectiles[projectile.skillId]
+	local amount = projectile.damage
+	if type(amount) ~= "number" or amount <= 0 then
+		return
+	end
+	target.applyDamage({
+		amount = amount,
+		isCrit = false,
+		damageType = if spec then spec.damageType else "Fire",
+		sourcePlayer = nil,
+		skillId = projectile.skillId,
+	})
+end
+
+local function onRangedAttack(enemy: EnemyBrain.Enemy, dirX: number, dirZ: number)
+	local index = indexOf[enemy.id]
+	local record = index and list[index]
+	if not record or not record.alive then
+		return -- a dead enemy never fires
+	end
+	local def = record.def
+	local projectileId = def.projectileId
+	local spec = projectileId and EnemiesConfig.Projectiles[projectileId]
+	if not projectileId or not spec then
+		return
+	end
+	local origin = Vector3.new(
+		enemy.x + dirX * (def.radius + 0.3),
+		ArenaConfig.FloorY + (def.projectileHeight or def.height * 0.6),
+		enemy.z + dirZ * (def.radius + 0.3)
+	)
+	-- Damage is rolled at launch from this enemy's scaled range and applied once on hit.
+	local damage = DamageMath.rollInteger(record.damageMin, record.damageMax, rng:NextNumber())
+	ProjectileService.Spawn({
+		owner = nil,
+		ownerFaction = TargetRegistry.Factions.Enemies,
+		skillId = projectileId,
+		sourceId = enemy.id,
+		damage = damage,
+		castSeq = 0,
+		origin = origin,
+		direction = Vector3.new(dirX, 0, dirZ),
+		speed = spec.speed,
+		maxDistance = spec.maxDistance,
+		radius = spec.radius,
+		pierce = 0,
+		onHit = onProjectileHit,
+	})
 end
 
 local function onAttackImpact(enemy: EnemyBrain.Enemy, attackX: number, attackZ: number, radius: number)
@@ -196,6 +256,7 @@ local context: EnemyBrain.Context = {
 	clamp = clamp,
 	onAttackStarted = onAttackStarted,
 	onAttackImpact = onAttackImpact,
+	onRangedAttack = onRangedAttack,
 }
 
 -- Removes an enemy everywhere (registry, grid, list) and tells clients. Safe to call twice.

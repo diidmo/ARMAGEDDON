@@ -245,6 +245,61 @@ Manual allocation. Formulas in `Util/CharacterStats` (the only derived-stat calc
 
 Level, health, damage and XP scaling are separate settings. Abyss depth scaling (above) is a different, later rule and must not be stacked on top of this one.
 
+### Dodge – `src/shared/Config/Dodge.luau` (M7) [Preliminary]
+
+| Key | Value | Notes |
+|---|---|---|
+| Distance | 15 studs | along the normalized direction (diagonals not longer); shortened by walls (swept, collision radius 1.1, wall margin 0.3) and the arena edge |
+| Duration | 0.15 s | ≈ 100 studs/s while dashing |
+| Cooldown | 2 s | per charge |
+| Mana cost | 0 | the server asserts 0 (mana dodges would need a cost check) |
+| Charges | 1 | |
+| Invulnerable | false | no i-frames by design |
+| Limits | distance ≤ 40, duration 0.05–1 s, cooldown ≥ 0.25 s, charges ≤ 5 | applied after future modifiers |
+| Timing tolerance | 0.15 s | a request may arrive this much earlier than the cooldown end (latency) |
+| Request rate limit | burst 3, 4 per second | beyond the cooldown itself |
+
+Future modifier hooks (`DodgeMath.resolve`, not used yet): increased distance, increased cooldown recovery, additional charges, reduced duration.
+
+### Movement validation – `src/shared/Config/MovementValidation.luau` (M7) [Preliminary]
+
+Budget model, sampled every 0.1 s. The budget refills at WalkSpeed × 1.5 = **30 studs/s**, capped at 0.75 s worth (**22.5 studs**); every horizontal displacement spends it and it may go negative (debt). A correction (teleport back to the last valid position) happens only when the debt exceeds Slack 3 + CorrectionThreshold 6 = **9 studs**.
+
+| Case | Result |
+|---|---|
+| Walking at 20 studs/s | never corrected (budget stays full) |
+| Lag burst: 0.75 s of walking arriving at once (15 studs) | tolerated |
+| Approved dodge | grant = travel + DashMargin 3 studs, expires 1.25 s + dash duration after approval |
+| 3× speed hack (60 studs/s) | corrected after ≈ 1.1 s |
+| Out of bounds | beyond arena half-size + 4 studs → corrected |
+| Wall tunnelling | displacement > 3 studs in one sample is raycast against walls |
+| Spawn / respawn / server teleport | 1.5 s grace, last position reset |
+
+### Infernal Imp – `Config/Enemies.Definitions.InfernalImp` (M7) [Preliminary]
+
+| Key | Value |
+|---|---|
+| Type | normal ranged demon |
+| Health | 25 (level 1; scaled ×1.10 per monster level → level 3: 30) |
+| Damage | 8–12 Fire per projectile (scaled ×1.06 per level → level 3: 9–13) |
+| Move speed | 8 studs/s (Lesser Demon 10) |
+| Attack interval / wind-up / recovery | 2.5 s / 0.6 s / 0.2 s + 0.4 s |
+| Attack range | 45 studs (centre distance) |
+| Distances (hysteresis) | approach when > 30 until 25 (preferred); retreat when < 15 until 21; hold in between |
+| Body | radius 1.1, height 3.6, separation radius 3 |
+| XP | normal monster XP (`floor(25 × level^1.3)`: level 1 = 25, level 3 = 104) |
+
+Imp fireball (`Enemies.Projectiles.ImpFireball`): speed 35 studs/s, max distance 55 studs (≈ 1.57 s), radius 0.7, Fire, straight line, no homing, hits only living players (player body radius 1.2), stopped by walls. Damage is rolled when the projectile is fired. `Combat.MaxEnemyProjectiles = 200`.
+
+### Wave composition – `Config/Arena.Waves.Composition` (M7) [Preliminary]
+
+Total per wave unchanged (5 + (wave − 1) × 5, max active unchanged). Shares from wave 1: 100% Lesser Demon; from wave 3: 80% Lesser Demon / 20% Infernal Imp (largest-remainder rounding, spawn order interleaved).
+
+| Wave | 1 | 2 | 3 | 4 | 5 | 10 |
+|---|---|---|---|---|---|---|
+| Lesser Demons | 5 | 10 | 12 | 16 | 20 | 40 |
+| Infernal Imps | 0 | 0 | 3 | 4 | 5 | 10 |
+
 ### HUD – `src/shared/Config/HUD.luau` (UI, not balance)
 
 Designed at 1080p, scaled by viewport height (0.6–1.5×); fill smoothing sharpness 10.
@@ -253,4 +308,5 @@ Level-up (M6): banner 2.6 s, level-ups within 0.6 s of an open banner merge, bea
 ### Debug – `src/shared/Config/Debug.luau`
 
 AimMarker: Enabled = true, StudioOnly = true, Diameter = 2, red-orange neon.
-DevEnemiesAwardXp = false (M6): dev-spawned demons give no XP.
+DevEnemiesAwardXp = false (M6): dev-spawned demons and imps give no XP.
+MixedGroup (M7): 12 Lesser Demons + 6 Infernal Imps for "Spawn Mixed".

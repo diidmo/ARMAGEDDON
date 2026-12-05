@@ -10,6 +10,11 @@
 	- Ends on: first target hit (pierce 0), world geometry, max distance, or a lifetime cap.
 	- Clients get ProjectileSpawned / ProjectileEnded for cosmetic rendering only.
 	- Hard limits per player and in total. A leaving player's projectiles are removed.
+	- M7: enemy-owned projectiles (owner = nil, ownerFaction = "Enemies", sourceId = enemy id)
+	  share this simulation. Faction rules: a projectile never hits its own faction (no demon
+	  friendly fire; player bolts never hit players). Enemy projectiles are capped separately
+	  (Combat.MaxEnemyProjectiles) and removed by ClearFaction() on encounter resets.
+	  A launched projectile keeps flying if its source enemy dies.
 ]]
 
 local Players = game:GetService("Players")
@@ -19,6 +24,7 @@ local RunService = game:GetService("RunService")
 local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
 local Net = require(ReplicatedStorage.Shared.Net)
 local CastMath = require(ReplicatedStorage.Shared.Util.CastMath)
+local FactionRules = require(ReplicatedStorage.Shared.Util.FactionRules)
 local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
 
 -- Folders whose parts never block projectiles (targets are hit through TargetRegistry instead).
@@ -30,6 +36,7 @@ export type Projectile = {
 	ownerUserId: number,
 	ownerFaction: string,
 	skillId: string,
+	sourceId: number?, -- enemy id for enemy projectiles (information only)
 	position: Vector3,
 	direction: Vector3,
 	speed: number,
@@ -37,6 +44,7 @@ export type Projectile = {
 	traveled: number,
 	radius: number,
 	pierceLeft: number,
+	damage: number?, -- pre-rolled damage (enemy projectiles)
 	hitTargets: { [number]: boolean },
 	expiresAt: number,
 	onHit: (Projectile, TargetRegistry.Target, Vector3) -> (),
@@ -46,6 +54,8 @@ export type SpawnParams = {
 	owner: Player?,
 	ownerFaction: string,
 	skillId: string,
+	sourceId: number?,
+	damage: number?, -- pre-rolled damage carried by the projectile (enemy projectiles)
 	castSeq: number,
 	origin: Vector3,
 	direction: Vector3, -- unit vector
@@ -60,6 +70,7 @@ local ProjectileService = {}
 
 local active: { Projectile } = {}
 local countByOwner: { [Player]: number } = {}
+local countByFaction: { [string]: number } = {}
 local lastId = 0
 local raycastParams = RaycastParams.new()
 raycastParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -94,6 +105,8 @@ local function removeAt(index: number, position: Vector3, reason: string)
 	if owner and countByOwner[owner] then
 		countByOwner[owner] = math.max(0, countByOwner[owner] - 1)
 	end
+	local faction = projectile.ownerFaction
+	countByFaction[faction] = math.max(0, (countByFaction[faction] or 0) - 1)
 	endedEvent:FireAllClients(projectile.id, position, reason)
 end
 
@@ -104,7 +117,11 @@ local function findTargetHit(projectile: Projectile, p0: Vector3, p1: Vector3): 
 	local midX, midZ = (p0.X + p1.X) / 2, (p0.Z + p1.Z) / 2
 	local halfLength = (p1 - p0).Magnitude / 2
 	TargetRegistry.forEachNear(midX, midZ, halfLength + projectile.radius, function(target)
-		if target.faction == projectile.ownerFaction or projectile.hitTargets[target.id] or not target.isAlive() then
+		if
+			not FactionRules.canHit(projectile.ownerFaction, target.faction)
+			or projectile.hitTargets[target.id]
+			or not target.isAlive()
+		then
 			return
 		end
 		local center = target.getPosition()
@@ -199,6 +216,12 @@ function ProjectileService.Spawn(params: SpawnParams): number?
 	if owner and (countByOwner[owner] or 0) >= CombatConfig.MaxProjectilesPerPlayer then
 		return nil
 	end
+	if
+		params.ownerFaction == TargetRegistry.Factions.Enemies
+		and (countByFaction[params.ownerFaction] or 0) >= CombatConfig.MaxEnemyProjectiles
+	then
+		return nil
+	end
 
 	lastId += 1
 	local projectile: Projectile = {
@@ -207,6 +230,8 @@ function ProjectileService.Spawn(params: SpawnParams): number?
 		ownerUserId = if owner then owner.UserId else 0,
 		ownerFaction = params.ownerFaction,
 		skillId = params.skillId,
+		sourceId = params.sourceId,
+		damage = params.damage,
 		position = params.origin,
 		direction = params.direction,
 		speed = params.speed,
@@ -222,6 +247,7 @@ function ProjectileService.Spawn(params: SpawnParams): number?
 	if owner then
 		countByOwner[owner] = (countByOwner[owner] or 0) + 1
 	end
+	countByFaction[params.ownerFaction] = (countByFaction[params.ownerFaction] or 0) + 1
 
 	spawnedEvent:FireAllClients(
 		projectile.id,
@@ -236,8 +262,21 @@ function ProjectileService.Spawn(params: SpawnParams): number?
 	return projectile.id
 end
 
-function ProjectileService.GetActiveCount(): number
+function ProjectileService.GetActiveCount(faction: string?): number
+	if faction then
+		return countByFaction[faction] or 0
+	end
 	return #active
+end
+
+-- Removes every projectile of a faction (e.g. enemy projectiles on an encounter reset).
+function ProjectileService.ClearFaction(faction: string, reason: string?)
+	for index = #active, 1, -1 do
+		local projectile = active[index]
+		if projectile.ownerFaction == faction then
+			removeAt(index, projectile.position, reason or "Expired")
+		end
+	end
 end
 
 return ProjectileService

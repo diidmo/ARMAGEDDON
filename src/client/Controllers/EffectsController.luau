@@ -13,6 +13,9 @@
 	- ONE RenderStepped loop updates all visuals and damage numbers. Everything is destroyed
 	  when it ends, and all state tables are cleaned up (no persistent effects).
 
+	- M7: enemy projectiles (ids listed in Config/Enemies.Projectiles, e.g. the Infernal Imp
+	  fireball) use an orange-red fire style, are never stopped by demon models, and end where
+	  the server says (hit on a player, wall, or range).
 	Also: cast flash, impact burst, critical-hit burst and floating damage numbers.
 	Placeholder visuals only (final VFX in M9).
 ]]
@@ -23,6 +26,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
+local EnemiesConfig = require(ReplicatedStorage.Shared.Config.Enemies)
 local SkillsConfig = require(ReplicatedStorage.Shared.Config.Skills)
 local Net = require(ReplicatedStorage.Shared.Net)
 
@@ -30,6 +34,8 @@ local FOLDER_NAME = "ClientEffects"
 local CORE_COLOR = Color3.fromRGB(255, 248, 225)
 local GLOW_COLOR = Color3.fromRGB(255, 196, 80)
 local CRIT_COLOR = Color3.fromRGB(255, 214, 60)
+local FIRE_CORE = Color3.fromRGB(255, 196, 96)
+local FIRE_GLOW = Color3.fromRGB(255, 72, 18)
 local MAX_DAMAGE_NUMBERS = 60
 local TOMBSTONE_SECONDS = 5
 
@@ -51,6 +57,7 @@ type Visual = {
 	confirmed: boolean,
 	finished: boolean,
 	createdAt: number,
+	hostile: boolean, -- enemy projectile (fire style, passes demon models)
 }
 
 type DamageNumber = {
@@ -142,13 +149,16 @@ local function createVisual(
 	direction: Vector3,
 	speed: number,
 	maxDistance: number,
-	radius: number
+	radius: number,
+	hostile: boolean?
 ): Visual
-	local core = effectPart(Enum.PartType.Ball, Vector3.one * 0.8, CORE_COLOR, 0)
-	local glow = effectPart(Enum.PartType.Ball, Vector3.one * 1.8, GLOW_COLOR, 0.65)
+	local coreColor = if hostile then FIRE_CORE else CORE_COLOR
+	local glowColor = if hostile then FIRE_GLOW else GLOW_COLOR
+	local core = effectPart(Enum.PartType.Ball, Vector3.one * (if hostile then 1 else 0.8), coreColor, 0)
+	local glow = effectPart(Enum.PartType.Ball, Vector3.one * (if hostile then 2.2 else 1.8), glowColor, 0.55)
 
 	local light = Instance.new("PointLight")
-	light.Color = GLOW_COLOR
+	light.Color = glowColor
 	light.Range = 10
 	light.Brightness = 2
 	light.Parent = core
@@ -165,7 +175,10 @@ local function createVisual(
 	trail.Lifetime = 0.16
 	trail.FaceCamera = true
 	trail.LightEmission = 1
-	trail.Color = ColorSequence.new(CORE_COLOR, GLOW_COLOR)
+	trail.Color = ColorSequence.new(coreColor, glowColor)
+	if hostile then
+		trail.Lifetime = 0.25
+	end
 	trail.Transparency = NumberSequence.new(0.1, 1)
 	trail.WidthScale = NumberSequence.new(1, 0.1)
 	trail.Parent = core
@@ -192,6 +205,7 @@ local function createVisual(
 		confirmed = false,
 		finished = false,
 		createdAt = os.clock(),
+		hostile = hostile == true,
 	}
 	table.insert(visuals, visual)
 	return visual
@@ -205,7 +219,7 @@ local function finishVisual(visual: Visual, impactAt: Vector3?)
 	end
 	visual.finished = true
 	if impactAt then
-		burst(impactAt, GLOW_COLOR, 0.6, 3.2, 0.22)
+		burst(impactAt, if visual.hostile then FIRE_GLOW else GLOW_COLOR, 0.6, 3.2, 0.22)
 	end
 	visual.core:Destroy()
 	visual.glow:Destroy()
@@ -239,7 +253,7 @@ local function stepVisuals(dt: number, now: number)
 			local hit = if moving then workspace:Raycast(from, to - from, raycastParams) else nil
 			local hitPosition = if hit then hit.Position else nil
 			-- Enemies are client-rendered without collidable parts: test them separately.
-			local probe = targetProbe
+			local probe = if visual.hostile then nil else targetProbe
 			if moving and probe then
 				local t = probe(from, to, visual.radius)
 				if t then
@@ -382,9 +396,13 @@ local function onProjectileSpawned(
 			return
 		end
 	end
+	local enemyProjectile = EnemiesConfig.Projectiles[skillId]
 	local skill = SkillsConfig[skillId]
-	local radius = if skill and skill.projectile then skill.projectile.radius else 0
-	local visual = createVisual(origin, direction, speed, maxDistance, radius)
+	local radius = if enemyProjectile
+		then enemyProjectile.radius
+		elseif skill and skill.projectile then skill.projectile.radius
+		else 0
+	local visual = createVisual(origin, direction, speed, maxDistance, radius, enemyProjectile ~= nil)
 	visual.confirmed = true
 	visual.serverId = id
 	byServerId[id] = visual

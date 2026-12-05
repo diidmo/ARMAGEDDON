@@ -28,6 +28,8 @@ local ArenaConfig = require(ReplicatedStorage.Shared.Config.Arena)
 local EnemiesConfig = require(ReplicatedStorage.Shared.Config.Enemies)
 local EnemyScaling = require(ReplicatedStorage.Shared.Util.EnemyScaling)
 local WaveMath = require(ReplicatedStorage.Shared.Util.WaveMath)
+local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
+local ProjectileService = require(script.Parent.ProjectileService)
 local ArenaService = require(script.Parent.ArenaService)
 local BeamService = require(script.Parent.BeamService)
 local CharacterService = require(script.Parent.CharacterService)
@@ -44,6 +46,8 @@ local state = "Waiting"
 local wave = 0
 local total = 0
 local queued = 0 -- wave enemies not spawned yet
+local spawnQueue: { string } = {} -- M7: enemy type of each queued spawn (mixed composition)
+local spawnCursor = 0
 local countdownEnd = 0
 local nextSpawnAt = 0
 local hasRun = false -- true once a wave has started (for RestartDelay vs FirstWaveDelay)
@@ -86,7 +90,11 @@ end
 local function reset(newState: string)
 	BeamService.CancelAll() -- pending strikes never leak into the reset encounter
 	EnemyService.Clear(TAG, "Reset")
+	-- M7: enemy projectiles in flight never leak into the reset encounter.
+	ProjectileService.ClearFaction(TargetRegistry.Factions.Enemies, "Expired")
 	wave, total, queued = startWaveOffset, 0, 0
+	table.clear(spawnQueue)
+	spawnCursor = 0
 	state = newState
 	countdownEnd = 0
 	publish()
@@ -97,10 +105,16 @@ local function startWave()
 	hasRun = true
 	total = WaveMath.enemiesForWave(WAVES, wave)
 	queued = total
+	spawnQueue = WaveMath.spawnOrder(WaveMath.composition(WAVES.Composition, wave, total))
+	spawnCursor = 0
 	state = "Active"
 	nextSpawnAt = 0
 	publish()
-	print(string.format("[WaveService] Wave %d started (%d enemies)", wave, total))
+	local parts = {}
+	for _, entry in WaveMath.composition(WAVES.Composition, wave, total) do
+		table.insert(parts, string.format("%d %s", entry.count, entry.id))
+	end
+	print(string.format("[WaveService] Wave %d started (%d enemies: %s)", wave, total, table.concat(parts, ", ")))
 end
 
 local function spawnBatch(now: number)
@@ -117,8 +131,10 @@ local function spawnBatch(now: number)
 	for _ = 1, allowance do
 		local x, z = ArenaService.PickSpawnPosition()
 		local options = { level = monsterLevelFor(wave), xpEligible = WAVES.AwardExperience }
-		if EnemyService.Spawn(WAVES.EnemyId, x, z, TAG, options) then
+		local typeId = spawnQueue[spawnCursor + 1] or WAVES.EnemyId
+		if EnemyService.Spawn(typeId, x, z, TAG, options) then
 			queued -= 1
+			spawnCursor += 1
 		end
 	end
 	if allowance > 0 then

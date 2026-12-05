@@ -12,6 +12,8 @@
 	  3. Held state is cleared when a text box gains focus or the game window loses focus.
 	  4. IsKeyDown / IsMouseButtonPressed are checked too, guarding against a missed release.
 	A cleared key or button must be pressed again, so input can never get stuck.
+	5. OnKeyPressed(key, callback) (M7): one call per physical press (holding never repeats),
+	   with the same rules (ignored when UI captured the key or while typing).
 ]]
 
 local RunService = game:GetService("RunService")
@@ -33,6 +35,7 @@ local InputController = {}
 local pressedKeys: { [Enum.KeyCode]: boolean } = {}
 local pressedButtons: { [Enum.UserInputType]: boolean } = {}
 local chatInputBar: Instance? = nil
+local pressCallbacks: { [Enum.KeyCode]: { () -> () } } = {}
 
 local function isChatBarFocused(): boolean
 	if not chatInputBar or chatInputBar.Parent == nil then
@@ -63,6 +66,12 @@ local function onInputBegan(input: InputObject, gameProcessed: boolean)
 	end
 	if input.UserInputType == Enum.UserInputType.Keyboard then
 		pressedKeys[input.KeyCode] = true
+		local callbacks = pressCallbacks[input.KeyCode]
+		if callbacks and not InputController.IsTyping() then
+			for _, callback in callbacks do
+				task.spawn(callback)
+			end
+		end
 	elseif isMouseButton(input.UserInputType) then
 		pressedButtons[input.UserInputType] = true
 	end
@@ -88,6 +97,16 @@ end
 function InputController.IsActionHeld(action: string): boolean
 	local button = ACTION_BUTTONS[action]
 	return button ~= nil and pressedButtons[button] == true and UserInputService:IsMouseButtonPressed(button)
+end
+
+-- Calls `callback` once per press of `key` (not while typing / when UI captured the key).
+function InputController.OnKeyPressed(key: Enum.KeyCode, callback: () -> ())
+	local callbacks = pressCallbacks[key]
+	if not callbacks then
+		callbacks = {}
+		pressCallbacks[key] = callbacks
+	end
+	table.insert(callbacks, callback)
 end
 
 function InputController.Start()

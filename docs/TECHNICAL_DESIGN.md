@@ -140,6 +140,20 @@ Server order: PlayerDataService → CharacterService → **ArenaService** → Pr
 
 **Save schema v2:** characters gain `bonusAttributePoints`, `bonusSkillPoints` (future quest rewards keep totals verifiable) and `skills` (future skill-tree investments). `MIGRATIONS[1]` upgrades v1 profiles. Still in memory only.
 
+### Dodge, movement validation and ranged enemies (M7)
+
+**Dodge flow.** `DodgeController` (Space via `InputController.OnKeyPressed`, ignored while typing or when the key is `gameProcessed`; one dodge per key press) picks the direction (screen-relative WASD from `MovementController.GetMoveDirection`, else the character's facing), checks the local charge state (`DodgeMath`, server time), computes the travel with `DodgeMath.dashEnd` + `workspace:Spherecast` and moves the root along it at once (prediction). It sends `DodgeRequest(seq, dirX, dirZ)`. `MovementService` validates: rate limit, increasing seq, alive character with a root, `DodgeMath.normalizeDirection` (finite, non-zero), charges/cooldown (with 0.15 s tolerance), then computes the authoritative end itself (arena clamp + Spherecast excluding characters and combat targets) and grants that travel to the movement budget. Reply: `DodgeResult(seq, ok, reason | travel)`; on success `DodgePerformed(userId, start, finish, duration)` goes to everyone for visuals. The client reconciles: rejection → stop and resync the cooldown; server travel more than 2 studs shorter → shorten the dash. The client never executes a dash twice (the result does not move the character). Attributes `DodgeReadyAt` (server time), `DodgeCharges`, `DodgeMaxCharges` drive the HUD.
+
+**Base vs resolved parameters.** `Config/Dodge.Base` is never modified; `DodgeMath.resolve(config, modifiers)` produces the runtime values (clamped by `Limits`). Future dodge modifiers plug in there.
+
+**Movement validation foundation.** The client still owns its character physics (Roblox network ownership). `MovementService` samples every root at 10 Hz and runs `MovementMath.check` (budget with debt, see BALANCE.md), an out-of-bounds test and a wall raycast for large jumps. Violations teleport the root back to the last valid position (Studio warns in Output). Approved movement: dodge grants, respawn/new character and `MovementService.Teleport` (grace period and position reset). **Limitations:** no vertical checks, tolerance allows up to 1.5× walk speed, a client can still manipulate its own timing; not an anti-cheat. Full hardening (M10): per-player statistics, stricter thresholds, network-ownership options.
+
+**Players as combat targets.** `CharacterService` registers each living character in `TargetRegistry` (faction `Players`, radius 1.2, height 5.5, `applyDamage` → `CharacterService.ApplyDamage`), updated every Heartbeat and unregistered on death, respawn and leave.
+
+**Enemy projectiles.** `EnemyBrain` ranged behaviour: hysteresis move modes (approach / hold / retreat), attack when in range and ready, wind-up stands still and tracks the target, at the end of the wind-up `ctx.onRangedAttack(enemy, dirX, dirZ)` fires once towards the target's last position. A killed enemy never reaches that point. `EnemyService` spawns the projectile through `ProjectileService` (faction `Enemies`, `sourceId`, pre-rolled `damage`); `FactionRules.canHit` prevents friendly fire; the projectile keeps flying if its imp dies. Same swept collision as player bolts, walls stop it, damage once, removed on hit or expiry. Per-faction cap (`Combat.MaxEnemyProjectiles`). `WaveService` (reset) and `DevService` (Clear Enemies) call `ProjectileService.ClearFaction("Enemies")`. Clients draw them through the existing projectile visuals (fire style for hostile projectiles); no server Parts. A ranged wind-up sends the reliable enemy message `{"R", id, windup}`; the imp model shows its casting pose, charge orb and aim line.
+
+**Mixed waves.** `WaveMath.composition(Arena.Waves.Composition, wave, total)` splits the unchanged total by type; `WaveMath.spawnOrder` interleaves the types; `WaveService` spawns from that queue (both count towards completion).
+
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.
 
@@ -150,14 +164,14 @@ All balancing values live in `src/shared/Config/` modules (created as milestones
 
 ## 4. Networking *(planned, approved design)*
 
-- All remotes defined in one shared `Net` module; server creates them, client waits for them. M6 adds `AllocateAttribute` (client → server, validated + rate limited), `AllocateResult` (server → caller) and `LevelUp` (server → all).
+- All remotes defined in one shared `Net` module; server creates them, client waits for them. M6 adds `AllocateAttribute` (client → server, validated + rate limited), `AllocateResult` (server → caller) and `LevelUp` (server → all). M7 adds `DodgeRequest(seq, dirX, dirZ)` (client → server), `DodgeResult(seq, ok, reason | travel)` (server → caller) and `DodgePerformed(userId, start, finish, duration)` (server → all).
 - **Client sends intent, never results.** E.g. `Cast(skillId, aimPoint, castSeq)`, `Dodge(direction)`.
 - Server validates: types, finite numbers (reject NaN/inf), ranges, alive state, cooldowns, mana, per-remote rate limits.
 - **Enemies (implemented in M4, see §3 Enemy system):** reliable spawn/despawn events (id, type, state); **unreliable** position snapshots (`UnreliableRemoteEvent`, packed with `buffer`) at ~15 Hz. Snapshots are replaceable: dropped packets are harmless, the next one corrects state.
   - Recovery: a snapshot entry for an unknown id is ignored (client may request a resync); a despawn for an unknown id is ignored; ids are never reused within a server session → no ghosts or duplicates.
   - Late joiners receive a full reliable state sync of all live enemies before snapshots are applied.
 - **Projectiles:** simulated on the server as points with swept (segment) collision per step, so fast projectiles cannot tunnel through enemies. Caster's client predicts the visual immediately.
-- **Player movement:** Roblox replicates character movement from the client (network ownership). The server sanity-checks position deltas against max speed (+ dash allowance) and corrects violations. Dash: client plays it instantly; server validates cooldown and distance and clamps against walls.
+- **Player movement:** Roblox replicates character movement from the client (network ownership). Since M7 the server checks position deltas with a tolerant movement budget (+ approved dash grants) and corrects clear violations; the dodge is client-predicted and server-validated (cooldown, direction, distance, swept wall check). See §3 "Dodge, movement validation and ranged enemies".
 
 ## 5. Security (approved principles)
 

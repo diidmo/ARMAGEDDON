@@ -16,6 +16,9 @@
 	  attribute change: maxima change, CURRENT values keep their absolute amount (clamped), and
 	  only a level-up refills. This service also publishes progression (level, XP, points,
 	  attributes, derived stats) as Player attributes for the HUD and character panel.
+	- M7: each living character is registered in Combat/TargetRegistry (faction "Players") so
+	  enemy projectiles hit players through the same swept-collision path as player projectiles.
+	  Positions are updated every Heartbeat; the target is removed on respawn/leave.
 ]]
 
 local Players = game:GetService("Players")
@@ -29,7 +32,11 @@ local PlayerAttributes = require(ReplicatedStorage.Shared.PlayerAttributes)
 local CharacterStats = require(ReplicatedStorage.Shared.Util.CharacterStats)
 local Progression = require(ReplicatedStorage.Shared.Util.Progression)
 local ResourcePool = require(ReplicatedStorage.Shared.Util.ResourcePool)
+local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+
+local PLAYER_TARGET_RADIUS = 1.2 -- studs (body cylinder for enemy projectiles)
+local PLAYER_TARGET_HEIGHT = 5.5
 
 local STAT_CONFIG: CharacterStats.StatConfig = { Attributes = AttributesConfig, Character = CharacterConfig }
 
@@ -39,6 +46,8 @@ type State = {
 	character: Model?,
 	connections: { RBXScriptConnection },
 	diedConnection: RBXScriptConnection?,
+	targetId: number?, -- TargetRegistry id of the current character (M7)
+	root: BasePart?,
 }
 
 local CharacterService = {}
@@ -110,11 +119,49 @@ local function handleDeath(player: Player, state: State)
 	end
 end
 
+local function unregisterTarget(state: State)
+	if state.targetId then
+		TargetRegistry.unregister(state.targetId)
+		state.targetId = nil
+	end
+	state.root = nil
+end
+
+-- Registers the character as a "Players" target (hit by enemy projectiles).
+local function registerTarget(player: Player, state: State, character: Model)
+	unregisterTarget(state)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not root or not root:IsA("BasePart") or state.character ~= character then
+		return
+	end
+	local id = TargetRegistry.allocateId()
+	local target: TargetRegistry.Target = {
+		id = id,
+		faction = TargetRegistry.Factions.Players,
+		radius = PLAYER_TARGET_RADIUS,
+		height = PLAYER_TARGET_HEIGHT,
+		getPosition = function()
+			return root.Position
+		end,
+		isAlive = function()
+			return state.pool.alive and state.character == character and root.Parent ~= nil
+		end,
+		applyDamage = function(info)
+			local applied = CharacterService.ApplyDamage(player, info.amount)
+			return { applied = applied, killed = not state.pool.alive }
+		end,
+	}
+	TargetRegistry.register(target)
+	state.targetId = id
+	state.root = root
+end
+
 local function onCharacterAdded(player: Player, state: State, character: Model)
 	if state.diedConnection then
 		state.diedConnection:Disconnect()
 		state.diedConnection = nil
 	end
+	unregisterTarget(state)
 	state.character = character
 
 	state.stats = computeStats(player)
@@ -129,6 +176,7 @@ local function onCharacterAdded(player: Player, state: State, character: Model)
 		return
 	end
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	task.spawn(registerTarget, player, state, character)
 
 	-- Deaths from outside our pool (Reset Character, falling out of the world) still count.
 	state.diedConnection = humanoid.Died:Connect(function()
@@ -149,6 +197,8 @@ local function onPlayerAdded(player: Player)
 		character = nil,
 		connections = {},
 		diedConnection = nil,
+		targetId = nil,
+		root = nil,
 	}
 	states[player] = state
 	syncProgress(player, state)
@@ -176,10 +226,20 @@ local function onPlayerRemoving(player: Player)
 	if state.diedConnection then
 		state.diedConnection:Disconnect()
 	end
+	unregisterTarget(state)
 	states[player] = nil
 end
 
 local function onHeartbeat(dt: number)
+	-- Player targets follow their characters every frame (enemy projectile accuracy).
+	for _, state in states do
+		local root = state.root
+		if state.targetId and root then
+			local position = root.Position
+			TargetRegistry.updatePosition(state.targetId, position.X, position.Z)
+		end
+	end
+
 	regenAccumulator += dt
 	if regenAccumulator < CharacterConfig.RegenTickInterval then
 		return

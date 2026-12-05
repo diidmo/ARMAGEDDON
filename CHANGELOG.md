@@ -4,6 +4,19 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (M7)
+- Dodge (Space): 15 studs, 0.15 s, 2 s cooldown, 0 mana, 1 charge, no i-frames; WASD or facing direction; client prediction with server validation (swept wall check, arena bounds, rate limit) and reconciliation; white-gold trail, afterimage and golden particles; HUD Space indicator with tooltip.
+- Movement validation foundation (`MovementService`, `Util/MovementMath`): tolerant movement budget, dash grants, bounds and wall checks, corrections only for clearly impossible movement.
+- Infernal Imp: ranged demon (25 HP, 8–12 Fire, keeps ~25 studs, telegraphed 0.6 s wind-up, 35 studs/s fireballs) with an original lightweight model.
+- Enemy projectiles in `ProjectileService` (factions, no friendly fire, per-faction cap, cleanup on reset); players registered as combat targets.
+- Mixed waves: ~20% imps from wave 3 (`Arena.Waves.Composition`, `WaveMath.composition/spawnOrder`).
+- Studio dev commands: Spawn 10 Imps, Spawn 25 Imps, Spawn Mixed (12+6), Test Wave 3, Reset Dodge Cooldown.
+- Unit tests: Dodge, MovementValidation, RangedEnemy (133 tests total).
+
+### Changed (M7)
+- Enemy definitions have `attackKind` (`Melee` / `Ranged`); Lesser Demon behaviour unchanged.
+- `EnemyController` renders several enemy types (per-type models and pools).
+
 ### Added (M6)
 - Experience and levels 1–255 (preliminary formulas in `Config/Experience`): XP from eligible wave kills (killing blow), low-level penalty, carry-over, multiple levels per reward, max level, no XP loss on death.
 - Attributes (Strength, Dexterity, Intelligence, Vitality) with manual, server-validated allocation; +3 attribute and +1 skill point per level; +2 life and +1 mana per level.

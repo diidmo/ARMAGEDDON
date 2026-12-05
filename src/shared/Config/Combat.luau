@@ -21,6 +21,7 @@ return table.freeze({
 	-- Hard limits against runaway projectile counts.
 	MaxProjectilesPerPlayer = 40,
 	MaxProjectilesTotal = 600,
+	MaxEnemyProjectiles = 200, -- M7: cap on enemy-owned projectiles in flight
 	ProjectileLifetimeGrace = 1, -- extra seconds beyond maxDistance / speed before forced cleanup
 
 	-- Client presentation

@@ -14,6 +14,8 @@
 	- M6: the level line shows XP progress in percent ("MAX LEVEL" at the cap); hovering the XP
 	  bar shows current / required XP; a gold badge appears while attribute or skill points are
 	  unspent (click it or press C to open the character panel, see OnPointsBadgeClicked).
+	- M7: compact Space dodge indicator (not a skill slot) above the hotbar's right side:
+	  cooldown fill, "READY" / seconds left, charges when more than one, hover tooltip.
 ]]
 
 local Players = game:GetService("Players")
@@ -68,6 +70,10 @@ local messageTween: Tween? = nil
 local pointsBadge: TextButton
 local pointsBadgeHandler: (() -> ())? = nil
 local xpHovered = false
+local dodgeFill: Frame
+local dodgeLabel: TextLabel
+local dodgeStroke: UIStroke
+local dodgeTooltip = { title = "Dodge", body = "" }
 
 local function formatNumber(value: number): string
 	local text = tostring(math.floor(value))
@@ -417,6 +423,47 @@ local function buildGui(): ScreenGui
 		BackgroundTransparency = 1,
 	})
 
+	-- Dodge indicator (M7): [SPACE | READY] pill, gold fill shows recharge progress.
+	dodgeFill = create("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.GoldDim,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+	}, { corner(UDim.new(0, 5)) })
+	dodgeLabel = label({
+		Name = "Label",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = F.Numbers,
+		TextSize = 14,
+		TextColor3 = C.Text,
+		Text = "SPACE · READY",
+		ZIndex = 2,
+	})
+	dodgeStroke = stroke(C.Gold, 1.5)
+	local dodgeFrame = create("Frame", {
+		Name = "Dodge",
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0.5, 104, 0, 30),
+		Size = UDim2.fromOffset(112, 26),
+		BackgroundColor3 = C.PanelDark,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, { corner(UDim.new(0, 5)), dodgeStroke, dodgeFill, dodgeLabel })
+	dodgeFrame.MouseEnter:Connect(function()
+		if tooltipFrame and dodgeTooltip.body ~= "" then
+			tooltipTitle.Text = dodgeTooltip.title
+			tooltipBody.Text = dodgeTooltip.body
+			tooltipFrame.Visible = true
+		end
+	end)
+	dodgeFrame.MouseLeave:Connect(function()
+		if tooltipFrame then
+			tooltipFrame.Visible = false
+		end
+	end)
+
 	pointsBadge = create("TextButton", {
 		Name = "PointsBadge",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -510,6 +557,7 @@ local function buildGui(): ScreenGui
 		manaOrb,
 		xpBar,
 		xpHover,
+		dodgeFrame,
 		pointsBadge,
 		tooltipFrame,
 		messageLabel,
@@ -722,6 +770,36 @@ function HUDController.RefreshExperienceTooltip()
 		)
 	end
 	tooltipFrame.Visible = true
+end
+
+--[[
+	Dodge indicator (DodgeController, every frame). fraction: 1 = just used, 0 = ready.
+	secondsLeft until the next charge; charges / maxCharges (count shown only if max > 1).
+]]
+function HUDController.SetDodgeState(fraction: number, secondsLeft: number, charges: number, maxCharges: number)
+	if not dodgeFill then
+		return
+	end
+	local f = IsoMath.clamp(fraction, 0, 1)
+	local ready = charges > 0
+	dodgeFill.Size = UDim2.fromScale(1 - f, 1)
+	dodgeFill.BackgroundColor3 = if ready then C.GoldDim else C.XpTrack
+	local text
+	if ready then
+		text = if maxCharges > 1 then string.format("SPACE · READY ×%d", charges) else "SPACE · READY"
+	else
+		text = string.format("SPACE · %.1fs", math.max(0, secondsLeft))
+	end
+	if dodgeLabel.Text ~= text then
+		dodgeLabel.Text = text
+	end
+	dodgeLabel.TextColor3 = if ready then C.Text else C.TextDim
+	dodgeStroke.Color = if ready then C.Gold else C.GoldDim
+end
+
+function HUDController.SetDodgeTooltip(title: string, body: string)
+	dodgeTooltip.title = title
+	dodgeTooltip.body = body
 end
 
 -- Called when the "points available" badge is clicked (CharacterPanelController opens itself).

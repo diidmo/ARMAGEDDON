@@ -21,6 +21,11 @@ return table.freeze({
 	UnspentSkillPoints = "UnspentSkillPoints",
 	MaxLevel = "MaxLevel",
 
+	-- Dodge (M7): server time when the next charge is ready (0 = ready), charges available/max.
+	DodgeReadyAt = "DodgeReadyAt",
+	DodgeCharges = "DodgeCharges",
+	DodgeMaxCharges = "DodgeMaxCharges",
+
 	-- Allocated attribute points (M6), attribute id -> attribute name.
 	Attributes = table.freeze({
 		strength = "Strength",
