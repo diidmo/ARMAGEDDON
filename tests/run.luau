@@ -40,6 +40,14 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "ItemSerialization", spec = require("./ItemSerialization.spec") },
 	{ name = "DevTools", spec = require("./DevTools.spec") },
 	{ name = "UIMath", spec = require("./UIMath.spec") },
+	{ name = "Inventory", spec = require("./Inventory.spec") },
+	{ name = "Equipment", spec = require("./Equipment.spec") },
+	{ name = "InventorySave", spec = require("./InventorySave.spec") },
+	{ name = "EquipmentStats", spec = require("./EquipmentStats.spec") },
+	{ name = "InventoryRequest", spec = require("./InventoryRequest.spec") },
+	{ name = "DevLoadouts", spec = require("./DevLoadouts.spec") },
+	{ name = "InventoryView", spec = require("./InventoryView.spec") },
+	{ name = "InventorySecurity", spec = require("./InventorySecurity.spec") },
 }
 
 local t = TestKit.new()

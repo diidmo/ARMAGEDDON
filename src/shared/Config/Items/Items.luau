@@ -182,9 +182,12 @@ Items.MaxNameLength = 48
 Items.MaxIdLength = 40
 Items.MaxIdLengthDefinition = 48 -- base / affix / unique definition ids
 
--- Allowed item origins. "Dev" = Studio Item Inspector preview: never persisted, never
--- equipped, never part of an economy.
-Items.Origins = table.freeze({ "Dev", "Drop", "Test" })
+-- Allowed item origins.
+--   "Dev"      Studio Item Inspector preview: never in an inventory, never equipped.
+--   "DevGrant" (P2.2) Studio developer tools granted it into a session inventory; may be
+--              equipped for testing, must never enter a future persistent/production economy.
+--   "Drop"     future loot drops (P2.3).  "Test" unit tests / server API default.
+Items.Origins = table.freeze({ "Dev", "DevGrant", "Drop", "Test" })
 
 -- Rarity colours (UI). Normal grey-white, Magic blue, Rare gold, Unique orange-bronze.
 Items.RarityColors = table.freeze({

@@ -42,6 +42,7 @@ local CastMath = require(ReplicatedStorage.Shared.Util.CastMath)
 local DodgeMath = require(ReplicatedStorage.Shared.Util.DodgeMath)
 local MovementMath = require(ReplicatedStorage.Shared.Util.MovementMath)
 local RateLimiter = require(ReplicatedStorage.Shared.Util.RateLimiter)
+local InventoryConfig = require(ReplicatedStorage.Shared.Config.Inventory)
 local CharacterService = require(script.Parent.CharacterService)
 
 -- Folders that never block dashes or count as walls (targets are not solid for dodging).
@@ -57,6 +58,9 @@ type PlayerState = {
 	corrections: number,
 	tolerated: number,
 	airborne: number, -- M10: consecutive checks above the grounded height
+	speedMultiplier: number, -- P2.2: equipment movement speed multiplier last seen
+	speedHigh: number, -- P2.2: previous higher multiplier kept during the grace window
+	speedGraceUntil: number,
 }
 
 local MovementService = {}
@@ -71,12 +75,44 @@ local resultEvent: RemoteEvent
 local performedEvent: RemoteEvent
 local sampleAccumulator = 0
 
-local VALIDATION: MovementMath.Params = {
-	maxSpeed = MovementConfig.WalkSpeed * ValidationConfig.SpeedTolerance,
-	maxBudget = MovementConfig.WalkSpeed * ValidationConfig.SpeedTolerance * ValidationConfig.BurstSeconds,
-	slack = ValidationConfig.Slack,
-	correctionThreshold = ValidationConfig.CorrectionThreshold,
-}
+local VALIDATION: MovementMath.Params = MovementMath.paramsFor(MovementConfig.WalkSpeed, 1, ValidationConfig)
+
+--[[
+	P2.2: validation parameters follow the server-resolved movement speed multiplier
+	(CharacterService stats from equipment; the client only applies the published value).
+	After a DECREASE the previous higher speed stays allowed for MovementSpeedGraceSeconds so
+	the client has time to apply the new WalkSpeed (no false corrections).
+]]
+local paramsCache: { [number]: MovementMath.Params } = { [1] = VALIDATION }
+
+local function paramsForMultiplier(multiplier: number): MovementMath.Params
+	local key = math.floor(multiplier * 1000 + 0.5) / 1000
+	local cached = paramsCache[key]
+	if not cached then
+		cached = MovementMath.paramsFor(MovementConfig.WalkSpeed, key, ValidationConfig)
+		paramsCache[key] = cached
+	end
+	return cached
+end
+
+local function validationFor(player: Player, state: PlayerState, now: number): MovementMath.Params
+	local stats = CharacterService.GetStats(player)
+	local multiplier = if stats then stats.movementSpeedMultiplier else 1
+	if multiplier ~= state.speedMultiplier then
+		if multiplier < state.speedMultiplier then
+			state.speedHigh = math.max(state.speedHigh, state.speedMultiplier)
+			state.speedGraceUntil = now + InventoryConfig.MovementSpeedGraceSeconds
+		end
+		state.speedMultiplier = multiplier
+	end
+	local effective = multiplier
+	if now < state.speedGraceUntil then
+		effective = math.max(multiplier, state.speedHigh)
+	else
+		state.speedHigh = multiplier
+	end
+	return paramsForMultiplier(effective)
+end
 
 local function walkableHalf(): number
 	return ArenaConfig.Size / 2 - ArenaConfig.WalkableInset
@@ -270,8 +306,9 @@ local function validatePlayer(player: Player, state: PlayerState, dt: number, no
 		end
 	end
 
-	local ok, excess = MovementMath.check(state.budget, displacement, dt, now, VALIDATION)
-	if not ok and MovementMath.shouldCorrect(excess, VALIDATION) then
+	local params = validationFor(player, state, now)
+	local ok, excess = MovementMath.check(state.budget, displacement, dt, now, params)
+	if not ok and MovementMath.shouldCorrect(excess, params) then
 		return correct(player, state, root, string.format("moved %.1f studs, %.1f over budget", displacement, excess))
 	end
 	if not ok then
@@ -323,6 +360,9 @@ local function onPlayerAdded(player: Player)
 		corrections = 0,
 		tolerated = 0,
 		airborne = 0,
+		speedMultiplier = 1,
+		speedHigh = 1,
+		speedGraceUntil = 0,
 	}
 	states[player] = state
 	publishDodge(player, state, resolved)

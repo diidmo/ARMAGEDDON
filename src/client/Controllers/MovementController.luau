@@ -13,6 +13,8 @@
 	Note: WalkSpeed is applied on the client. Since M7 the server validates movement with a
 	tolerant budget (MovementService); comprehensive anti-cheat is M10.
 	GetMoveDirection() (M7) gives the current normalized world direction for the dodge.
+	P2.2: WalkSpeed = Config/Movement.WalkSpeed × the server-published MovementSpeedMultiplier
+	(equipment). The client only applies the value; the server validates with its own copy.
 ]]
 
 local Players = game:GetService("Players")
@@ -21,6 +23,7 @@ local RunService = game:GetService("RunService")
 
 local CameraConfig = require(ReplicatedStorage.Shared.Config.Camera)
 local MovementConfig = require(ReplicatedStorage.Shared.Config.Movement)
+local PlayerAttributes = require(ReplicatedStorage.Shared.PlayerAttributes)
 local IsoMath = require(ReplicatedStorage.Shared.Util.IsoMath)
 local InputController = require(script.Parent.InputController)
 
@@ -43,6 +46,17 @@ local function disableDefaultControls()
 	defaultControls:Disable()
 end
 
+local SPEED_ATTRIBUTE = PlayerAttributes.Stats.movementSpeedMultiplier
+
+-- Base walk speed × the server-resolved equipment multiplier (1 when not published yet).
+local function walkSpeed(): number
+	local multiplier = player:GetAttribute(SPEED_ATTRIBUTE)
+	if type(multiplier) ~= "number" or multiplier ~= multiplier or multiplier <= 0 then
+		multiplier = 1
+	end
+	return MovementConfig.WalkSpeed * multiplier
+end
+
 local function setupCharacter(character: Model)
 	local found = character:WaitForChild("Humanoid", 10)
 	if not found or not found:IsA("Humanoid") then
@@ -53,7 +67,7 @@ local function setupCharacter(character: Model)
 		return -- a newer character spawned while we were waiting
 	end
 
-	found.WalkSpeed = MovementConfig.WalkSpeed
+	found.WalkSpeed = walkSpeed()
 	if not MovementConfig.JumpEnabled then
 		found.UseJumpPower = true
 		found.JumpPower = 0
@@ -111,6 +125,12 @@ function MovementController.Start()
 		task.spawn(setupCharacter, player.Character)
 	end
 	RunService:BindToRenderStep(RENDER_STEP_NAME, RENDER_PRIORITY, onRenderStep)
+	player:GetAttributeChangedSignal(SPEED_ATTRIBUTE):Connect(function()
+		local current = humanoid
+		if current and current.Parent == player.Character then
+			current.WalkSpeed = walkSpeed()
+		end
+	end)
 end
 
 return MovementController

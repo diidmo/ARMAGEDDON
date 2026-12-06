@@ -62,6 +62,18 @@ function MovementMath.check(
 	return false, -state.budget - params.slack
 end
 
+-- P2.2: validation parameters for a walk speed × equipment movement speed multiplier.
+-- validation = Config/MovementValidation.
+function MovementMath.paramsFor(walkSpeed: number, multiplier: number, validation: any): Params
+	local speed = walkSpeed * math.max(0, multiplier) * validation.SpeedTolerance
+	return {
+		maxSpeed = speed,
+		maxBudget = speed * validation.BurstSeconds,
+		slack = validation.Slack,
+		correctionThreshold = validation.CorrectionThreshold,
+	}
+end
+
 function MovementMath.shouldCorrect(excess: number, params: Params): boolean
 	return excess > params.correctionThreshold
 end

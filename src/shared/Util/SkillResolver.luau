@@ -21,8 +21,11 @@
 	each bonus is applied exactly once, inside DamageMath. Splash derives from the FINAL beam
 	damage, so damage bonuses are never applied to splash a second time.
 
+	  crit chance   = base × (1 + increasedCritChance), clamped 0..1      (P2.2 equipment)
+	  crit multi    = base + addedCritMultiplier                         (P2.2 equipment)
+
 	Not implemented yet (planned modifier kinds): cooldown recovery, mana cost, extra
-	projectiles, pierce, chain, crit modifiers, behaviour modifiers.
+	projectiles, pierce, chain, behaviour modifiers.
 ]]
 
 local SkillResolver = {}
@@ -35,6 +38,8 @@ export type Modifiers = {
 	splashDamagePoints: number?, -- percentage points added to the base splash %, e.g. 20
 	increasedSplashDamage: number?, -- 0.5 = 50% increased splash %
 	increasedSpeed: number?, -- 0.1 = 10% faster casts/attacks of THIS skill (shorter castTime)
+	increasedCritChance: number?, -- P2.2: 0.2 = 20% increased critical strike chance (of the base)
+	addedCritMultiplier: number?, -- P2.2: 0.1 = +10% critical strike multiplier (added to the base)
 }
 
 export type Resolved = {
@@ -68,6 +73,8 @@ local ADDITIVE_KEYS = {
 	"splashDamagePoints",
 	"increasedSplashDamage",
 	"increasedSpeed",
+	"increasedCritChance",
+	"addedCritMultiplier",
 }
 
 -- Merges modifier sets (nil entries are skipped). Additive fields sum; moreDamage lists concatenate.
@@ -121,8 +128,8 @@ function SkillResolver.resolve(skill: any, modifiers: Modifiers?, maxTargets: nu
 		damageType = skill.damage.damageType,
 		increasedDamage = mods.increasedDamage or 0,
 		moreDamage = more,
-		critChance = skill.critChance,
-		critMultiplier = skill.critMultiplier,
+		critChance = math.clamp(skill.critChance * math.max(0, 1 + (mods.increasedCritChance or 0)), 0, 1),
+		critMultiplier = skill.critMultiplier + (mods.addedCritMultiplier or 0),
 		manaCost = skill.manaCost,
 		cooldown = cooldown,
 		castInterval = castInterval,

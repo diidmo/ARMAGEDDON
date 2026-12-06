@@ -4,10 +4,12 @@
 	Documented in docs/ITEMIZATION_DESIGN.md (Stat architecture) and docs/BALANCE.md.
 	Pure data (no Roblox types) – unit-tested with Lune.
 
-	status:
-	  "Active"   – the stat already exists in Phase 1 character/combat code (from attributes).
-	               Item contributions to it are still INACTIVE until P2.9 Build Integration.
+	status (P2.2 – mirrors Inventory/EquipmentStats.Functional / DisplayOnly, unit-tested):
+	  "Active"   – a GLOBAL item modifier of this stat has a gameplay effect when equipped.
+	  "Display"  – aggregated and shown (resistances), no gameplay effect yet.
 	  "Reserved" – identifier exists for items and future systems; no gameplay effect yet.
+	LOCAL modifiers (weapon damage, local attack speed / crit, armour / evasion / block on the
+	piece) only change the item's own stats, whatever the status.
 	display:
 	  "flat"    – shown as a number (+12)
 	  "percent" – stored as a fraction (0.15) and shown as 15%
@@ -65,18 +67,18 @@ for _, damageType in DamageTypes do
 		key .. "Damage",
 		damageType .. " Damage",
 		"percent",
-		-- increased Physical (attacks) and Spell damage already exist from attributes
-		"Reserved",
+		-- P2.2: global increased Holy damage scales the Archangel's Holy skills
+		if damageType == "Holy" then "Active" else "Reserved",
 		"Offence",
 		"damage"
 	)
 end
 stat("elementalDamage", "Elemental Damage", "percent", "Reserved", "Offence")
 stat("spellDamage", "Spell Damage", "percent", "Active", "Offence")
-stat("attackSpeed", "Attack Speed", "percent", "Active", "Offence", "attackSpeed")
-stat("castSpeed", "Cast Speed", "percent", "Reserved", "Offence")
-stat("critChance", "Critical Strike Chance", "percent", "Reserved", "Offence", "critChance")
-stat("critMultiplier", "Critical Strike Multiplier", "percent", "Reserved", "Offence")
+stat("attackSpeed", "Attack Speed", "percent", "Reserved", "Offence", "attackSpeed")
+stat("castSpeed", "Cast Speed", "percent", "Active", "Offence")
+stat("critChance", "Critical Strike Chance", "percent", "Active", "Offence", "critChance")
+stat("critMultiplier", "Critical Strike Multiplier", "percent", "Active", "Offence")
 stat("accuracy", "Accuracy Rating", "flat", "Reserved", "Offence")
 
 -- Resources
@@ -93,17 +95,17 @@ stat("armour", "Armour", "flat", "Reserved", "Defences", "armour")
 stat("evasion", "Evasion Rating", "flat", "Reserved", "Defences", "evasion")
 stat("blockChance", "Chance to Block", "points", "Reserved", "Defences", "blockChance")
 stat("spellSuppression", "Chance to Suppress Spell Damage", "points", "Reserved", "Defences")
-stat("fireResistance", "Fire Resistance", "points", "Reserved", "Resistances")
-stat("coldResistance", "Cold Resistance", "points", "Reserved", "Resistances")
-stat("lightningResistance", "Lightning Resistance", "points", "Reserved", "Resistances")
-stat("holyResistance", "Holy Resistance", "points", "Reserved", "Resistances")
-stat("chaosResistance", "Chaos Resistance", "points", "Reserved", "Resistances")
-stat("allElementalResistance", "all Elemental Resistances", "points", "Reserved", "Resistances")
-stat("maxFireResistance", "maximum Fire Resistance", "points", "Reserved", "Resistances")
-stat("maxColdResistance", "maximum Cold Resistance", "points", "Reserved", "Resistances")
-stat("maxLightningResistance", "maximum Lightning Resistance", "points", "Reserved", "Resistances")
-stat("maxHolyResistance", "maximum Holy Resistance", "points", "Reserved", "Resistances")
-stat("maxChaosResistance", "maximum Chaos Resistance", "points", "Reserved", "Resistances")
+stat("fireResistance", "Fire Resistance", "points", "Display", "Resistances")
+stat("coldResistance", "Cold Resistance", "points", "Display", "Resistances")
+stat("lightningResistance", "Lightning Resistance", "points", "Display", "Resistances")
+stat("holyResistance", "Holy Resistance", "points", "Display", "Resistances")
+stat("chaosResistance", "Chaos Resistance", "points", "Display", "Resistances")
+stat("allElementalResistance", "all Elemental Resistances", "points", "Display", "Resistances")
+stat("maxFireResistance", "maximum Fire Resistance", "points", "Display", "Resistances")
+stat("maxColdResistance", "maximum Cold Resistance", "points", "Display", "Resistances")
+stat("maxLightningResistance", "maximum Lightning Resistance", "points", "Display", "Resistances")
+stat("maxHolyResistance", "maximum Holy Resistance", "points", "Display", "Resistances")
+stat("maxChaosResistance", "maximum Chaos Resistance", "points", "Display", "Resistances")
 
 -- Attributes (existing Phase 1 attributes; item bonuses become extraAttributes in P2.9)
 stat("strength", "Strength", "flat", "Active", "Attributes")
@@ -112,7 +114,7 @@ stat("intelligence", "Intelligence", "flat", "Active", "Attributes")
 stat("allAttributes", "all Attributes", "flat", "Active", "Attributes")
 
 -- Utility
-stat("movementSpeed", "Movement Speed", "percent", "Reserved", "Utility")
+stat("movementSpeed", "Movement Speed", "percent", "Active", "Utility")
 
 return table.freeze({
 	DamageTypes = DamageTypes,

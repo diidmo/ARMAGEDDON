@@ -19,14 +19,23 @@
 	- M7: each living character is registered in Combat/TargetRegistry (faction "Players") so
 	  enemy projectiles hit players through the same swept-collision path as player projectiles.
 	  Positions are updated every Heartbeat; the target is removed on respawn/leave.
+	- P2.2: equipment enters through ONE stats provider (InventoryService.SetStatsProvider ->
+	  CharacterService.SetStatsProvider): bonus attributes + global item totals of ACTIVE
+	  equipment, recomputed from scratch on every RefreshStats (equip/unequip, level-up,
+	  attribute change, respawn) – never per frame, so bonuses can never accumulate.
+	  Equipment changes keep the absolute current life/mana (clamped), never refill.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local HttpService = game:GetService("HttpService")
+
 local AttributesConfig = require(ReplicatedStorage.Shared.Config.Attributes)
 local CharacterConfig = require(ReplicatedStorage.Shared.Config.Character)
+local InventoryConfig = require(ReplicatedStorage.Shared.Config.Inventory)
+local ItemStatsConfig = require(ReplicatedStorage.Shared.Config.Items.Stats)
 local ExperienceConfig = require(ReplicatedStorage.Shared.Config.Experience)
 local PlayerAttributes = require(ReplicatedStorage.Shared.PlayerAttributes)
 local CharacterStats = require(ReplicatedStorage.Shared.Util.CharacterStats)
@@ -38,7 +47,21 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local PLAYER_TARGET_RADIUS = 1.2 -- studs (body cylinder for enemy projectiles)
 local PLAYER_TARGET_HEIGHT = 5.5
 
-local STAT_CONFIG: CharacterStats.StatConfig = { Attributes = AttributesConfig, Character = CharacterConfig }
+local STAT_CONFIG: CharacterStats.StatConfig = {
+	Attributes = AttributesConfig,
+	Character = CharacterConfig,
+	ItemStats = ItemStatsConfig,
+	Inventory = InventoryConfig,
+}
+
+-- P2.2: equipment contribution for a player (set by InventoryService).
+export type EquipmentContribution = {
+	attributes: { [string]: number }, -- bonus attribute points from active equipment
+	totals: { [string]: any }, -- global item stat accumulators (functional + reserved)
+	reserved: { [string]: number }, -- reserved stats (display only), stat -> total
+}
+local statsProvider: ((Player) -> EquipmentContribution?)? = nil
+local contributions: { [Player]: EquipmentContribution } = {}
 
 type State = {
 	pool: ResourcePool.Pool,
@@ -74,7 +97,14 @@ end
 local function computeStats(player: Player): CharacterStats.Stats
 	local character = PlayerDataService.GetActiveCharacter(player)
 	local input = if character then character else { level = 1, attributes = {} }
-	return CharacterStats.compute(STAT_CONFIG, input)
+	local equipment = if statsProvider and character then statsProvider(player) else nil
+	if equipment then
+		contributions[player] = equipment
+		return CharacterStats.compute(STAT_CONFIG, input, equipment.attributes, equipment.totals)
+	end
+	contributions[player] = nil
+	-- Same functional fields (resistances 0, speed ×1) without equipment.
+	return CharacterStats.compute(STAT_CONFIG, input, nil, {})
 end
 
 -- Level, XP, points, attributes and derived stats from the in-memory profile.
@@ -102,6 +132,13 @@ local function syncProgress(player: Player, state: State?)
 			setAttribute(player, attributeName, (state.stats :: any)[statKey])
 		end
 	end
+	local equipment = contributions[player]
+	for attributeId, attributeName in PlayerAttributes.BonusAttributes do
+		setAttribute(player, attributeName, if equipment then equipment.attributes[attributeId] or 0 else 0)
+	end
+	local reserved = if equipment then equipment.reserved else {}
+	local ok, encoded = pcall(HttpService.JSONEncode, HttpService, reserved)
+	setAttribute(player, PlayerAttributes.ReservedItemStats, if ok then encoded else "{}")
 end
 
 local function getHumanoid(character: Model?): Humanoid?
@@ -230,6 +267,7 @@ local function onPlayerRemoving(player: Player)
 	end
 	unregisterTarget(state)
 	states[player] = nil
+	contributions[player] = nil
 end
 
 local function onHeartbeat(dt: number)
@@ -370,6 +408,16 @@ function CharacterService.RefreshStats(player: Player, refill: boolean)
 	end
 	syncProgress(player, state)
 	syncResources(player, state)
+end
+
+-- P2.2: InventoryService registers the equipment contribution provider (one source).
+function CharacterService.SetStatsProvider(provider: (Player) -> EquipmentContribution?)
+	statsProvider = provider
+end
+
+-- P2.2: last equipment contribution used for the player's stats (Studio diagnostics).
+function CharacterService.GetEquipmentContribution(player: Player): EquipmentContribution?
+	return contributions[player]
 end
 
 -- Current derived stats (a copy).

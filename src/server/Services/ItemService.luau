@@ -46,6 +46,11 @@ function ItemService.Generate(params: { [string]: any }): (ItemGen.Item?, any)
 	return item, info
 end
 
+-- P2.2: a fresh unique instance id (e.g. for Studio grants that copy a preview item).
+function ItemService.NewId(): string
+	return (ids :: ItemIds.Source).next()
+end
+
 function ItemService.Init()
 	db = ItemDb.default() -- errors here mean invalid definitions (also caught by CI tests)
 	local token = string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 12)
