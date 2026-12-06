@@ -29,6 +29,7 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "Boss", spec = require("./Boss.spec") },
 	{ name = "Summon", spec = require("./Summon.spec") },
 	{ name = "Audio", spec = require("./Audio.spec") },
+	{ name = "AudioMix", spec = require("./AudioMix.spec") },
 	{ name = "VisualEffects", spec = require("./VisualEffects.spec") },
 }
 
