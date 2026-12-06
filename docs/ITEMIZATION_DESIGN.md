@@ -210,7 +210,7 @@ final    = round( ((base × (1 + quality)) + flat) × max(0, 1 + inc) × more )
 
 ### 10.9 Global aggregation
 
-`StatAggregator.aggregate(sources)` sums contributions from the sources **Base, Attributes, Items, Runes, Passives, Wings, Effects** with the same flat / increased / reduced / more / less operations, and caps resistances at 75 % (+max resistance up to 90 %). It is **not connected to combat yet** (equipped items don't exist; connection planned for P2.9 Build Integration).
+`StatAggregator.aggregate(sources)` sums contributions from the sources **Base, Attributes, Items, Runes, Passives, Wings, Effects** with the same flat / increased / reduced / more / less operations, and caps resistances at 75 % (+max resistance up to 90 %). **P2.2:** the *Items* source is connected for the functional subset in §12.7; the other sources stay empty until their milestones (P2.9 Build Integration).
 
 ### 10.10 Validation and serialization
 
@@ -227,7 +227,7 @@ In the developer dashboard (F4 → *Items & Equipment*). Parameters: item level 
 
 ### 10.13 Known limitations (P2.1)
 
-- No inventory, equipping, drops, crafting, trading, persistence of items (P2.2+). Items therefore have **no gameplay effect** yet.
+- No inventory, equipping, drops, crafting, trading, persistence of items (P2.2+). Items therefore have **no gameplay effect** yet. *(Superseded by P2.2: inventory and equipping exist, see §12.)*
 - Reserved stats have no combat effect; damage type conversion, ailments and crit formula are not implemented.
 - Item icons and 3D models are placeholders (`visual.icon = ""`); see ART_DIRECTION.md.
 - Only one unique fixture; no unique mechanics.
@@ -243,3 +243,68 @@ Recorded from the P2.1 specification as **proposals for the Celestial Ascension 
 - Wing progression is stored **per character**.
 - Trade and SSF characters have **separate material balances**.
 - Upgrades happen at a **Celestial Forge** in the future hub (Celestial Sanctuary).
+
+## 12. P2.2 Inventory & Equipment [Implemented 2026-12-06 – not tested in Studio; all values Preliminary]
+
+Code: `src/shared/Config/Inventory.luau`, `src/shared/Inventory/*` (pure, Lune-tested), `src/server/Services/InventoryService.luau`, `InventoryDevService.luau` (Studio only), `src/client/Controllers/InventoryController.luau`. Not in scope: drops/pickup, loot filters, currencies, crafting, trading, stash, vendors, DataStore persistence, unique mechanics, runes, passives, Celestial Ascension, art pass.
+
+### 12.1 Inventory
+
+- **60 slots** per character (`Config/Inventory.Capacity`), one item per slot, **no stacking**, shown as a 6 × 10 grid. Capacity is stored in the save (future expansions; bounded 60–240).
+- Operations (`Inventory`): add (first empty or a given slot), remove, move (swap when the target is occupied), first empty, find by instance id, count / free count, snapshot.
+- **Ownership invariant:** every item instance exists in exactly one place – one inventory slot *or* one equipment slot of one player. `Loadout.checkInvariants` verifies it (duplicate ids, items in two places, invalid slots, preview items, invalid items); the server also keeps a global owner registry (instance id → player).
+
+### 12.2 Equipment
+
+Ten item slots (Main Hand, Off Hand, Helmet, Body Armour, Gloves, Boots, Belt, Amulet, Ring 1, Ring 2) plus the **Wings panel placeholder** (never an item slot, not interactive). Every operation is one **atomic transaction** (`Loadout`): it works on copies of the slot maps, checks everything, and only then commits both maps and increments the revision once – a failed operation changes nothing. Displaced items always go back to the inventory; if there is not enough space the whole operation is rejected ("Inventory full"). No item is ever destroyed by equipping.
+
+- **Default slot (right-click):** the type's first slot. **Rings:** the first empty ring slot; if both are occupied the item replaces **Ring 1** (`RingReplaceSlot`, documented rule). **One-handers** go to Main Hand; drag one onto Off Hand to dual-wield.
+- **Weapons:** two-handers occupy both hands (an incompatible off-hand item is displaced into the inventory); Bow + Quiver allowed; Shield and Focus only with one-handers (or an empty main hand); dual wield only for types that allow it (Sceptre cannot); **no dual-wield bonuses**. Unequipping a Bow also returns its Quiver if space allows.
+- **Swaps** between equipment slots (e.g. Ring 1 ↔ Ring 2, Main Hand ↔ Off Hand for dual-wield types) are atomic and re-checked.
+- Preview items (origin `Dev`) can never enter an inventory or be equipped.
+
+### 12.3 Requirements policy
+
+- Checked on the server against the character level and **total** attributes (allocated + bonuses from other active items).
+- **No circular dependencies:** the active set is the *least fixed point* (`Requirements.activeSet`): start with nothing active, repeatedly activate every item whose requirements are met by allocated points + the bonuses of already active items, until nothing changes. An item never counts its own attribute bonus toward its own requirement.
+- The **resulting** equipment configuration is evaluated. An equip / unequip / swap that would make another currently active item inactive is **rejected** ("X would no longer meet its requirements"). Inactive items can always be unequipped.
+- Items can become inactive without an equipment change (e.g. future attribute resets). Inactive items grant **no stats**, are **never destroyed or moved**, show red requirements and an "Inactive" line in the tooltip.
+
+### 12.4 Sorting
+
+Server-side, deterministic: category (`SortCategoryOrder`) → rarity (Unique, Rare, Magic, Normal) → item level (high first) → base name (A–Z) → instance id (stable tie-breaker). Items are packed from slot 1; empty slots end up last. Equipment is never touched. Search and the category filter only dim non-matching items – they never move anything.
+
+### 12.5 Tooltips, advanced info and comparison
+
+- **Tooltip:** name (rarity colour), base, rarity / unique tier / type, quality, weapon or defence properties, item level, requirements (unmet ones in **red**), implicits, unique modifiers, prefixes and suffixes, flavour, dividers. Kept inside the screen.
+- **Alt (advanced):** per modifier – Prefix / Suffix / Implicit / Unique, tier T5–T1, rolled value, min–max range, Local / Global scope, hybrid flag, modifier group, tags and status (*active*, *display only*, *RESERVED – no effect yet*, *local*). Reserved modifiers are greyed and marked ◇.
+- **Shift (compare, inventory items):** side-by-side panels with the equipped item(s) and green (+) / red (−) stat differences. Rings: one panel per ring slot. Two-handers: compared against Main Hand **plus** the off-hand item they would displace. Weapon DPS is compared as weapon DPS and never turned into spell damage. Shift + Alt together show comparison with advanced info.
+
+### 12.6 Save format (session only)
+
+Character save schema **v3** (`SaveSchema.CURRENT_VERSION = 3`): `inventory = { capacity, items = { { slot, item } } }`, `equipment = { items = { { slot, item } } }`, `quarantine = { { reason, data } }` with items in `ItemSerialize` format. Migration v2 → v3 converts the old inventory array / equipment map and adds an empty quarantine. **Load policy** (`InventorySave.load`): every item is deserialized and validated (never rerolled); invalid, `Dev`-origin and duplicate instances (equipment first) go to **quarantine** with a reason (max 50 entries); items in an incompatible equipment slot or an invalid loadout move to the inventory; out-of-range slots move to the first empty slot; overflow goes to quarantine. The data is written to the in-memory character after every change. **There is no DataStore: items are lost when the player leaves the server.**
+
+### 12.7 Stat integration
+
+`EquipmentStats.collect` sums the **global** modifiers of **active** equipped items once per change (event-driven: equip, unequip, level-up, attribute allocation, respawn) and recomputes from scratch, so repeated equip/unequip can never accumulate. Local modifiers stay on the item (weapon damage, local attack speed / crit, armour / evasion / block). Attribute modifiers become **bonus attributes** (shown separately from allocated points; *+all attributes* adds to Strength, Dexterity, Intelligence and Vitality) and feed the normal attribute conversions. Functional subset (exact formulas in BALANCE.md):
+
+| Status | Stats |
+|---|---|
+| **Active** | maximum life, maximum mana, life regeneration, mana regeneration, Strength / Dexterity / Intelligence / all attributes, increased spell damage, increased Holy damage, increased critical strike chance, critical strike multiplier, cast speed (cast time only, **never cooldowns**), movement speed |
+| **Display** | Fire / Cold / Lightning / Holy / Chaos resistance, all elemental resistance (Fire, Cold, Lightning only), maximum resistances – capped at 75 % (hard max 90 %), shown in the character panel, **no damage mitigation yet** |
+| **Reserved** | everything else (attack speed, added attack damage, life on hit, accuracy, armour/evasion as global stats, …) – listed as "Reserved (no effect yet)" |
+
+Resources: life and mana keep their **absolute** values and are clamped to new maxima – equipping never refills or heals; level-ups still refill. Death never removes items. Flame of Judgment and Holy Bolt keep their behaviour; they only gain the generic spell / Holy / crit / cast-speed modifiers.
+
+### 12.8 Studio developer tools
+
+F4 → *Items & Equipment* → *Inventory & Equipment* (Studio-only `InventoryDev` RemoteFunction): Add Preview to Inventory (copy of the inspected item with a **new id**), Generate + Grant, Grant Starter / Caster / High-Level set (`DevLoadouts`, midpoint rolls), Fill Inventory, Unequip All, Clear Inventory, Clear Equipment, Print Inventory, Print Equipment, Validate Ownership, Print Stat Contributions, Save Round Trip. Granted items have origin **`DevGrant`**: equippable for testing, never part of a future economy. Every grant gets a fresh server id.
+
+### 12.9 Known limitations (P2.2)
+
+- Not tested in Studio; layout sizes and colours are first-pass.
+- Session-only items (no DataStore). No drops yet – items come only from the Studio tools.
+- Placeholder icons (category glyphs from `Config/Inventory.CategoryIcons`; a base's `visual.icon` replaces them once real assets exist).
+- One request in flight at a time; the client shows changes only after the server confirms (no optimistic prediction).
+- Resistances have no mitigation; reserved modifiers have no effect; weapon damage is not used by the Archangel's spells.
+- PC mouse/keyboard only (no gamepad or touch inventory).

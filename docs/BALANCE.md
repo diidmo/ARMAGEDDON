@@ -233,7 +233,7 @@ Manual allocation. Formulas in `Util/CharacterStats` (the only derived-stat calc
 - Starting values (level 1, 0 points): 100 life, 100 mana, 1 life/s, 5 mana/s (`Config/Character`).
 - Per level above 1: +2 maximum life, +1 maximum mana.
 - `maxLife = 100 + 2 × (level − 1) + 3 × VIT`; `maxMana = 100 + (level − 1) + INT`; `lifeRegen = 1 + 0.02 × VIT`; `manaRegen = 5`.
-- Equipment/passive attributes will be passed separately (`extraAttributes`), never mixed with allocated points.
+- Equipment attributes (P2.2) are passed separately (`extraAttributes` = bonus points of active items), never mixed with allocated points; they use the same per-point conversions.
 - Increased spell damage joins the skill's other "increased" modifiers additively in `SkillResolver` (`Σ increased`), e.g. 200 INT = 100% increased → a 20-damage hit becomes 40. Flame of Judgment splash is 30% of that final strike (not scaled again).
 - Allocation: 1–1000 whole points per request, 10 requests burst, 10/s refill. Allocation never refills health/mana; a level-up refills both.
 
@@ -552,6 +552,32 @@ Implicits, attribute requirements, minimum item levels and drop weights: see the
 Resistances, block and life regeneration are flat points (resistance 30 = +30 %). Tier weights (T5 most common → T1 rarest, e.g. 1000/800/500/200/50 for most families), modifier groups, tags and allowed categories: see the file.
 
 **Unique fixture (`Uniques.luau`):** Dawnbreaker (T5, Rusted Sword, min item level 1): 40–60 % increased local physical damage, adds 2–4 to 6–9 holy damage, 3–5 life on hit.
+
+### Inventory & equipment – `src/shared/Config/Inventory.luau` (P2.2) [Preliminary]
+
+| Value | Setting |
+|---|---|
+| Inventory capacity | 60 slots (6 × 10), one item per slot, no stacking; saved capacities bounded 60–240 |
+| Ring rule | right-click with both rings occupied replaces Ring 1 |
+| Requests | 12 burst, 8 per second per player; one in flight on the client; 3 s timeout → re-sync |
+| Sort | category (weapons → off-hands → armour → accessories) → rarity (Unique, Rare, Magic, Normal) → item level desc → base name → id |
+| Quarantine | at most 50 entries per character |
+| Movement speed multiplier | clamped 0.5–2.0; validator keeps the higher speed for 1.5 s after a decrease |
+| Dev fill | at most 60 random items, item level 1–100 (Studio only) |
+
+**Equipment stats (`Util/CharacterStats`, P2.2).** Only global modifiers of active items; summed once per change (StatAggregator source *Items*).
+
+- `maxLife = max(1, round((base + level + attributes + Σflat) × (1 + Σincreased) × Πmore))`; same for `maxMana` (min 0).
+- `lifeRegen += Σflat life regeneration`; `manaRegen = base × (1 + Σincreased mana regeneration)`.
+- `increasedSpellDamage += Σincreased spell damage` (Spell skills); `increasedHolyDamage += Σincreased Holy damage` (skills dealing Holy damage). Both join the skill's other increased modifiers additively in `SkillResolver`.
+- Critical strikes: `critChance = clamp(base × (1 + Σincreased crit chance), 0, 1)`; `critMultiplier = base + Σflat crit multiplier` (e.g. 1.5 + 0.30 = 1.8).
+- `increasedCastSpeed += Σincreased cast speed` – shortens Spell **cast time only, never cooldowns** (Flame of Judgment's cooldown is unchanged).
+- `movementSpeedMultiplier = clamp(1 + Σincreased movement speed, 0.5, 2.0)`; walk speed = 20 × multiplier.
+- Resistances (Fire, Cold, Lightning, Holy, Chaos): Σflat (+ all elemental for Fire/Cold/Lightning), capped at `min(90, 75 + max resistance)`. **Display only – no damage mitigation in P2.2.**
+- Strength / Dexterity / Intelligence / all attributes → bonus attribute points (all attributes adds to Strength, Dexterity, Intelligence and Vitality).
+- Resources keep absolute values, clamped to new maxima (no refill or healing on equip). Level-ups still refill.
+
+**Dev kits (`Shared/Inventory/DevLoadouts`, Studio only, not balance):** Starter (item level 5, Normal/Magic T5), Archangel caster (item level 40, T4/T5 spell damage, cast speed, crit, mana, movement, resistances), High-level (item level 160, T1/T2, late requirements). Every value is the midpoint of its range.
 
 ### Settings – `src/shared/Config/Settings.luau` and `UITheme.luau` (P2.1, UI – not balance)
 

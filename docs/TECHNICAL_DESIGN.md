@@ -238,6 +238,35 @@ Server order: PlayerDataService → CharacterService → **ArenaService** → Pr
 - **Server:** `ItemService.Generate(params)` is a server-only Lua API; every result is passed through `ItemValidate` before it is returned. No client can call it. Future drop/crafting services will call it.
 - **Serialization and migration:** `schema = 1`. `ItemSerialize.Migrations[n]` upgrades version *n* → *n + 1*; deserialization rejects missing, negative or future versions, copies input with depth/size/string limits, migrates, then validates. Stored rolls are kept exactly; there is no reroll or repair on load. Items are not persisted yet (no DataStore in Phase 2 so far).
 
+### Inventory and equipment (P2.2)
+
+Design rules: ITEMIZATION_DESIGN §12. Architecture:
+
+| Layer | Module | Responsibility |
+|---|---|---|
+| Config | `Shared/Config/Inventory` | Capacity 60 (max 240), grid columns, request rate limits, ring replace rule, sort order, movement-speed clamp and validator grace, UI icons / equipment layout, dev limits |
+| Pure | `Shared/Inventory/Inventory` | Slot container: add, remove, move/swap, first empty, find by id, counts |
+| Pure | `Shared/Inventory/Requirements` | Item attribute bonuses, unmet requirement, least-fixed-point **active set** (no circular dependencies) |
+| Pure | `Shared/Inventory/Loadout` | Atomic transactions: equip, unequip, inventory move, equipment swap, sort; ownership invariants; revision counter |
+| Pure | `Shared/Inventory/InventorySort` | Deterministic sort key and packing |
+| Pure | `Shared/Inventory/InventorySave` | Session save ⇄ state, validation, quarantine policy |
+| Pure | `Shared/Inventory/EquipmentStats` | Global modifiers of active items → bonus attributes + StatAggregator totals; Active / Display / Reserved status |
+| Pure | `Shared/Inventory/InventoryRequest` | Request shape validation, state checks (sequence, revision, item id at source), dispatch to Loadout |
+| Pure | `Shared/Inventory/InventoryMessages` | Reason code → short player message |
+| Pure | `Shared/Inventory/InventoryView` | Tooltip lines, advanced info, search, comparison targets / differences, drop preview |
+| Pure | `Shared/Inventory/DevLoadouts` | Studio test kits (midpoint rolls, origin `DevGrant`) |
+| Server | `InventoryService` | Per-player state, owner registry, request handling, sync, session save, stats provider for CharacterService |
+| Server | `InventoryDevService` | Studio-only `InventoryDev` RemoteFunction (grants, kits, clear, prints, invariants, round trip) |
+| Client | `InventoryController` | Window (I), grid, equipment silhouette, drag-and-drop, right-click, tooltips, Shift/Alt, search, filter, sort, notices |
+
+- **Transactions:** every `Loadout` operation clones the inventory slot map and the equipment map, applies all changes and checks to the clones, then commits both and increments `revision` once. No yielding happens between validation and commit (pure functions, no `task.wait`, no remote calls). The server compares the before/after maps by reference to build a delta.
+- **Request pipeline** (`InventoryRequest` remote, one table): rate limiter (12 burst, 8/s) → `InventoryRequest.validate` (known action, only known keys, whole numbers, slot bounds, string lengths) → session loaded → `seq` strictly increasing (replays ignored) → `rev` equals the server revision and the item id at the source matches (otherwise *Stale* + full snapshot) → alive (equipment actions only) → `Loadout` transaction → session save, stats refresh (equipment actions), delta → one `result` reply. Studio builds check the ownership invariants after every change.
+- **Sync** (`InventorySync` remote, server → owner): `full` (capacity, all items, inactive map, revision) on load, on `Sync` and after a stale request; `delta` (changed slots only, `false` = emptied, inactive map, revision) after each commit; `result` (seq, ok, reason code, message). Items travel as `ItemSerialize` data; the client rebuilds tooltips from its own `ItemDb`. The client applies deltas only in revision order (same revision = requirement status only; a gap → it requests a full snapshot), so duplicated or ghost entries cannot persist. One request is in flight at a time; a request without a reply after 3 s triggers a re-sync.
+- **Stats:** `CharacterService.SetStatsProvider(fn)` – the provider (InventoryService) returns `{ attributes, totals, reserved }` from `EquipmentStats.collect` for the active set. `CharacterStats.compute(config, character, bonusAttributes, totals)` applies them (BALANCE.md → Inventory & equipment stats). CharacterService publishes `Bonus*` attributes and `ReservedItemStats` (JSON). Recalculated on equip/unequip, level-up, attribute allocation, respawn and profile load – never per frame. `RefreshStats(player, false)` keeps absolute life/mana (clamped).
+- **Movement speed:** the client sets `WalkSpeed = base × MovementSpeedMultiplier` (attribute). `MovementService` builds per-player validation parameters (`MovementMath.paramsFor`) from the server's multiplier and keeps the higher value for 1.5 s after a decrease, so unequipping boots never causes a false correction.
+- **Input safety:** `InputController.AddPointerBlocker` – while the pointer is over the inventory window or an item is being dragged, mouse buttons and the wheel count as UI-captured: no Holy Bolt / Flame of Judgment casts and no camera zoom. The window itself is `Active`. Esc cancels a drag or closes the window without consuming Roblox's menu key.
+- **Lifecycle:** state is created when the profile exists (retry up to 10 s), released on leave (owner registry cleared, rate limiter entry removed). Respawn keeps every item; drags are cancelled on death.
+
 ### Default Roblox character sounds (fix after P2.1)
 
 Roblox inserts a default `RbxCharacterSounds` LocalScript into each player's PlayerScripts; on every client it creates Sounds in each character's HumanoidRootPart (Running, Jumping, Landing, FreeFalling, Climbing, Swimming, Splash, GettingUp, Died). They bypass our SoundGroups. ARMAGEDDON ships an empty LocalScript with that name in StarterPlayerScripts (`src/player/`), which replaces the default (same pattern as the empty `Health` character script). `CharacterSoundController` destroys any remaining default sound (names in `Config/Audio.DefaultCharacterSounds`, only directly under HumanoidRootPart/Head) for every character, including remote, joining and respawned ones. Rule: ARMAGEDDON's own sounds are never parented to characters, so the safety net can never remove them.
@@ -248,14 +277,14 @@ Roblox inserts a default `RbxCharacterSounds` LocalScript into each player's Pla
 - **Components:** `Client/UI/UIKit` – screen, auto-scale, label, button (primary/secondary/ghost/danger), icon button, tooltip, toggle, slider, number input, text input, dropdown (popup in the ScreenGui root with a click blocker), segmented control, collapsible section, row, scroll frame, window (drag, minimize, close), toast. Windows and blockers are `Active` so UI clicks never reach skill input.
 - **Developer dashboard** (`DevPanelController`, Studio only, F4 or the DEV button): 8 tabs from `Shared/DevCommands.Tabs`, search across commands, collapsible sections, commands with arguments (dropdown or number input with preset chips), tooltips, feedback toasts, live status bar. Other controllers add panels with `RegisterPanel(tab, title, order, build)` (Audio Mixer, Item Inspector) and client-only commands with `SetClientHandler`.
 - **DevCommand arguments:** `DevCommands` defines each command's argument (`option` with a whitelist, or `int` with min/max). `DevCommands.check(id, arg)` is the only gate used by the server: id string ≤ 32 chars and known, then the argument type, whole number and range or whitelist membership. Fixed-value commands (SetLevel60, TestWave10, …) were merged into argument commands.
-- **Dev RemoteFunctions:** `DevService.RegisterFunction(name, handler)` creates a RemoteFunction under `DevRemotes` **only in Studio**, rate-limited (0.1 s per player) and wrapped in `pcall`. Used by `ItemInspect`.
+- **Dev RemoteFunctions:** `DevService.RegisterFunction(name, handler)` creates a RemoteFunction under `DevRemotes` **only in Studio**, rate-limited (0.1 s per player) and wrapped in `pcall`. Used by `ItemInspect` and (P2.2) `InventoryDev`.
 - **Settings** (`SettingsController`): General / Graphics / Audio / Controls / Interface. Only working settings are shown: camera distance and wheel zoom (CameraController), visual quality preset, category volumes with %, damage numbers and splash numbers (EffectsController), read-only control list, Reset to Defaults. Values are client-side and in memory (not persisted yet). Defaults: `Shared/Config/Settings`.
 
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.
 
 ### Player data
-- `Shared/Data/SaveSchema` defines the versioned profile (`schemaVersion`, characters, per-mode stash) and `migrate()`.
+- `Shared/Data/SaveSchema` defines the versioned profile (`schemaVersion`, characters, per-mode stash) and `migrate()`. **v3 (P2.2):** characters hold `inventory { capacity, items }`, `equipment { items }` and `quarantine` (ITEMIZATION_DESIGN §12.6).
 - Phase 1: profiles are created fresh on join and kept in memory only. **No DataStore.**
 - Future persistence (Phase 8, likely ProfileStore): session locking, retries, autosave, `BindToClose`, transaction validation. `migrate()` refuses data from a newer schema version so it is never overwritten.
 
@@ -286,6 +315,9 @@ Every client → server remote. Order of checks = cheapest first; malformed requ
 | `EnemySyncRequest()` | 1 per 2 s | no arguments read | Full sync to the requester only. |
 | `DevCommand(id, arg)` (Studio only) | 0.1 s per player | `DevCommands.check`: id string ≤ 32 chars in the whitelist → argument matches the command's definition (whitelisted option or whole number within min/max) | The remote is created only when `RunService:IsStudio()`; handlers never exist in production. |
 | `ItemInspect(request)` RemoteFunction (Studio only, P2.1) | 0.1 s per player; batches 1 s cooldown | `ItemDevRequest.validate`: table with only known fields, action whitelisted, item level 1–255, quality 0–20, rarity/category/type/base known ids, count 1–1000 | Created only in Studio. Generates `Dev`-origin preview items held per player; never granted, never persisted. **No production item-generation remote exists.** |
+
+| `InventoryRequest(request)` (P2.2) | 12 burst, 8/s per player | `InventoryRequest.validate`: table, action whitelisted (Move / Equip / Unequip / SwapEquip / Sort / Sync), only the action's keys, `seq` whole 1..2³¹−1, `rev` whole ≥ 0, slot indices whole 1..capacity, equipment slot strings ≤ 16, item id string ≤ 40 → session loaded → seq increasing → revision + item id at source → alive (equipment actions) → atomic `Loadout` transaction (slot ids, compatibility, requirements, space) | The client never sends item data; no action creates items. Stale requests get a full snapshot. |
+| `InventoryDev(request)` RemoteFunction (Studio only, P2.2) | 0.1 s (DevService) + 0.25 s per player | action string ≤ 16 in a whitelist; generation parameters through `ItemDevRequest.validate` | Created only in Studio. Grants server-generated or `DevLoadouts` items with fresh ids and origin `DevGrant`. |
 
 Arguments of the wrong type or with NaN/infinite values never raise server errors (type checks come first). Unit tests: `tests/Security.spec.luau`.
 
