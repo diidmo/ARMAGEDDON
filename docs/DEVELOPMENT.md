@@ -6,6 +6,7 @@
 - **P2.1 – Item Foundation: approved (2026-12-06).** The owner's manual playtest passed all eight tested categories: Developer UI, Settings UI, Item Inspector, item progression, batch generation, validation, combat regression and Output. The 29 individual acceptance criteria were **not** reported one by one; they are covered by these eight categories only.
 - **Audio fix after P2.1 (2026-12-06): Roblox default character sounds disabled** (footsteps and the other default character sounds bypassed the volume settings). Automated checks pass; **not yet tested in Studio** (see *Default character sounds – manual test*).
 - **P2.2 – Inventory & Equipment: implemented 2026-12-06, awaiting the owner's Studio test.** Automated checks pass (380 tests, CI). **Claude has not run or seen the inventory UI or any gameplay integration in Studio** – nothing of it is manually verified. Checklist: *P2.2 acceptance criteria* below.
+- **P2.2 blocking issue fixed (2026-12-06, not yet tested in Studio):** I (inventory) and O (settings) did nothing. Root cause and fix: *Fix during P2.2 – keyboard shortcuts I and O* below. P2.2 is **not approved yet**.
 - **Next:** owner tests P2.2. **P2.3 (loot drops), crafting and later milestones must not start before manual approval.**
 - **Phase 2 plan:** P2.1–P2.9 plus the separate Art Pass A1 (ROADMAP.md). The approved `ITEMIZATION_DESIGN.md` §1–§9 (T5–T0 unique and rune hierarchy) is preserved; §10 documents P2.1.
 - **Design update 2026-12-06 – Wings / Celestial Ascension (docs only):** wings are a permanent, non-item character progression system (T5 Awakened → T0 Divine Wings, +0 to +9, gold + account-bound materials, never destroyed). Supersedes earlier random-drop / affix / tradable wing proposals. Design: `docs/WING_PROGRESSION_DESIGN.md`. Planned as its own Phase 2 milestone, not part of P2.1. Nothing implemented.
@@ -182,6 +183,16 @@ Implemented by Claude; **not played or viewed in Studio by Claude.** All values 
 - **Client:** `InventoryController` (I): equipment silhouette + Wings placeholder, 6 × 10 grid, rarity borders, category glyph icons, search, category filter, Sort, capacity, character summary, drag-and-drop with valid/invalid highlights, right-click equip/unequip, notices, tooltips (red unmet requirements), Alt advanced info, Shift comparison (both rings; two-hander + displaced off-hand). Character panel shows base + bonus attributes, new stats, resistances, reserved stats, crit and cooldown per skill. `InputController` pointer blockers prevent casts and camera zoom over the inventory.
 - **Automated tests:** 77 new (Inventory 11, Equipment 22, InventorySave 9, EquipmentStats 12, InventoryRequest 7, DevLoadouts 4, InventoryView 9, InventorySecurity 3) – 380 total. One existing test changed: the SaveSchema v1→v2 test now expects `CURRENT_VERSION` because the migration chain continues to v3.
 
+### Fix during P2.2 – keyboard shortcuts I and O (2026-12-06)
+
+- **Symptom (owner report):** pressing I (inventory) or O (settings, since P2.1) did nothing; no visible response.
+- **Root cause (code inspection – Claude could not reproduce in Studio):** every UI toggle listened with `UserInputService.InputBegan` and returned early when `gameProcessed` was true. Roblox's default **PlayerModule camera script binds I and O (zoom in/out, plus the arrow keys) with ContextActionService** (`RbxCameraKeypress`). Keys handled by a ContextActionService action reach `InputBegan` with `gameProcessed = true`, so the Settings and Inventory listeners never saw them. C and F4 are not bound by Roblox, which is why the character sheet and dashboard worked. The bug was latent since Settings got the O key (P2.1) and reappeared with the same pattern for I. ARMAGEDDON's custom (Scriptable) camera never used Roblox's I/O zoom.
+- **Fix (architecture, no duplicate listeners):** one shortcut path. `Config/Hotkeys` lists the UI shortcuts (I, O, C, F4); `InputController.BindHotkey(id, callback)` binds each with **ContextActionService at priority 3000** (above the default camera's 2000) and runs the callback once per press; presses while a TextBox or the chat bar has focus are passed on (typing never opens windows). Inventory, Settings, Character panel and Dashboard all use it; their old `InputBegan` toggle listeners were removed. Combat input (mouse buttons, Space via `OnKeyPressed`), chat and the Esc / Shift / Alt handling are unchanged.
+- **Bootstrap hardening:** the client bootstrap now requires, initialises and starts each controller inside `xpcall`; a failing controller is warned about, recorded and skipped while the others still start (before, one error silently stopped every later controller and its shortcuts).
+- **Studio diagnostics:** F4 → *Diagnostics* → **Input & Controllers**: live status of every controller (started / failed phase + error), every hotkey (bound, presses received, last decision: handled / ignored while typing / callback error) and other ContextActionService bindings on hotkey keys (expected: `RbxCameraKeypress` on I and O). Every hotkey press prints one Output line in Studio (`[Input] I → Inventory: handled`), and a summary line appears ~3 s after start (`[InputDiagnostics] …`).
+- **HUD:** a clickable **INVENTORY [I]** button at the top right (left of the settings gear).
+- **Automated tests:** new `Hotkeys` spec (7 tests): configured keys and priority, press/typing/release decisions, conflict detection (camera on I/O, never our own actions), every hotkey bound via `BindHotkey`, regression guard that no controller reads a toggle key directly, bootstrap isolation, Settings controls list – 387 total.
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -218,7 +229,9 @@ Implemented by Claude; **not played or viewed in Studio by Claude.** All values 
 | 2026-12-06 | Default character sound fix: StyLua, Selene, Lune (+3 Audio tests), `rojo build` | GitHub Actions CI | **Passed** – 303 tests (300 previous + 3 new), 0 lint errors, place builds (first run) |
 | – | Default character sounds silent in Studio (footsteps, jump/land, death, respawn, second player) | Owner | **Not yet tested** |
 | 2026-12-06 | P2.2: StyLua, Selene, Lune (+ Inventory, Equipment, InventorySave, EquipmentStats, InventoryRequest, DevLoadouts, InventoryView, InventorySecurity specs), `rojo build`, Luau parse check of all sources | Local + GitHub Actions CI | **Passed** – 380 tests (303 previous + 77 new), place builds (first CI run: two Selene warnings – a shadowed variable and an unused constant – fixed) |
-| – | P2.2 inventory UI and gameplay integration in Studio | Owner | **Not yet tested** |
+| – | P2.2 inventory UI and gameplay integration in Studio | Owner | **Failed: I and O did nothing** (owner report) → keyboard fix below |
+| 2026-12-06 | Keyboard shortcut fix: StyLua, Selene, Lune (+ Hotkeys spec), `rojo build`, Luau parse check | Local + GitHub Actions CI | **Passed** – 387 tests (380 previous + 7 new), place builds |
+| – | Shortcuts I / O / C / F4, HUD Inventory button, diagnostics panel in Studio | Owner | **Not yet tested** |
 
 ## Known issues
 
@@ -320,6 +333,13 @@ Implemented by Claude; **not played or viewed in Studio by Claude.** All values 
 **Startup and regression**
 1. No red errors in Output; InventoryService and InventoryDevService start. Phase 1 gameplay unchanged (movement, Holy Bolt, Flame of Judgment, dodge, waves, boss, level-ups, audio). No footstep sounds return.
 2. F4 dashboard, O settings, C character panel, Audio Mixer, Performance panel and Item Inspector still work. Chat still works and typing never opens the inventory.
+
+**Keyboard shortcuts and diagnostics (fix during P2.2)**
+2a. **I** opens/closes the inventory, **O** the settings, **C** the character sheet, **F4** the dashboard. Each press prints `[Input] <key> → <id>: handled` in Output (Studio).
+2b. Typing an "i", "o" or "c" in the chat or in the dashboard search box opens nothing (Output shows "ignored – a text box or the chat bar has keyboard focus", or nothing at all).
+2c. The **INVENTORY [I]** button at the top right (left of the gear) opens and closes the inventory.
+2d. F4 → Diagnostics → *Input & Controllers*: every controller "started", every hotkey "bound"; I and O listed as also bound by `RbxCameraKeypress`. ~3 s after Play, Output shows `[InputDiagnostics] 4 hotkeys bound; 0 controller failure(s); …`.
+2e. Holy Bolt (left mouse), Flame of Judgment (right mouse), dodge (Space), movement and chat still work.
 
 **Inventory window (I)**
 3. I opens and closes the window (also the × button and Esc); Esc still opens Roblox's menu as usual. The window can be dragged by its title bar.

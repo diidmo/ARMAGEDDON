@@ -48,6 +48,7 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "DevLoadouts", spec = require("./DevLoadouts.spec") },
 	{ name = "InventoryView", spec = require("./InventoryView.spec") },
 	{ name = "InventorySecurity", spec = require("./InventorySecurity.spec") },
+	{ name = "Hotkeys", spec = require("./Hotkeys.spec") },
 }
 
 local t = TestKit.new()

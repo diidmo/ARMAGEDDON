@@ -1007,9 +1007,27 @@ function InventoryController.GetState(): Loadout.State
 	return state
 end
 
+-- Clickable HUD button (top-right, left of the settings gear): opening the inventory never
+-- depends on the keyboard shortcut alone.
+local function buildHudButton()
+	local hudGui = UIKit.screen(GUI_NAME .. "Button", Theme.DisplayOrder.Hud + 5)
+	local button = UIKit.button(hudGui, "INVENTORY  [I]", {
+		width = UDim.new(0, 132),
+		height = 36,
+		tooltip = "Inventory & equipment (I)",
+		onClick = InventoryController.Toggle,
+	})
+	button.Name = "InventoryButton"
+	button.AnchorPoint = Vector2.new(1, 0)
+	button.Position = UDim2.new(1, -56, 0, 12)
+	button.TextColor3 = C.Gold
+	UIKit.autoScale(button)
+end
+
 function InventoryController.Start()
 	requestEvent = Net.event("InventoryRequest")
 	build()
+	buildHudButton()
 	Net.event("InventorySync").OnClientEvent:Connect(onSync)
 
 	-- The pointer belongs to the inventory while it is over the window or dragging.
@@ -1031,7 +1049,9 @@ function InventoryController.Start()
 		return insideWindow or tooltipHost.Visible
 	end)
 
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	-- Escape and the Shift / Alt modifiers are read regardless of gameProcessed (they only
+	-- cancel / close / refresh the tooltip); the I toggle is a ContextActionService hotkey.
+	UserInputService.InputBegan:Connect(function(input)
 		if input.KeyCode == Enum.KeyCode.Escape then
 			-- Never sinks the key: Roblox's own menu keeps working.
 			if dragging or press then
@@ -1054,13 +1074,10 @@ function InventoryController.Start()
 			refreshTooltip()
 			return
 		end
-		if gameProcessed then
-			return
-		end
-		if key.Name == InventoryConfig.ToggleKey then
-			InventoryController.Toggle()
-		end
 	end)
+	-- I is also bound by Roblox's default camera (zoom), so UserInputService reports it as
+	-- gameProcessed: the toggle goes through InputController's ContextActionService hotkeys.
+	InputController.BindHotkey("Inventory", InventoryController.Toggle)
 	UserInputService.InputEnded:Connect(function(input)
 		local key = input.KeyCode
 		if

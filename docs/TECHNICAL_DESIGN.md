@@ -267,6 +267,14 @@ Design rules: ITEMIZATION_DESIGN §12. Architecture:
 - **Input safety:** `InputController.AddPointerBlocker` – while the pointer is over the inventory window or an item is being dragged, mouse buttons and the wheel count as UI-captured: no Holy Bolt / Flame of Judgment casts and no camera zoom. The window itself is `Active`. Esc cancels a drag or closes the window without consuming Roblox's menu key.
 - **Lifecycle:** state is created when the profile exists (retry up to 10 s), released on leave (owner registry cleared, rate limiter entry removed). Respawn keeps every item; drags are cancelled on death.
 
+### Keyboard shortcuts (fix during P2.2)
+
+- **Rule:** UI toggle keys are declared in `Shared/Config/Hotkeys` (I inventory, O settings, C character sheet, F4 dashboard) and bound only through `InputController.BindHotkey(id, callback)`, which uses `ContextActionService:BindActionAtPriority` at priority 3000. **Never** read a toggle key from `UserInputService.InputBegan` behind `if gameProcessed then return`: a key bound by any ContextActionService action – Roblox's default camera binds I, O and the arrow keys (`RbxCameraKeypress`, priority 2000) – arrives with `gameProcessed = true`. This was the cause of "I and O do nothing".
+- `HotkeyRules.decide(state, typing)` (pure, tested): a key press with no TextBox / chat focus is handled and sunk; while typing it is passed on; releases are ignored. Callbacks run in `pcall`; errors are recorded.
+- Gameplay input is unchanged: mouse skills via `IsActionHeld` (gameProcessed + pointer blockers), Space via `OnKeyPressed`, WASD via `IsKeyHeld`.
+- **Bootstrap:** controllers are required / initialised / started in `xpcall`; failures go to `Client/ClientDiagnostics` and Output, and the remaining controllers still start.
+- **Diagnostics (Studio):** `InputDiagnosticsController` adds *Input & Controllers* to the dashboard's Diagnostics tab (controller status, hotkey status, ContextActionService conflicts via `GetAllBoundActionInfo`) and prints one line per hotkey press plus a start-up summary.
+
 ### Default Roblox character sounds (fix after P2.1)
 
 Roblox inserts a default `RbxCharacterSounds` LocalScript into each player's PlayerScripts; on every client it creates Sounds in each character's HumanoidRootPart (Running, Jumping, Landing, FreeFalling, Climbing, Swimming, Splash, GettingUp, Died). They bypass our SoundGroups. ARMAGEDDON ships an empty LocalScript with that name in StarterPlayerScripts (`src/player/`), which replaces the default (same pattern as the empty `Health` character script). `CharacterSoundController` destroys any remaining default sound (names in `Config/Audio.DefaultCharacterSounds`, only directly under HumanoidRootPart/Head) for every character, including remote, joining and respawned ones. Rule: ARMAGEDDON's own sounds are never parented to characters, so the safety net can never remove them.

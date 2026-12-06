@@ -579,6 +579,10 @@ Resistances, block and life regeneration are flat points (resistance 30 = +30 %)
 
 **Dev kits (`Shared/Inventory/DevLoadouts`, Studio only, not balance):** Starter (item level 5, Normal/Magic T5), Archangel caster (item level 40, T4/T5 spell damage, cast speed, crit, mana, movement, resistances), High-level (item level 160, T1/T2, late requirements). Every value is the midpoint of its range.
 
+### Hotkeys – `src/shared/Config/Hotkeys.luau` (fix during P2.2, input – not balance)
+
+I = Inventory, O = Settings, C = Character sheet, F4 = Developer dashboard (Studio only). ContextActionService priority 3000 (Roblox's default camera: 2000). Studio logs one Output line per hotkey press (`LogPressesInStudio = true`).
+
 ### Settings – `src/shared/Config/Settings.luau` and `UITheme.luau` (P2.1, UI – not balance)
 
 Camera distance default 70 studs (slider 40–110, step 1); wheel zoom on; damage numbers on; splash numbers on; volume slider step 1 %. Volume defaults stay in `Config/Audio.DefaultVolumes`, quality default in `Config/Quality`. Settings are session-only (not saved). UI scale: reference height 1080, clamped 0.7–1.25.

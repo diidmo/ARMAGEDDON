@@ -8,6 +8,7 @@
 local Players = game:GetService("Players")
 
 local Controllers = script:WaitForChild("Controllers")
+local ClientDiagnostics = require(script:WaitForChild("ClientDiagnostics"))
 
 local CONTROLLER_ORDER: { string } = {
 	"InputController",
@@ -34,6 +35,7 @@ local CONTROLLER_ORDER: { string } = {
 	"AudioMixerController", -- M9.1: Studio-only Audio Mixer (dashboard tab)
 	"ItemInspectorController", -- P2.1: Studio-only Item Inspector (dashboard tab)
 	"PerfController", -- M10: Studio-only performance panel, report, benchmark frame capture
+	"InputDiagnosticsController", -- P2.2 fix: Studio-only controller/hotkey diagnostics panel
 }
 
 type Controller = {
@@ -43,23 +45,58 @@ type Controller = {
 
 local loaded: { { name: string, module: Controller } } = {}
 
+-- P2.2 input fix: every phase runs in xpcall. A failing controller is reported (Output +
+-- ClientDiagnostics, shown in the Studio diagnostics panel) and skipped; the others still
+-- start. Before, one error stopped the bootstrap and every later controller (and its
+-- shortcuts) silently never started.
+local function run(name: string, phase: string, fn: () -> ()): boolean
+	local ok, err = xpcall(fn, debug.traceback)
+	if not ok then
+		ClientDiagnostics.fail(name, phase, err)
+		warn(string.format("[ARMAGEDDON] Controller %s failed in %s: %s", name, phase, tostring(err)))
+	end
+	return ok
+end
+
 for _, name in CONTROLLER_ORDER do
-	local moduleScript = Controllers:WaitForChild(name)
-	assert(moduleScript:IsA("ModuleScript"), "Controller is not a ModuleScript: " .. name)
-	table.insert(loaded, { name = name, module = require(moduleScript) :: any })
+	local entry = ClientDiagnostics.entry(name)
+	run(name, "require", function()
+		local moduleScript = Controllers:WaitForChild(name, 10)
+		assert(moduleScript and moduleScript:IsA("ModuleScript"), "Controller is not a ModuleScript: " .. name)
+		table.insert(loaded, { name = name, module = require(moduleScript) :: any })
+		entry.required = true
+	end)
 end
 
-for _, entry in loaded do
-	if entry.module.Init then
-		entry.module.Init()
+for _, item in loaded do
+	local entry = ClientDiagnostics.entry(item.name)
+	entry.initialized = run(item.name, "Init", function()
+		if item.module.Init then
+			item.module.Init()
+		end
+	end)
+end
+
+for _, item in loaded do
+	local entry = ClientDiagnostics.entry(item.name)
+	if entry.initialized then
+		entry.started = run(item.name, "Start", function()
+			if item.module.Start then
+				item.module.Start()
+			end
+		end)
+		if entry.started then
+			print("[ARMAGEDDON] Controller started: " .. item.name)
+		end
 	end
 end
 
-for _, entry in loaded do
-	if entry.module.Start then
-		entry.module.Start()
-	end
-	print("[ARMAGEDDON] Controller started: " .. entry.name)
-end
-
-print(string.format("[ARMAGEDDON] Client ready for %s (%d controllers)", Players.LocalPlayer.Name, #loaded))
+local failures = ClientDiagnostics.failures()
+print(
+	string.format(
+		"[ARMAGEDDON] Client ready for %s (%d controllers%s)",
+		Players.LocalPlayer.Name,
+		#loaded,
+		if failures > 0 then string.format(", %d FAILED – see warnings above", failures) else ""
+	)
+)

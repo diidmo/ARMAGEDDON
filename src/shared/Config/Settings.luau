@@ -34,6 +34,7 @@ return table.freeze({
 		{ "Holy Bolt", "Left Mouse Button" },
 		{ "Flame of Judgment", "Right Mouse Button" },
 		{ "Dodge", "Space" },
+		{ "Inventory", "I" },
 		{ "Character sheet", "C" },
 		{ "Settings", "O" },
 		{ "Zoom", "Mouse Wheel" },
