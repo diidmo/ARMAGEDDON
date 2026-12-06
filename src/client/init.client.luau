@@ -28,6 +28,7 @@ local CONTROLLER_ORDER: { string } = {
 	"SkillController",
 	"DodgeController", -- Space dash, prediction and visuals (M7)
 	"CharacterPanelController", -- C: character sheet and attribute allocation (M6)
+	"InventoryController", -- P2.2: I: inventory + equipment window (server-authoritative)
 	"LevelUpController", -- level-up banner, beam and ring (M6)
 	"DevPanelController", -- P2.1 developer dashboard, inert outside Studio
 	"AudioMixerController", -- M9.1: Studio-only Audio Mixer (dashboard tab)

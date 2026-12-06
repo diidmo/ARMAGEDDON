@@ -14,6 +14,9 @@
 	A cleared key or button must be pressed again, so input can never get stuck.
 	5. OnKeyPressed(key, callback) (M7): one call per physical press (holding never repeats),
 	   with the same rules (ignored when UI captured the key or while typing).
+	6. Pointer blockers (P2.2): AddPointerBlocker(fn) – while any blocker returns true (e.g. the
+	   pointer is over the inventory window, or an item is being dragged), mouse buttons and
+	   the wheel count as captured by UI: right-click never casts Flame of Judgment there.
 ]]
 
 local RunService = game:GetService("RunService")
@@ -36,6 +39,7 @@ local pressedKeys: { [Enum.KeyCode]: boolean } = {}
 local pressedButtons: { [Enum.UserInputType]: boolean } = {}
 local chatInputBar: Instance? = nil
 local pressCallbacks: { [Enum.KeyCode]: { () -> () } } = {}
+local pointerBlockers: { () -> boolean } = {}
 
 local function isChatBarFocused(): boolean
 	if not chatInputBar or chatInputBar.Parent == nil then
@@ -62,6 +66,9 @@ end
 
 local function onInputBegan(input: InputObject, gameProcessed: boolean)
 	if gameProcessed then
+		return
+	end
+	if isMouseButton(input.UserInputType) and InputController.IsPointerBlocked() then
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.Keyboard then
@@ -107,6 +114,20 @@ function InputController.OnKeyPressed(key: Enum.KeyCode, callback: () -> ())
 		pressCallbacks[key] = callbacks
 	end
 	table.insert(callbacks, callback)
+end
+
+-- True while a registered UI (inventory) owns the mouse pointer.
+function InputController.IsPointerBlocked(): boolean
+	for _, blocker in pointerBlockers do
+		if blocker() then
+			return true
+		end
+	end
+	return false
+end
+
+function InputController.AddPointerBlocker(blocker: () -> boolean)
+	table.insert(pointerBlockers, blocker)
 end
 
 function InputController.Start()

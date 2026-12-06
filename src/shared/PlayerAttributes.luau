@@ -42,7 +42,28 @@ return table.freeze({
 		increasedPhysicalAttackDamage = "IncreasedPhysicalAttackDamage",
 		increasedSpellDamage = "IncreasedSpellDamage",
 		increasedAttackSpeed = "IncreasedAttackSpeed",
+		-- P2.2 equipment stats
+		increasedHolyDamage = "IncreasedHolyDamage",
+		increasedCritChance = "IncreasedCritChance",
+		addedCritMultiplier = "AddedCritMultiplier",
+		increasedCastSpeed = "IncreasedCastSpeed",
+		movementSpeedMultiplier = "MovementSpeedMultiplier",
+		fireResistance = "FireResistance",
+		coldResistance = "ColdResistance",
+		lightningResistance = "LightningResistance",
+		holyResistance = "HolyResistance",
+		chaosResistance = "ChaosResistance",
 	}),
+	-- P2.2: bonus attribute points from active equipment (attribute id -> attribute name).
+	BonusAttributes = table.freeze({
+		strength = "BonusStrength",
+		dexterity = "BonusDexterity",
+		intelligence = "BonusIntelligence",
+		vitality = "BonusVitality",
+	}),
+	-- P2.2: JSON { stat: total } of reserved (not yet functional) global equipment stats,
+	-- shown in the character panel as "not active yet".
+	ReservedItemStats = "ReservedItemStats",
 
 	-- JSON { [skillId]: Modifiers } of the player's active skill modifiers (M5: Studio test
 	-- presets only). Clients use it for tooltips/local gating; the server never reads it back.

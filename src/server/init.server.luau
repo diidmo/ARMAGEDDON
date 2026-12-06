@@ -22,6 +22,8 @@ local SERVICE_ORDER = {
 	"TrainingDummyService", -- inert outside Studio
 	"ItemService", -- P2.1: item definitions + server-authoritative generation (no remotes)
 	"ItemDevService", -- P2.1: Studio-only Item Inspector backend (registers with DevService)
+	"InventoryService", -- P2.2: server-authoritative inventory + equipment (stats provider)
+	"InventoryDevService", -- P2.2: Studio-only inventory tools (registers with DevService)
 	"PerfService", -- M10: Studio-only server performance sampling
 	"BenchmarkService", -- M10: Studio-only benchmarks + lifecycle test (registers dev commands)
 	"DevService", -- inert outside Studio

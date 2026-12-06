@@ -5,7 +5,8 @@
 - **Phase:** **1 – Core Prototype: approved for continued development (2026-12-06).** Completion report: `docs/PHASE1_REPORT.md`.
 - **P2.1 – Item Foundation: approved (2026-12-06).** The owner's manual playtest passed all eight tested categories: Developer UI, Settings UI, Item Inspector, item progression, batch generation, validation, combat regression and Output. The 29 individual acceptance criteria were **not** reported one by one; they are covered by these eight categories only.
 - **Audio fix after P2.1 (2026-12-06): Roblox default character sounds disabled** (footsteps and the other default character sounds bypassed the volume settings). Automated checks pass; **not yet tested in Studio** (see *Default character sounds – manual test*).
-- **Next:** **P2.2 – Inventory & Equipment – waits for its implementation specification.** Nothing of P2.2 has been started.
+- **P2.2 – Inventory & Equipment: implemented 2026-12-06, awaiting the owner's Studio test.** Automated checks pass (380 tests, CI). **Claude has not run or seen the inventory UI or any gameplay integration in Studio** – nothing of it is manually verified. Checklist: *P2.2 acceptance criteria* below.
+- **Next:** owner tests P2.2. **P2.3 (loot drops), crafting and later milestones must not start before manual approval.**
 - **Phase 2 plan:** P2.1–P2.9 plus the separate Art Pass A1 (ROADMAP.md). The approved `ITEMIZATION_DESIGN.md` §1–§9 (T5–T0 unique and rune hierarchy) is preserved; §10 documents P2.1.
 - **Design update 2026-12-06 – Wings / Celestial Ascension (docs only):** wings are a permanent, non-item character progression system (T5 Awakened → T0 Divine Wings, +0 to +9, gold + account-bound materials, never destroyed). Supersedes earlier random-drop / affix / tradable wing proposals. Design: `docs/WING_PROGRESSION_DESIGN.md`. Planned as its own Phase 2 milestone, not part of P2.1. Nothing implemented.
 - **M10:** **lightly playtested by the player in Studio – "everything works well"; approved as part of Phase 1.** By owner decision the extensive benchmarks, memory/lifecycle profiling, multiplayer validation and production security testing are **postponed to the Alpha stage** and remain **outstanding (not performed, not passed)**. All performance tools, automated tests and security improvements stay in the project.
@@ -171,6 +172,16 @@ Implemented by Claude; **not played or viewed in Studio by Claude.** All values 
 - **Audit of other default sounds:** see *Known issues* (P2.1 audio audit).
 - **Automated tests:** 3 new Audio tests (default sound list, name/parent matching that cannot hit custom sounds, project mapping and empty override) – 303 total.
 
+### P2.2 – Inventory & Equipment (2026-12-06)
+
+Implemented by Claude; **not played or viewed in Studio by Claude.** All values **[Preliminary]**. Design: ITEMIZATION_DESIGN §12; architecture: TECHNICAL_DESIGN → Inventory and equipment (P2.2); formulas: BALANCE → Inventory & equipment.
+- **Inventory / equipment core (pure, Lune-tested):** 60-slot container, atomic `Loadout` transactions (equip, unequip, move, swap, sort) with ownership invariants and a revision counter; requirements via least-fixed-point active set; weapon rules (two-hand, Bow + Quiver, Shield/Focus, dual wield without bonuses); ring rule (empty ring slot, else Ring 1); deterministic sort.
+- **Server:** `InventoryService` (per-player state from the session save, global owner registry, `InventoryRequest` pipeline with rate limit / shape / sequence / revision / item-id / alive checks, `InventorySync` full + delta + result messages, session save after every change, stats provider for CharacterService); `InventoryDevService` (Studio-only tools). `CharacterService` applies equipment stats and publishes bonus attributes / reserved stats; `MovementService` validates with the per-player movement-speed multiplier (1.5 s grace after a decrease).
+- **Stats (functional subset):** life, mana, regeneration, Str/Dex/Int/all attributes, spell damage, Holy damage, crit chance, crit multiplier, cast speed (cast time only), movement speed. Resistances display only (cap 75 %). Everything else reserved.
+- **Save:** schema v3 with migration from v2; validation and quarantine (invalid, preview, duplicate items); never rerolls. Session only.
+- **Client:** `InventoryController` (I): equipment silhouette + Wings placeholder, 6 × 10 grid, rarity borders, category glyph icons, search, category filter, Sort, capacity, character summary, drag-and-drop with valid/invalid highlights, right-click equip/unequip, notices, tooltips (red unmet requirements), Alt advanced info, Shift comparison (both rings; two-hander + displaced off-hand). Character panel shows base + bonus attributes, new stats, resistances, reserved stats, crit and cooldown per skill. `InputController` pointer blockers prevent casts and camera zoom over the inventory.
+- **Automated tests:** 77 new (Inventory 11, Equipment 22, InventorySave 9, EquipmentStats 12, InventoryRequest 7, DevLoadouts 4, InventoryView 9, InventorySecurity 3) – 380 total. One existing test changed: the SaveSchema v1→v2 test now expects `CURRENT_VERSION` because the migration chain continues to v3.
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -206,8 +217,12 @@ Implemented by Claude; **not played or viewed in Studio by Claude.** All values 
 | 2026-12-06 | P2.1 manual playtest in Studio | Owner (player) | **Passed – P2.1 approved.** Eight tested categories passed: Developer UI, Settings UI, Item Inspector, item progression, batch generation, validation, combat regression, Output. The 29 individual acceptance criteria were not reported one by one. |
 | 2026-12-06 | Default character sound fix: StyLua, Selene, Lune (+3 Audio tests), `rojo build` | GitHub Actions CI | **Passed** – 303 tests (300 previous + 3 new), 0 lint errors, place builds (first run) |
 | – | Default character sounds silent in Studio (footsteps, jump/land, death, respawn, second player) | Owner | **Not yet tested** |
+| 2026-12-06 | P2.2: StyLua, Selene, Lune (+ Inventory, Equipment, InventorySave, EquipmentStats, InventoryRequest, DevLoadouts, InventoryView, InventorySecurity specs), `rojo build`, Luau parse check of all sources | Local + GitHub Actions CI | **Passed** – 380 tests (303 previous + 77 new), place builds (first CI run: two Selene warnings – a shadowed variable and an unused constant – fixed) |
+| – | P2.2 inventory UI and gameplay integration in Studio | Owner | **Not yet tested** |
 
 ## Known issues
+
+- P2.2: items are session-only (no DataStore) and only obtainable through Studio dev tools until P2.3. Placeholder glyph icons. Resistances have no mitigation; reserved modifiers have no effect. One inventory request in flight at a time (no optimistic client prediction). PC mouse/keyboard only. Inventory-item requirement colours use the current totals (including bonuses from equipped items); the server's fixed-point check is authoritative.
 
 - Studio shows `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type` (x2). No project code loads assets, so this comes from Studio or a plugin, not ARMAGEDDON. Harmless; ignored unless it starts affecting the game.
 - M1: default Roblox keyboard controls are disabled, so mobile/gamepad movement does not work yet (PC-only for Phase 1; InputController abstraction comes with skills in M3).
@@ -297,6 +312,45 @@ Implemented by Claude; **not played or viewed in Studio by Claude.** All values 
 - P2.1: Selene runs only in CI (the Roblox standard library cannot be downloaded in Claude's environment).
 - P2.1 audio audit – other default Roblox sounds that bypass our volume settings: (a) the default character sounds (RbxCharacterSounds) – **now disabled**; (b) Roblox's own menu/CoreGui sounds (Escape menu, notifications) – controlled by Roblox's client settings, not by the game; (c) voice chat – only if enabled in Game Settings (it is not used); (d) Explosion, Tool and emote sounds – not used by ARMAGEDDON (no Explosion or Tool instances; the default Animate script plays no sounds). All of ARMAGEDDON's own sounds are created by AudioController in our SoundGroups.
 - Fix after P2.1: if Roblox changes how the default character sound script is installed, the override may stop working; the safety net then removes the sounds and warns once in Studio.
+
+## P2.2 acceptance criteria
+
+**Status: not yet tested in Studio.** Start Rojo (`rojo serve C:\Users\<you>\Documents\GitHub\ARMAGEDDON`), connect the Studio plugin, press Play and keep the Output window open. Grant test items with **F4 → Items & Equipment → Inventory & Equipment** (Studio only).
+
+**Startup and regression**
+1. No red errors in Output; InventoryService and InventoryDevService start. Phase 1 gameplay unchanged (movement, Holy Bolt, Flame of Judgment, dodge, waves, boss, level-ups, audio). No footstep sounds return.
+2. F4 dashboard, O settings, C character panel, Audio Mixer, Performance panel and Item Inspector still work. Chat still works and typing never opens the inventory.
+
+**Inventory window (I)**
+3. I opens and closes the window (also the × button and Esc); Esc still opens Roblox's menu as usual. The window can be dragged by its title bar.
+4. Left: character summary, silhouette with 10 slots and a non-interactive "Wings (soon)" placeholder. Right: 6 × 10 grid, search box, category filter, Sort, capacity "x / 60".
+5. *Grant Starter Set* → 10 items appear in the first free slots with grey (Normal) / blue (Magic) borders and category icons; capacity updates. Repeat → new items with new ids (*Print Inventory*).
+6. Hover shows a tooltip next to the cursor that stays on screen near the screen edges: name, base, rarity, properties, item level, requirements, modifiers with dividers.
+7. Hold **Alt**: prefix/suffix, tier, value, range, scope, tags and status appear; reserved modifiers are grey with ◇.
+8. Hold **Shift** over an inventory item: side-by-side comparison with the equipped item(s), green/red differences. A ring shows two panels (Ring 1, Ring 2). A two-hander with a focus equipped compares against both. **Shift + Alt** together works.
+
+**Equipping**
+9. Right-click an inventory item → it moves into its slot; right-click the equipped item → back to the inventory. **Right-click never casts Flame of Judgment** and left-click never casts Holy Bolt while over the window; the mouse wheel over the window does not zoom.
+10. Drag an item: the slot stays visible (faded), a ghost follows the cursor, valid targets highlight green, invalid red. Release on a valid slot → moved/equipped/swapped; release outside → nothing changes.
+11. Ring with both ring slots full (right-click) → replaces Ring 1; drag onto Ring 2 replaces Ring 2. Drag Ring 1 onto Ring 2 → swap.
+12. Two-hander (e.g. staff from *Generate + Grant*) while a focus is equipped → focus returns to the inventory. Shield/Focus with a one-hander OK; quiver only with a bow; dual-wield two one-handers (drag to Off Hand) OK.
+13. *Grant High-Level* at level 1: requirements in red; equipping is refused with a short notice ("Required Level 68", "Requires 140 Strength"). Use dev SetLevel 255 and enough attributes → equipping works.
+14. Fill the inventory (*Fill Inventory*), then try to unequip or equip something that displaces an item → "Inventory full", nothing changes.
+15. *Sort* orders items by category → rarity → item level → name; search ("life", "ring", "magic") and the category filter only dim items, never move them.
+
+**Stats**
+16. *Grant Caster Set* and equip it: C panel shows bonus attributes in green "(+N)", higher maximum life/mana, spell damage, crit chance/multiplier, cast speed, movement speed; Holy Bolt / Flame of Judgment damage in the Skills section rises; FoJ cooldown unchanged.
+17. Boots with movement speed make the character visibly faster; unequipping them returns to normal speed without rubber-banding.
+18. Equip/unequip repeatedly: stats return exactly to the previous values (no accumulation). Current life/mana are not refilled by equipping; level-up still refills.
+19. Resistances appear in the C panel (capped at 75 %) with the note that they do not reduce damage yet; reserved stats listed as "Reserved (no effect yet)".
+
+**Robustness**
+20. Die with items equipped: items stay; equipment changes while dead show "Cannot change equipment while dead"; after respawn stats are the same as before death.
+21. Close the window or die while dragging → the drag is cancelled, no item is lost.
+22. *Validate Ownership* → "Ownership invariants OK"; *Save Round Trip* → OK; *Print Stat Contrib.* lists the equipped items' global modifiers.
+23. No item is ever duplicated or vanishes during fast clicking/dragging (spam right-click on one item).
+
+**Deferred (not part of P2.2 approval):** multiplayer, persistence across sessions, performance measurements, production security testing.
 
 ## Default character sounds – manual test (fix after P2.1)
 

@@ -17,7 +17,10 @@
 
 local SaveSchema = {}
 
-SaveSchema.CURRENT_VERSION = 2
+SaveSchema.CURRENT_VERSION = 3
+
+-- = Config/Inventory.Capacity (checked by a unit test; SaveSchema stays dependency-free).
+SaveSchema.DEFAULT_INVENTORY_CAPACITY = 60
 
 export type GameMode = "Trade" | "SSF"
 
@@ -26,6 +29,15 @@ export type Attributes = {
 	dexterity: number,
 	intelligence: number,
 	vitality: number,
+}
+
+export type SavedInventory = {
+	capacity: number,
+	items: { { slot: number, item: any } },
+}
+
+export type SavedEquipment = {
+	items: { { slot: string, item: any } },
 }
 
 export type CharacterData = {
@@ -42,8 +54,10 @@ export type CharacterData = {
 	bonusAttributePoints: number,
 	bonusSkillPoints: number,
 	skills: { [string]: number }, -- future class skill-tree investments: nodeId/skillId -> points
-	inventory: { any }, -- items (Phase 3)
-	equipment: { [string]: any }, -- slot -> item (Phase 3)
+	-- v3 (P2.2): session save representation, see Inventory/InventorySave.
+	inventory: SavedInventory,
+	equipment: SavedEquipment,
+	quarantine: { any }, -- invalid saved item data kept for inspection, never usable
 	currency: { [string]: number }, -- currencyId -> amount (Phase 7)
 	campaign: { [string]: any }, -- campaign progression (Phase 5)
 	abyss: { [string]: any }, -- Abyss progression (Phase 6)
@@ -68,6 +82,43 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 			character.skills = character.skills or {}
 		end
 		data.schemaVersion = 2
+		return data
+	end,
+	-- v2 -> v3 (P2.2): inventory / equipment become slot-based containers. Old data was an
+	-- (always empty in Phase 1) item array and a slot map; any entries are carried over as
+	-- saved entries and validated by InventorySave on load (invalid ones are quarantined).
+	[2] = function(data)
+		for _, character in data.characters or {} do
+			local oldInventory = character.inventory
+			local items = {}
+			if type(oldInventory) == "table" and oldInventory.items == nil then
+				for index, entry in oldInventory do
+					if type(index) == "number" then
+						table.insert(items, { slot = index, item = entry })
+					end
+				end
+			elseif type(oldInventory) == "table" and type(oldInventory.items) == "table" then
+				items = oldInventory.items
+			end
+			character.inventory = { capacity = SaveSchema.DEFAULT_INVENTORY_CAPACITY, items = items }
+			local oldEquipment = character.equipment
+			local equipped = {}
+			if type(oldEquipment) == "table" and oldEquipment.items == nil then
+				for slot, entry in oldEquipment do
+					if type(slot) == "string" then
+						table.insert(equipped, { slot = slot, item = entry })
+					end
+				end
+				table.sort(equipped, function(a, b)
+					return a.slot < b.slot
+				end)
+			elseif type(oldEquipment) == "table" and type(oldEquipment.items) == "table" then
+				equipped = oldEquipment.items
+			end
+			character.equipment = { items = equipped }
+			character.quarantine = character.quarantine or {}
+		end
+		data.schemaVersion = 3
 		return data
 	end,
 }
@@ -98,8 +149,9 @@ function SaveSchema.createCharacter(id: string, classId: string, gameMode: GameM
 		bonusAttributePoints = 0,
 		bonusSkillPoints = 0,
 		skills = {},
-		inventory = {},
-		equipment = {},
+		inventory = { capacity = SaveSchema.DEFAULT_INVENTORY_CAPACITY, items = {} },
+		equipment = { items = {} },
+		quarantine = {},
 		currency = {},
 		campaign = {},
 		abyss = {},

@@ -13,6 +13,7 @@
 	- Built once (ResetOnSpawn = false): respawning never duplicates it.
 ]]
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -48,6 +49,20 @@ local STAT_TEXT: { [string]: { label: string, percent: boolean, suffix: string? 
 	increasedPhysicalAttackDamage = { label = "increased Physical Attack Damage", percent = true },
 	increasedSpellDamage = { label = "increased Spell Damage", percent = true },
 	increasedAttackSpeed = { label = "increased Attack Speed", percent = true },
+	-- P2.2 equipment stats
+	increasedHolyDamage = { label = "increased Holy Damage", percent = true },
+	increasedCritChance = { label = "increased Critical Strike Chance", percent = true },
+	addedCritMultiplier = { label = "to Critical Strike Multiplier", percent = true },
+	increasedCastSpeed = { label = "increased Cast Speed (cast time only, not cooldowns)", percent = true },
+	movementSpeedMultiplier = { label = "Movement Speed", percent = false, suffix = "×" },
+}
+-- P2.2 resistances: shown, capped at 75%, NO damage mitigation yet (display only).
+local RESISTANCE_ORDER = {
+	{ "fireResistance", "Fire" },
+	{ "coldResistance", "Cold" },
+	{ "lightningResistance", "Lightning" },
+	{ "holyResistance", "Holy" },
+	{ "chaosResistance", "Chaos" },
 }
 local STAT_ORDER = {
 	"maxLife",
@@ -57,6 +72,11 @@ local STAT_ORDER = {
 	"increasedPhysicalAttackDamage",
 	"increasedSpellDamage",
 	"increasedAttackSpeed",
+	"increasedHolyDamage",
+	"increasedCritChance",
+	"addedCritMultiplier",
+	"increasedCastSpeed",
+	"movementSpeedMultiplier",
 }
 -- Stats published under other attribute names.
 local STAT_ATTRIBUTE: { [string]: string } = {
@@ -134,6 +154,9 @@ local function formatStat(statKey: string, value: number): string
 	if info.percent then
 		return string.format("%.1f%% %s", value * 100, info.label)
 	end
+	if info.suffix == "×" then
+		return string.format("%s: ×%.2f", info.label, value)
+	end
 	local number = if value % 1 == 0 then formatNumber(value) else string.format("%.2f", value)
 	return string.format("%s: %s%s", info.label, number, info.suffix or "")
 end
@@ -208,7 +231,7 @@ local function buildAttributeRow(attributeId: string, order: number): Frame
 		Name = "Value",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -(BUTTON_WIDTH * 2 + 16), 0, 0),
-		Size = UDim2.fromOffset(70, ROW_HEIGHT),
+		Size = UDim2.fromOffset(110, ROW_HEIGHT),
 		FontFace = F.Numbers,
 		TextSize = 18,
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -236,7 +259,7 @@ local function buildAttributeRow(attributeId: string, order: number): Frame
 	}, {
 		text({
 			Name = "Name",
-			Size = UDim2.new(1, -(BUTTON_WIDTH * 2 + 90), 0, ROW_HEIGHT),
+			Size = UDim2.new(1, -(BUTTON_WIDTH * 2 + 130), 0, ROW_HEIGHT),
 			FontFace = F.Numbers,
 			TextSize = 18,
 			Text = AttributesConfig.DisplayNames[attributeId],
@@ -406,7 +429,16 @@ local function skillLines(): string
 		local resolved = SkillController.GetResolved(skillId)
 		if skill and resolved then
 			local low, high = SkillController.DamageRange(resolved)
-			local line = string.format("%s: %d–%d %s", skill.displayName, low, high, resolved.damageType)
+			local line = string.format(
+				"%s: %d–%d %s\n   Crit %.1f%% ×%.2f · cooldown %.2fs",
+				skill.displayName,
+				low,
+				high,
+				resolved.damageType,
+				resolved.critChance * 100,
+				resolved.critMultiplier,
+				resolved.cooldown
+			)
 			if skill.beam and resolved.splashFraction > 0 then
 				line ..= string.format(
 					"\n   Splash (%d%%): %d–%d",
@@ -448,7 +480,13 @@ local function refresh()
 	)
 
 	for attributeId, row in attributeRows do
-		row.value.Text = tostring(getNumber(PlayerAttributes.Attributes[attributeId], 0))
+		-- P2.2: allocated points + bonus points from active equipment (shown separately).
+		local base = getNumber(PlayerAttributes.Attributes[attributeId], 0)
+		local bonus = getNumber(PlayerAttributes.BonusAttributes[attributeId], 0)
+		row.value.Text = if bonus ~= 0
+			then string.format("%d <font color='#78C478'>(+%d)</font>", base + bonus, bonus)
+			else tostring(base)
+		row.value.RichText = true
 		local canSpend = unspent > 0
 		row.plusOne.Visible = canSpend
 		row.plusBulk.Visible = canSpend
@@ -458,6 +496,27 @@ local function refresh()
 	local statLines = {}
 	for _, statKey in STAT_ORDER do
 		table.insert(statLines, formatStat(statKey, getNumber(STAT_ATTRIBUTE[statKey], 0)))
+	end
+	local resistances = {}
+	for _, entry in RESISTANCE_ORDER do
+		table.insert(
+			resistances,
+			string.format("%s %d%%", entry[2], math.floor(getNumber(PlayerAttributes.Stats[entry[1]], 0) + 0.5))
+		)
+	end
+	table.insert(statLines, "Resistances: " .. table.concat(resistances, ", "))
+	table.insert(statLines, "   (cap 75%; resistances do not reduce damage yet)")
+	-- Reserved equipment stats: aggregated from items but without a gameplay effect yet.
+	local okJson, reserved = pcall(function()
+		return HttpService:JSONDecode(tostring(player:GetAttribute(PlayerAttributes.ReservedItemStats) or "{}"))
+	end)
+	if okJson and type(reserved) == "table" and next(reserved) then
+		local names = {}
+		for stat, value in reserved do
+			table.insert(names, string.format("%s %s", stat, tostring(math.floor(value * 1000 + 0.5) / 1000)))
+		end
+		table.sort(names)
+		table.insert(statLines, "Reserved (no effect yet): " .. table.concat(names, ", "))
 	end
 	statsText.Text = table.concat(statLines, "\n")
 	skillsText.Text = skillLines()
@@ -516,6 +575,10 @@ function CharacterPanelController.Start()
 	for _, attributeName in STAT_ATTRIBUTE do
 		table.insert(watched, attributeName)
 	end
+	for _, attributeName in PlayerAttributes.BonusAttributes do
+		table.insert(watched, attributeName)
+	end
+	table.insert(watched, PlayerAttributes.ReservedItemStats)
 	for _, attributeName in watched do
 		player:GetAttributeChangedSignal(attributeName):Connect(function()
 			if panel.Visible then

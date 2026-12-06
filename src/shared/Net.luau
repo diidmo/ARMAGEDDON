@@ -19,6 +19,10 @@
 	  DodgeRequest      client -> server  (seq: number, dirX: number, dirZ: number) intent only, validated
 	  DodgeResult       server -> caller  (seq, ok: boolean, reasonOrTravel: string | number)
 	  DodgePerformed    server -> all     (userId, start: Vector3, finish: Vector3, duration) visuals
+	  InventoryRequest  client -> server  (request: { action, seq, rev, ... }) intent only; shape validated
+	                                      by Shared/Inventory/InventoryRequest, rate limited (P2.2)
+	  InventorySync     server -> owner   ({ kind = "full" | "delta" | "result", rev, ... }) authoritative
+	                                      inventory/equipment state + per-request results (P2.2)
 
 	Clients only ever send intent (CastRequest). Every server handler validates its arguments.
 	Dev-only remotes are NOT here (see DevService).
@@ -46,6 +50,8 @@ local EVENTS: { [string]: boolean } = {
 	DodgeRequest = true,
 	DodgeResult = true,
 	DodgePerformed = true,
+	InventoryRequest = true,
+	InventorySync = true,
 }
 
 local UNRELIABLE_EVENTS: { [string]: boolean } = {

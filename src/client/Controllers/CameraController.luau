@@ -16,6 +16,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local CameraConfig = require(ReplicatedStorage.Shared.Config.Camera)
 local IsoMath = require(ReplicatedStorage.Shared.Util.IsoMath)
+local InputController = require(script.Parent.InputController)
 local SettingsController = require(script.Parent.SettingsController)
 
 local RENDER_STEP_NAME = "ArmageddonCamera"
@@ -77,6 +78,9 @@ end
 local function onInputChanged(input: InputObject, gameProcessed: boolean)
 	if gameProcessed or input.UserInputType ~= Enum.UserInputType.MouseWheel then
 		return
+	end
+	if InputController.IsPointerBlocked() then
+		return -- P2.2: scrolling over the inventory never zooms the camera
 	end
 	if SettingsController.Get("WheelZoom") == false then
 		return

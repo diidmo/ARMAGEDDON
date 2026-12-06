@@ -56,7 +56,8 @@ return function(t)
 			},
 			stash = { Trade = {}, SSF = {} },
 		})
-		expectEqual(migrated.schemaVersion, 2)
+		-- P2.2: migration continues to the current version (v3); the v1 -> v2 step still runs.
+		expectEqual(migrated.schemaVersion, SaveSchema.CURRENT_VERSION)
 		expectEqual(migrated.characters.a.bonusAttributePoints, 0)
 		expectEqual(migrated.characters.a.bonusSkillPoints, 0)
 		expectEqual(type(migrated.characters.a.skills), "table")

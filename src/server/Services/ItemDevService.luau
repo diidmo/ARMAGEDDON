@@ -113,6 +113,11 @@ local function handle(player: Player, raw: any): { [string]: any }
 	return { ok = false, error = "unknown action" }
 end
 
+-- P2.2: the player's current preview item (origin "Dev"; read-only – callers copy it).
+function ItemDevService.GetPreview(player: Player): any
+	return previews[player]
+end
+
 function ItemDevService.Init()
 	-- Registered everywhere; DevService only creates the RemoteFunction inside Studio.
 	DevService.RegisterFunction("ItemInspect", handle)

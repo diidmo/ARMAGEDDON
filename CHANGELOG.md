@@ -4,6 +4,22 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (P2.2 – Inventory & Equipment, not yet tested in Studio)
+- 60-slot server-authoritative inventory (no stacking) and equipment in ten slots plus a Wings placeholder; atomic transactions for move, equip, unequip, equipment swap and server-side sort; ownership invariants and a per-server owner registry.
+- Requirements with a least-fixed-point active set (no circular attribute dependencies); changes that would deactivate other items are rejected; inactive items grant nothing and are never destroyed.
+- Weapon rules: two-handers displace incompatible off-hands, Bow + Quiver, Shield/Focus with one-handers, dual wield without bonuses; documented ring rule (empty ring slot, else Ring 1).
+- `InventoryRequest` / `InventorySync` remotes: strict validation, rate limit, sequence numbers, revision (stale) protection, full snapshots and revision-ordered deltas.
+- Stat integration for active equipment: life, mana, regeneration, attributes (bonus points shown separately), spell and Holy damage, critical strike chance and multiplier, cast speed (cast time only), movement speed (with movement-validator support). Resistances aggregated and shown (cap 75 %), no mitigation. Other modifiers marked reserved.
+- Inventory window (I): equipment silhouette, 6 × 10 grid, rarity borders, category placeholder icons, search, category filter, Sort, capacity, character summary, drag-and-drop with valid/invalid highlights, right-click equip/unequip, tooltips with red unmet requirements, Alt advanced modifier info, Shift side-by-side comparison.
+- Character panel: base + bonus attributes, new stats, resistances, reserved stats, crit and cooldown per skill.
+- Save schema v3 (inventory capacity + items, equipment items, quarantine) with migration from v2 and a validating, never-rerolling load policy. Session only – no DataStore.
+- Studio-only inventory tools (F4 → Items & Equipment): grant preview / generated item / kits, fill, clear, unequip all, prints, ownership check, stat contributions, save round trip. New item origin `DevGrant`.
+- 77 new tests (380 total).
+
+### Changed (P2.2)
+- `InputController` pointer blockers: clicks, right-clicks and the mouse wheel over the inventory (or while dragging) never cast skills or zoom the camera.
+- `SaveSchema` v1→v2 test now expects `CURRENT_VERSION` (the chain migrates on to v3).
+
 ### Fixed (after P2.1)
 - Roblox's default character sounds (footsteps, jump, land, fall, climb, swim, splash, getting up, death) played outside our volume settings: disabled with an empty `RbxCharacterSounds` override in StarterPlayerScripts plus a client safety net (`CharacterSoundController`) for local, remote, joining and respawned characters. No replacement footsteps. 3 new tests (303 total).
 

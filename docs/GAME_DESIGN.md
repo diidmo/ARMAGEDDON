@@ -219,7 +219,7 @@ Combat must feel responsive, satisfying and powerful. Large enemy groups and vis
 | Q / E / R / F | Active skills | Preliminary |
 | Space | Dodge / dash | Approved |
 | 1–4 | Potions | Preliminary |
-| I | Inventory | Preliminary |
+| I | Inventory and equipment (P2.2: implemented; drag-and-drop, right-click equip/unequip, Shift compare, Alt details) | Approved (P2.2 specification) |
 | K | Skill tree | Preliminary |
 | C | Character statistics | Preliminary |
 | M | World or Abyss map | Preliminary |
@@ -235,7 +235,7 @@ Responsive input; reliable hit detection; server-authoritative damage; attack an
 ### Defences [Approved in the P2.1 specification]
 Armour, evasion, block, spell suppression and resistances (Fire, Cold, Lightning, Holy, Chaos). **No Energy Shield. No Physical Resistance.** Resistance cap **75 %** [Preliminary hard maximum 90 % with +maximum resistance].
 
-**[Open]** Final damage formula, armour/evasion mitigation formulas, critical strike formula, ailment effects. P2.1 defines these stats on items only; they have no combat effect yet (ITEMIZATION_DESIGN §10.5).
+**[Open]** Final damage formula, armour/evasion mitigation formulas, critical strike formula, ailment effects. P2.1 defines these stats on items only; they have no combat effect yet (ITEMIZATION_DESIGN §10.5). **P2.2:** resistances from equipment are aggregated, capped at 75 % and shown in the character panel, but do **not** reduce damage yet (owner choice: display only).
 
 Combat must support extreme build scaling without uncontrolled exponential damage growth or infinite proc loops.
 
@@ -323,6 +323,8 @@ Corrupted is an item **state**, not necessarily a rarity. Normal, rare and uniqu
 
 ### Slots [Approved in the P2.1 specification]
 Ten equipment slots: Helmet, Body Armour, Gloves, Boots, Main Hand, Off Hand (weapon, shield, focus or quiver), Amulet, Ring 1, Ring 2, Belt. The equipment panel has an eleventh, separate **Wings panel slot**.
+
+**P2.2 (implemented):** 60-slot inventory (one item per slot, no stacking) and equipping into the ten slots with atomic, server-authoritative transactions, requirement checks (level and attributes, no circular dependencies) and two-hand / off-hand / dual-wield rules (no dual-wield bonuses). Equipped items feed a functional subset of stats (life, mana, regeneration, attributes, spell / Holy damage, critical strikes, cast speed, movement speed); other modifiers are reserved. Details: ITEMIZATION_DESIGN §12.
 
 **Wings** have their own permanent equipment-panel slot but are **not** an item slot: random equipment can never occupy or replace it (see *Wings – Celestial Ascension* below).
 

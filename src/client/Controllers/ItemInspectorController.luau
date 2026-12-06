@@ -48,11 +48,12 @@ local CATEGORY_LABELS = {
 
 local ItemInspectorController = {}
 
-local function invoke(request: { [string]: any }): { [string]: any }
+local function invoke(request: { [string]: any }, remoteName: string?): { [string]: any }
+	local name = remoteName or "ItemInspect"
 	local folder = ReplicatedStorage:FindFirstChild("DevRemotes")
-	local remote = folder and folder:FindFirstChild("ItemInspect")
+	local remote = folder and folder:FindFirstChild(name)
 	if not remote or not remote:IsA("RemoteFunction") then
-		return { ok = false, error = "ItemInspect remote not found (Studio only)" }
+		return { ok = false, error = name .. " remote not found (Studio only)" }
 	end
 	local ok, result = pcall(function()
 		return remote:InvokeServer(request)
@@ -479,6 +480,104 @@ local function buildPanel(parent: Frame, context: any)
 			context.feedback("Preview cleared", "info")
 		end)
 	end, "ghost")
+
+	-- P2.2 Inventory & Equipment tools (Studio-only InventoryDev remote). Granted items get a
+	-- fresh server id and origin "DevGrant"; the client never sends item data.
+	UIKit.label(parent, "Inventory & Equipment (Studio test tools)", {
+		color = C.Gold,
+		font = Theme.Fonts.Heading,
+		size = Theme.TextSize.Heading,
+		order = 30,
+	})
+	local inventoryActions = UIKit.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 31,
+	}, parent)
+	UIKit.new("UIGridLayout", {
+		CellSize = UDim2.new(0.2, -SP.S, 0, Theme.Size.ControlHeight),
+		CellPadding = UDim2.fromOffset(SP.S, SP.S),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, inventoryActions)
+	local function inventoryTool(
+		text: string,
+		order: number,
+		tooltip: string,
+		request: () -> { [string]: any },
+		variant: string?
+	)
+		UIKit.button(inventoryActions, text, {
+			variant = variant,
+			order = order,
+			tooltip = tooltip,
+			textSize = Theme.TextSize.Small,
+			onClick = function()
+				if busy then
+					context.feedback("Still working on the previous request…", "warning")
+					return
+				end
+				busy = true
+				task.spawn(function()
+					local result = invoke(request(), "InventoryDev")
+					busy = false
+					if not result.ok then
+						context.feedback("Inventory tools: " .. tostring(result.error or "failed"), "error")
+						return
+					end
+					local lines = result.lines or {}
+					print("[InventoryDev] " .. text .. "\n  " .. table.concat(lines, "\n  "))
+					context.feedback(text .. ": " .. tostring(lines[1] or "done"), "success")
+				end)
+			end,
+		})
+	end
+	local function simple(toolAction: string): () -> { [string]: any }
+		return function()
+			return { action = toolAction }
+		end
+	end
+	inventoryTool(
+		"Add Preview to Inv.",
+		1,
+		"Copy the inspected item into your inventory (new id).",
+		simple("GrantPreview"),
+		"primary"
+	)
+	inventoryTool("Generate + Grant", 2, "Generate with the parameters above and grant it.", function()
+		local request = currentRequest("GenerateGrant")
+		request.count = nil
+		return request
+	end)
+	inventoryTool("Grant Starter Set", 3, "Level-1 friendly kit (Normal/Magic).", simple("GrantStarter"))
+	inventoryTool("Grant Caster Set", 4, "Archangel caster kit: spell, crit, cast speed, mana.", simple("GrantCaster"))
+	inventoryTool("Grant High-Level", 5, "T1 rolls with late requirements (red when unmet).", simple("GrantHighLevel"))
+	inventoryTool("Fill Inventory", 6, "Random items into every free slot.", simple("Fill"))
+	inventoryTool("Unequip All", 7, "Move equipped items to free inventory slots.", simple("UnequipAll"))
+	inventoryTool("Print Inventory", 8, "Inventory slots → Output.", simple("PrintInventory"))
+	inventoryTool("Print Equipment", 9, "Equipment (and inactive items) → Output.", simple("PrintEquipment"))
+	inventoryTool(
+		"Validate Ownership",
+		10,
+		"Check one-location / owner-registry invariants.",
+		simple("ValidateOwnership")
+	)
+	inventoryTool("Print Stat Contrib.", 11, "Per-item global stat contributions → Output.", simple("PrintStats"))
+	inventoryTool("Save Round Trip", 12, "Serialize and restore the session save; compare.", simple("RoundTrip"))
+	inventoryTool(
+		"Clear Inventory",
+		13,
+		"Delete every inventory item (Studio test only).",
+		simple("ClearInventory"),
+		"danger"
+	)
+	inventoryTool(
+		"Clear Equipment",
+		14,
+		"Delete every equipped item (Studio test only).",
+		simple("ClearEquipment"),
+		"danger"
+	)
 
 	renderCard()
 	renderStats()
