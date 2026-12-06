@@ -40,6 +40,7 @@ local panel: Frame? = nil
 local valueLabels: { [string]: TextLabel } = {}
 local qualityButtons: { [string]: TextButton } = {}
 local clickCallback: (() -> ())? = nil
+local openCallback: (() -> ())? = nil
 
 local function notify(kind: string, key: string)
 	for _, listener in listeners do
@@ -98,18 +99,22 @@ function SettingsController.OnChanged(listener: Listener)
 	table.insert(listeners, listener)
 end
 
--- AudioController registers its UI click sound here (no require cycle).
+-- AudioController registers its UI click / panel-open sounds here (no require cycle).
 function SettingsController.SetClickSound(callback: () -> ())
 	clickCallback = callback
+end
+
+function SettingsController.SetOpenSound(callback: () -> ())
+	openCallback = callback
 end
 
 function SettingsController.Toggle()
 	local frame = panel
 	if frame then
 		frame.Visible = not frame.Visible
-		local click = clickCallback
-		if click then
-			click()
+		local sound = if frame.Visible then openCallback else clickCallback
+		if sound then
+			sound()
 		end
 	end
 end

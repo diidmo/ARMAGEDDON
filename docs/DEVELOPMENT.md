@@ -8,7 +8,7 @@
 - **M7:** **approved** – the outstanding full dodge-direction test (criterion 2) **passed in the M8 test run – now verified**.
 - **M0–M3, M5:** approved. **M6:** approved (XP eligibility verified in the M7 run).
 - **M4:** functionally approved. Training dummies verified in the M7 run.
-- **Still unverified (all milestones):** multiplayer behaviour, late join, and quantitative performance benchmarks (M4 criteria 17–18; full measurements are M10). M9 audio playback is unverified as well – no audio asset ids are assigned yet (see "Audio assets required").
+- **Still unverified (all milestones):** multiplayer behaviour, late join, and quantitative performance benchmarks (M4 criteria 17–18; full measurements are M10). M9 audio playback is unverified as well – the owner supplied all 28 asset ids after M9, but nobody has heard them in Studio yet (see "Audio assets").
 
 ## Completed work
 
@@ -102,6 +102,7 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 - **Arena animation (client, `EnvironmentController`):** pulsing lava, bright streams flowing along the moat, bubbles and small eruptions, pulsing cracks / runes / summoning circle, pulsing crystals and their existing lights, portal shimmer with a rotating swirl and floor glyph, ambient embers over the moat and slow ash over the arena. One throttled loop (20 Hz), no extra lights, no fluid simulation.
 - **Combat VFX:** pooled projectile visuals and damage numbers; Holy Bolt white-hot core, golden glow/trail, holy sparks, cast and impact flashes (imp fireballs keep the orange-red fire style + embers); Flame of Judgment impact flash, capped lower-brightness light, pooled spark bursts (max 6 per frame), shockwave still at the exact splash radius; crit numbers pop; demon deaths add embers and ash; dodge afterimage streak (1–3) + dust bursts; level-up double ring + golden dust.
 - **Boss VFX:** slam shockwave + rocks + rubble + embers + flash; cleave axe-slash arc sweeping in the attack direction; nova buildup rings contracting into the boss (lanes/gaps stay visible); phase pulse with a much stronger phase III pulse ("PHASE III — THE GATE BURNS", no invulnerability); boss death collapse eruptions, shockwave, scorch and fading embers (cosmetic; victory is the server state and never waits for it).
+- **Audio assets (follow-up, 2026-12-06):** all 28 owner-supplied ids set in `Config/Audio`; startup preload with one Output summary of failed assets; pooled Sounds reserved for the real asset length; UIOpen hooked to opening the settings panel and the character panel.
 - **Audio architecture (`Config/Audio`, `Util/AudioMath`, `AudioController`):** SoundGroups per category (Combat, Environment, UI, Music) with Master 80 / Music 40 / Combat 80 / Environment 40 / UI 60 %; pooled one-shots (24), positional 3D sounds, per-sound concurrency and minimum-interval limits (AoE throttling), ambience loops (lava, portals), normal/boss music with a 2 s crossfade on the encounter state, victory sting, player damage/death hooks, UI click. **All asset ids are empty** (none verified) → the game is silent until ids are filled in; empty ids are skipped without errors.
 - **Settings panel (`SettingsController`):** gear button (top-right) or **O**; volume −/+ per category (10 % steps) and visual quality Low / Medium / High. Session-local (resets on rejoin).
 - **Visual quality (`Config/Quality`, `Util/VisualQuality`, `VfxController`):** cosmetic only – particle counts, trails, afterimages, projectile lights, effect-light cap, environment animation, ambient particles, crit pop size. Telegraphs, FoJ markers, projectiles and other warnings are identical at every level; essential bursts never drop to zero.
@@ -133,7 +134,8 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 | 2026-12-06 | M7 outstanding dodge-direction test (repeated in the M8 run) | Owner | **Passed** – M7 criterion 2 verified |
 | 2026-12-06 | M9: StyLua, Selene, Lune (+ Summon, Audio, VisualEffects specs), `rojo build` | GitHub Actions CI | **Passed** – 177 tests (150 previous + 27 new), 0 lint errors/warnings, place builds (first run: formatting and one Selene `manual_table_clone` warning, fixed; tests and build passed on the first run) |
 | 2026-12-06 | M9 in Studio | Owner | **Pending** |
-| – | Audio playback | – | **Not verified** – no audio asset ids assigned |
+| 2026-12-06 | M9 audio ids (28 owner-supplied assets): StyLua, Selene, Lune, `rojo build` | GitHub Actions CI | see the M9 audio commit row below |
+| – | Audio playback in Studio | Owner | **Pending** – check the `[Audio] assets loaded` line and listen to every hook |
 
 ## Known issues
 
@@ -193,7 +195,9 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 - M8: Set Boss HP above the current value heals the boss but never undoes a phase (phases only move forward).
 - M8: one boss at a time (prototype). Multiplayer boss fights, late join during a boss fight (the joining client receives the boss through the normal enemy sync and the HUD through attributes) and boss performance are not tested.
 - M8: boss sound and music hooks exist since M9 but play nothing until asset ids are set. The boss model is placeholder low-poly parts.
-- M9: **audio is silent**: every id in `Config/Audio` is empty because no asset could be verified (availability and permissions). The architecture, settings and hooks are in place; playback has **not** been tested. See "Audio assets required".
+- M9: audio asset ids are set (owner-supplied) but their permissions and playback are **not verified** by Claude; the startup `[Audio] assets loaded` line in Output names any asset that fails. See "Audio assets".
+- M9: the Victory sting plays while the music crossfades back to the normal track (no ducking). A one-shot keeps its pooled Sound for its real length up to 8 s (`MaxOneShotSeconds`); a longer one-shot may be cut off if all 24 pooled Sounds are busy.
+- M9: ambience loops (lava, portals) play as 2D background loops at a constant level (not positional).
 - M9: summon formation positions avoid the arena edge, living players and each other; there are no in-arena obstacles yet, so the optional `isBlocked` world check is not used by the server (unit-tested only). Positions are chosen once – a player who walks onto a vortex afterwards is not pushed away (the eruption deals no damage).
 - M9: if the Legion cannot fit (for example the summon cap is reached), fewer vortices appear; positions that cannot be placed at all are skipped rather than stacked.
 - M9: "Summon Legion Near Wall / In Corner" teleports the boss on the server (dev only); the boss model glides to the new place over the interpolation delay.
@@ -225,8 +229,8 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 17. Boss attacks have improved readability and impact (slam, cleave slash arc, nova buildup, phase pulse).
 18. Boss death and victory effects work; victory is processed once and is not delayed.
 19. The audio architecture and settings work (panel opens with the gear button or O; volumes change; no errors with empty ids).
-20. Available audio assets play correctly (**cannot be verified until asset ids are assigned**).
-21. Missing audio assets are documented (see below).
+20. Available audio assets play correctly (all 28 ids set; `[Audio] assets loaded: 28/28` in Output and each hook audible at the right moment).
+21. Audio assets are documented (see "Audio assets"; failures are reported in Output).
 22. Visual quality settings work (Low / Medium / High).
 23. Essential warnings remain readable at every quality level.
 24. No persistent effects remain after resets (boss reset, encounter restart, respawn, quality changes).
@@ -235,40 +239,42 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 27. All automated checks pass.
 28. Phase 2 itemization and rune design documentation is present (`GAME_DESIGN.md`, `ITEMIZATION_DESIGN.md`).
 
-## Audio assets required
+## Audio assets
 
-Every entry below has an empty `id` in `src/shared/Config/Audio.luau`. To add a sound, pick or upload an audio asset you have permission to use and set `id = "rbxassetid://<number>"`; nothing else changes. Until then the hook is silent (no error).
+All 28 ids were supplied by the project owner (2026-12-06) and are set in `src/shared/Config/Audio.luau` (`SOUND_IDS`, `LOOP_IDS`). To change a sound, edit its id there; nothing else changes. An asset that cannot load stays silent (no error).
 
-| Key | Category | Plays when | Positional |
-|---|---|---|---|
-| HolyBoltCast | Combat | Holy Bolt cast (own cast 2D, others 3D) | yes |
-| HolyBoltImpact | Combat | Holy Bolt impact | yes |
-| FoJBuildup | Combat | Flame of Judgment marker appears (per target, throttled) | yes |
-| FoJImpact | Combat | Flame of Judgment beam impact (throttled) | yes |
-| CriticalHit | Combat | non-splash critical hit | no |
-| PlayerDamaged | Combat | local player loses health | no |
-| PlayerDeath | Combat | local player dies | no |
-| Dodge | Combat | dodge | yes |
-| LevelUp | UI | level-up | no (own) / yes (others) |
-| DemonAttack | Combat | Lesser Demon melee wind-up | yes |
-| DemonDeath | Combat | normal enemy killed | yes |
-| ImpFireballCast | Combat | Infernal Imp fireball launched | yes |
-| EnemyProjectileImpact | Combat | enemy projectile impact | yes |
-| BossIntro | Combat | boss introduction starts | no |
-| BossSlam | Combat | Infernal Slam impact | yes |
-| BossCleave | Combat | Crescent Cleave | yes |
-| BossNova | Combat | Infernal Nova burst | yes |
-| SummonVortex | Combat | lava vortex opens (per vortex, throttled) | yes |
-| SummonEruption | Combat | vortex eruption (per vortex, throttled) | yes |
-| PhaseTransition | Combat | boss enters a new phase | no |
-| BossDeath | Combat | boss killed | yes |
-| Victory | Music | Victory state | no |
-| UIClick | UI | settings buttons | no |
-| UIOpen | UI | reserved (not hooked yet) | no |
-| Ambient.Lava | Environment | loop, whole session | no |
-| Ambient.Portals | Environment | loop, whole session | no |
-| Music.Normal | Music | loop outside the boss fight | no |
-| Music.Boss | Music | loop during BossIntro / Boss (2 s crossfade) | no |
+**Permissions:** Claude could not check the assets (the Roblox asset API is not reachable from the cloud container, and use permission depends on the experience). At start the client preloads every id and prints **one line** in Output: `[Audio] assets loaded: 28/28`, or a warning naming the keys that FAILED (asset missing, moderated, private / not permitted for this experience, or not an audio asset). Fix failed ones on the Creator Dashboard (make the audio available to the experience / its owner) or replace the id. Playback is **not verified until the owner's Studio test**.
+
+| Key | Category | Plays when | Positional | Asset id |
+|---|---|---|---|---|
+| HolyBoltCast | Combat | Holy Bolt cast (own cast 2D, others 3D) | yes | rbxassetid://71623248843389 |
+| HolyBoltImpact | Combat | Holy Bolt impact | yes | rbxassetid://80834797599453 |
+| FoJBuildup | Combat | Flame of Judgment marker appears (per target, throttled) | yes | rbxassetid://132952152404443 |
+| FoJImpact | Combat | Flame of Judgment beam impact (throttled) | yes | rbxassetid://85019774575482 |
+| CriticalHit | Combat | non-splash critical hit | no | rbxassetid://107471783480019 |
+| PlayerDamaged | Combat | local player loses health | no | rbxassetid://94435453990026 |
+| PlayerDeath | Combat | local player dies | no | rbxassetid://110394326463870 |
+| Dodge | Combat | dodge | yes | rbxassetid://97647253887059 |
+| LevelUp | UI | level-up | no (own) / yes (others) | rbxassetid://130653821946662 |
+| DemonAttack | Combat | Lesser Demon melee wind-up | yes | rbxassetid://73181762974319 |
+| DemonDeath | Combat | normal enemy killed | yes | rbxassetid://133627538080017 |
+| ImpFireballCast | Combat | Infernal Imp fireball launched | yes | rbxassetid://82917993332716 |
+| EnemyProjectileImpact | Combat | enemy projectile impact | yes | rbxassetid://96323419045455 |
+| BossIntro | Combat | boss introduction starts | no | rbxassetid://116782535294613 |
+| BossSlam | Combat | Infernal Slam impact | yes | rbxassetid://102297706488823 |
+| BossCleave | Combat | Crescent Cleave | yes | rbxassetid://95070493144404 |
+| BossNova | Combat | Infernal Nova burst | yes | rbxassetid://135635914050874 |
+| SummonVortex | Combat | lava vortex opens (per vortex, throttled) | yes | rbxassetid://94683813796701 |
+| SummonEruption | Combat | vortex eruption (per vortex, throttled) | yes | rbxassetid://125068296318482 |
+| PhaseTransition | Combat | boss enters a new phase | no | rbxassetid://139511011382749 |
+| BossDeath | Combat | boss killed | yes | rbxassetid://109884000949474 |
+| Victory | Music | Victory state | no | rbxassetid://74359600879553 |
+| UIClick | UI | settings buttons, closing a panel | no | rbxassetid://89365102114350 |
+| UIOpen | UI | settings panel (O / gear) or character panel (C) opens | no | rbxassetid://81126629557415 |
+| Ambient.Lava | Environment | loop, whole session | no | rbxassetid://103793752662230 |
+| Ambient.Portals | Environment | loop, whole session | no | rbxassetid://120612165682691 |
+| Music.Normal | Music | loop outside the boss fight | no | rbxassetid://88947237368107 |
+| Music.Boss | Music | loop during BossIntro / Boss (2 s crossfade) | no | rbxassetid://77625915647408 |
 
 ## M8 acceptance criteria
 

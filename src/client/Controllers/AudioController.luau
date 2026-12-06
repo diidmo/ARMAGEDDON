@@ -11,8 +11,13 @@
 	  Per-key limits (maxConcurrent, minInterval) throttle AoE hits (Util/AudioMath.tryPlay).
 	- Loops: lava and portal ambience, normal and boss music. Music crossfades on
 	  EncounterState.State (BossIntro / Boss -> boss music; Victory plays the Victory sting).
-	- Missing assets: every id in Config/Audio is EMPTY until a verified asset is chosen. An
-	  empty id is skipped silently (no error, no warning spam); a failed load only warns once.
+	- Missing assets: an empty id is skipped silently. At start every configured id is preloaded
+	  once (ContentProvider:PreloadAsync) and ONE summary line is printed:
+	  "[Audio] assets loaded: N/M" plus the keys that failed (missing, private, not permitted
+	  for this experience, wrong asset type). A failed asset simply stays silent.
+	- Pool reservation: a pooled Sound stays reserved for the asset's real length (learned from
+	  the preload, capped by MaxOneShotSeconds) or the entry's `duration`, whichever is longer,
+	  so a long sound (boss intro, victory) is never cut off by a later one-shot.
 	- Cleanup: one-shots return to the pool when finished; Stop() of everything on character
 	  removal is not needed (sounds are short), loops live for the session.
 	- Hooks also fire from other controllers through Play(); player damage / death come from the
@@ -42,6 +47,7 @@ local rng = Random.new()
 local warned: { [string]: boolean } = {}
 local music: { [string]: Sound } = {}
 local ambient: { [string]: Sound } = {}
+local lengths: { [string]: number } = {} -- one-shot asset lengths (seconds) from the preload
 local currentMusic = ""
 local fadeFrom, fadeTo = "", ""
 local fadeStarted = 0
@@ -106,7 +112,8 @@ function AudioController.Play(key: string, position: Vector3?): boolean
 	else
 		sound.Parent = SoundService
 	end
-	item.busyUntil = now + entry.duration
+	local length = math.min(lengths[key] or 0, AudioConfig.MaxOneShotSeconds) / sound.PlaybackSpeed
+	item.busyUntil = now + math.max(entry.duration, length)
 	sound:Play()
 	return true
 end
@@ -122,15 +129,66 @@ local function makeLoop(name: string, entry: AudioConfig.LoopEntry): Sound?
 	sound.Volume = 0
 	sound.SoundGroup = groups[entry.category]
 	sound.Parent = SoundService
-	task.spawn(function()
-		local ok = pcall(function()
-			ContentProvider:PreloadAsync({ sound })
-		end)
-		if not ok then
-			warnOnce("loop:" .. name, "could not preload loop " .. name)
-		end
-	end)
 	return sound
+end
+
+--[[
+	Preloads every configured asset once and prints a single summary. One-shots use temporary
+	probe Sounds (destroyed afterwards) so their real lengths are known for pool reservation.
+]]
+local function preloadAll(loops: { [string]: Sound })
+	local probes: { Instance } = {}
+	local probeByKey: { [string]: Sound } = {}
+	for key, entry in AudioConfig.Sounds do
+		if entry.id ~= "" then
+			local probe = Instance.new("Sound")
+			probe.SoundId = entry.id
+			probe.Volume = 0
+			probe.Parent = SoundService
+			probeByKey[key] = probe
+			table.insert(probes, probe)
+		end
+	end
+	for _, sound in loops do
+		table.insert(probes, sound)
+	end
+	local failedIds: { [string]: boolean } = {}
+	local ok, err = pcall(function()
+		ContentProvider:PreloadAsync(probes, function(contentId: string, status: Enum.AssetFetchStatus)
+			if status ~= Enum.AssetFetchStatus.Success then
+				failedIds[contentId] = true
+			end
+		end)
+	end)
+	if not ok then
+		warn("[Audio] preload error: " .. tostring(err))
+	end
+	local failed: { string } = {}
+	local total, loaded = 0, 0
+	local function check(key: string, sound: Sound)
+		total += 1
+		if failedIds[sound.SoundId] or not sound.IsLoaded then
+			table.insert(failed, key)
+		else
+			loaded += 1
+		end
+	end
+	for key, probe in probeByKey do
+		check(key, probe)
+		if probe.TimeLength > 0 then
+			lengths[key] = probe.TimeLength
+		end
+		probe:Destroy()
+	end
+	for name, sound in loops do
+		check(name, sound)
+	end
+	table.sort(failed)
+	if #failed > 0 then
+		warn(string.format("[Audio] assets loaded: %d/%d – FAILED: %s", loaded, total, table.concat(failed, ", ")))
+	else
+		print(string.format("[Audio] assets loaded: %d/%d", loaded, total))
+	end
 end
 
 local function setMusic(name: string)
@@ -261,6 +319,9 @@ function AudioController.Init()
 	SettingsController.SetClickSound(function()
 		AudioController.Play("UIClick")
 	end)
+	SettingsController.SetOpenSound(function()
+		AudioController.Play("UIOpen")
+	end)
 	DevPanelController.SetClientHandler("AudioTest", audioTest)
 end
 
@@ -283,14 +344,20 @@ function AudioController.Start()
 			music[name] = sound
 		end
 	end
+	local loops: { [string]: Sound } = {}
+	for name, sound in music do
+		loops["Music." .. name] = sound
+	end
 	for name, entry in AudioConfig.Ambient do
 		local sound = makeLoop("Ambient" .. name, entry)
 		if sound then
 			ambient[name] = sound
+			loops["Ambient." .. name] = sound
 			sound.Volume = entry.volume
 			sound:Play()
 		end
 	end
+	task.spawn(preloadAll, loops)
 	setMusic("Normal")
 	watchPlayer()
 	RunService.Heartbeat:Connect(stepMusic)

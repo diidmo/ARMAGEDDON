@@ -29,6 +29,7 @@ local SkillResolver = require(ReplicatedStorage.Shared.Util.SkillResolver)
 local HUDController = require(script.Parent.HUDController)
 local InputController = require(script.Parent.InputController)
 local SkillController = require(script.Parent.SkillController)
+local AudioController = require(script.Parent.AudioController)
 
 local GUI_NAME = "ArmageddonCharacterPanel"
 local TOGGLE_KEY = Enum.KeyCode.C
@@ -470,9 +471,13 @@ function CharacterPanelController.SetOpen(open: boolean)
 	if not panel then
 		return
 	end
+	local changed = panel.Visible ~= open
 	panel.Visible = open
 	if open then
 		refresh()
+	end
+	if changed then
+		AudioController.Play(if open then "UIOpen" else "UIClick") -- M9 UI sounds
 	end
 end
 

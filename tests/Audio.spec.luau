@@ -15,7 +15,7 @@ return function(t)
 		expectEqual(v.UI, 60)
 	end)
 
-	t:test("every sound entry is valid; ids are empty or rbxassetid:// (none invented)", function()
+	t:test("every sound entry is valid; ids are empty or rbxassetid://<number>", function()
 		local categories = {}
 		for _, c in Audio.Categories do
 			categories[c] = true
@@ -37,6 +37,31 @@ return function(t)
 				expectTrue(categories[e.category] == true and validId(e.id), key)
 			end
 		end
+	end)
+
+	t:test("owner-supplied asset ids: every hook and loop has a numeric rbxassetid", function()
+		local count = 0
+		for key, e in Audio.Sounds do
+			expectTrue(string.match(e.id, "^rbxassetid://%d+$") ~= nil, key .. " has an id")
+			count += 1
+		end
+		for _, group in { Audio.Ambient, Audio.Music } do
+			for key, e in group do
+				expectTrue(string.match(e.id, "^rbxassetid://%d+$") ~= nil, key .. " has an id")
+				count += 1
+			end
+		end
+		expectEqual(count, 28)
+		expectEqual(Audio.Sounds.UIOpen.id, "rbxassetid://81126629557415")
+		expectEqual(Audio.Music.Boss.id, "rbxassetid://77625915647408")
+		expectEqual(Audio.Ambient.Lava.id, "rbxassetid://103793752662230")
+	end)
+
+	t:test("loops vs one-shots: music and ambience are loop entries; Victory is a one-shot", function()
+		expectEqual(Audio.Sounds.Victory.category, "Music")
+		expectEqual(Audio.Music.Normal.category, "Music")
+		expectEqual(Audio.Ambient.Portals.category, "Environment")
+		expectTrue(Audio.MaxOneShotSeconds > 0 and Audio.PoolSize >= 8)
 	end)
 
 	t:test("all required hooks exist", function()
