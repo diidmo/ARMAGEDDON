@@ -246,7 +246,7 @@ Recorded from the P2.1 specification as **proposals for the Celestial Ascension 
 
 ## 12. P2.2 Inventory & Equipment [Implemented 2026-12-06 – not tested in Studio; all values Preliminary]
 
-Code: `src/shared/Config/Inventory.luau`, `src/shared/Inventory/*` (pure, Lune-tested), `src/server/Services/InventoryService.luau`, `InventoryDevService.luau` (Studio only), `src/client/Controllers/InventoryController.luau`. Not in scope: drops/pickup, loot filters, currencies, crafting, trading, stash, vendors, DataStore persistence, unique mechanics, runes, passives, Celestial Ascension, art pass.
+Open the window with **I** or the **INVENTORY [I]** button at the top right of the HUD. Code: `src/shared/Config/Inventory.luau`, `src/shared/Inventory/*` (pure, Lune-tested), `src/server/Services/InventoryService.luau`, `InventoryDevService.luau` (Studio only), `src/client/Controllers/InventoryController.luau`. Not in scope: drops/pickup, loot filters, currencies, crafting, trading, stash, vendors, DataStore persistence, unique mechanics, runes, passives, Celestial Ascension, art pass.
 
 ### 12.1 Inventory
 

@@ -18,7 +18,6 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local AudioConfig = require(ReplicatedStorage.Shared.Config.Audio)
 local QualityConfig = require(ReplicatedStorage.Shared.Config.Quality)
@@ -34,7 +33,6 @@ local SP = Theme.Spacing
 
 local GUI_NAME = "ArmageddonSettings"
 local GEAR_NAME = "ArmageddonSettingsButton"
-local TOGGLE_KEY = Enum.KeyCode.O
 local VOLUME_ORDER = { "Master", "Music", "Combat", "Environment", "UI" }
 local VOLUME_HELP = {
 	Master = "Scales every sound.",
@@ -400,14 +398,9 @@ end
 function SettingsController.Start()
 	build()
 	refresh()
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
-		if gameProcessed or InputController.IsTyping() then
-			return
-		end
-		if input.KeyCode == TOGGLE_KEY then
-			SettingsController.Toggle()
-		end
-	end)
+	-- O is also bound by Roblox's default camera (zoom), so UserInputService reports it as
+	-- gameProcessed: the key goes through InputController's ContextActionService hotkeys.
+	InputController.BindHotkey("Settings", SettingsController.Toggle)
 end
 
 return SettingsController

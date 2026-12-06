@@ -43,7 +43,6 @@ return table.freeze({
 
 	-- UI (Client/Controllers/InventoryController). Placeholder icons per category: a glyph
 	-- and a tint. A base's visual.icon (rbxassetid, when real assets exist) replaces the glyph.
-	ToggleKey = "I",
 	SlotSize = 52, -- pixels at 1080p (square slots)
 	SlotGap = 6,
 	CategoryIcons = table.freeze({

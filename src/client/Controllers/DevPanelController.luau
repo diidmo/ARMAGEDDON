@@ -16,10 +16,10 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local DevCommands = require(ReplicatedStorage.Shared.DevCommands)
 local UIKit = require(script.Parent.Parent.UI.UIKit)
+local InputController = require(script.Parent.InputController)
 
 local Theme = UIKit.Theme
 local C = Theme.Colors
@@ -28,7 +28,6 @@ local SZ = Theme.Size
 
 local GUI_NAME = "ArmageddonDevDashboard"
 local LAUNCHER_NAME = "ArmageddonDevLauncher"
-local TOGGLE_KEY = Enum.KeyCode.F4
 local WIDTH, HEIGHT = 900, 620
 local STATUS_HEIGHT = 28
 
@@ -441,11 +440,7 @@ function DevPanelController.Start()
 		return
 	end
 	build(remote)
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
-		if not gameProcessed and input.KeyCode == TOGGLE_KEY then
-			DevPanelController.Toggle()
-		end
-	end)
+	InputController.BindHotkey("DevDashboard", DevPanelController.Toggle)
 end
 
 return DevPanelController

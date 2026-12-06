@@ -17,7 +17,6 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local AttributesConfig = require(ReplicatedStorage.Shared.Config.Attributes)
 local ClassesConfig = require(ReplicatedStorage.Shared.Config.Classes)
@@ -33,7 +32,6 @@ local SkillController = require(script.Parent.SkillController)
 local AudioController = require(script.Parent.AudioController)
 
 local GUI_NAME = "ArmageddonCharacterPanel"
-local TOGGLE_KEY = Enum.KeyCode.C
 local PANEL_WIDTH, PANEL_HEIGHT = 440, 700 -- pixels at 1080p (scaled like the HUD)
 local ROW_HEIGHT, BUTTON_WIDTH = 30, 46
 local BULK_AMOUNT = 10
@@ -592,14 +590,7 @@ function CharacterPanelController.Start()
 		end
 	end)
 
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
-		if gameProcessed or InputController.IsTyping() then
-			return
-		end
-		if input.KeyCode == TOGGLE_KEY then
-			CharacterPanelController.Toggle()
-		end
-	end)
+	InputController.BindHotkey("CharacterPanel", CharacterPanelController.Toggle)
 	HUDController.OnPointsBadgeClicked(function()
 		CharacterPanelController.SetOpen(true)
 	end)

@@ -4,6 +4,15 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Fixed (during P2.2 – blocking issue)
+- **I (inventory) and O (settings) did nothing.** Cause: Roblox's default camera binds I/O with ContextActionService, so `UserInputService.InputBegan` reported them as `gameProcessed` and the toggle listeners returned early. All UI shortcuts (I, O, C, F4) now go through `InputController.BindHotkey` (ContextActionService, priority 3000, ignored while typing); the old listeners were removed.
+- Client bootstrap isolates controller failures (`xpcall` per controller and phase) instead of stopping at the first error.
+
+### Added (during P2.2)
+- Clickable **INVENTORY [I]** HUD button (top right).
+- Studio-only *Input & Controllers* diagnostics panel (controller start-up status, hotkey presses and decisions, binding conflicts) and per-press Output lines.
+- `Hotkeys` spec (7 tests, 387 total).
+
 ### Added (P2.2 – Inventory & Equipment, not yet tested in Studio)
 - 60-slot server-authoritative inventory (no stacking) and equipment in ten slots plus a Wings placeholder; atomic transactions for move, equip, unequip, equipment swap and server-side sort; ownership invariants and a per-server owner registry.
 - Requirements with a least-fixed-point active set (no circular attribute dependencies); changes that would deactivate other items are rejected; inactive items grant nothing and are never destroyed.
