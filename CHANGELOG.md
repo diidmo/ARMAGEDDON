@@ -4,6 +4,12 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Fixed (after P2.1)
+- Roblox's default character sounds (footsteps, jump, land, fall, climb, swim, splash, getting up, death) played outside our volume settings: disabled with an empty `RbxCharacterSounds` override in StarterPlayerScripts plus a client safety net (`CharacterSoundController`) for local, remote, joining and respawned characters. No replacement footsteps. 3 new tests (303 total).
+
+### Changed (P2.1 approval)
+- P2.1 – Item Foundation approved after the owner's playtest (eight categories passed). P2.2 waits for its specification.
+
 ### Added (P2.1 – Item Foundation)
 - Item data: 40 bases, 22 equipment types, 12 categories with prefix/suffix capacities, 35 affix families / 170 tiers (T5–T1; T0 reserved), stat definitions (six damage types incl. Holy and Chaos, Poison as an ailment, no Energy Shield / Physical Resistance, resistance cap 75 %), one unique fixture (Dawnbreaker).
 - Pure item logic (`Shared/Items`): database validation, seeded RNG, instance ids, weighted generation, local calculation, requirements, validation, versioned serialization with migrations (no reroll on load), tooltip view, names, batch statistics, slot rules, stat aggregation sources.

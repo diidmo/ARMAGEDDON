@@ -56,6 +56,7 @@ Folders in `src/` with an `init.*.luau` become the script itself; other files be
 | SettingsController, AudioController, VfxController, EnvironmentController | M9 | Volumes/quality panel; audio architecture; pooled particles and lights; arena animation |
 | AudioMixerController | M9.1 | Studio-only Audio Mixer (dev panel); never built outside Studio |
 | PerfService, BenchmarkService, PerfController | M10 | Studio-only profiler sampling, benchmarks + lifecycle test, performance panel / report |
+| CharacterSoundController (+ empty `RbxCharacterSounds` override in StarterPlayerScripts) | after P2.1 | Disables Roblox's default character sounds (footsteps, jump, land, death …) for all characters; safety net that removes any that still appear |
 | ItemService | P2.1 | Builds and validates the item database at startup; server-side item generation API (`Generate`, `GetDb`) – no remote |
 | ItemDevService, ItemInspectorController | P2.1 | Studio-only Item Inspector (RemoteFunction `ItemInspect`, per-player preview items, batch statistics) |
 | UIKit (client module), DevPanelController (rewritten), SettingsController (rewritten) | P2.1 | Shared UI design system; 8-tab developer dashboard; 5-category settings window |
@@ -236,6 +237,10 @@ Server order: PlayerDataService → CharacterService → **ArenaService** → Pr
 
 - **Server:** `ItemService.Generate(params)` is a server-only Lua API; every result is passed through `ItemValidate` before it is returned. No client can call it. Future drop/crafting services will call it.
 - **Serialization and migration:** `schema = 1`. `ItemSerialize.Migrations[n]` upgrades version *n* → *n + 1*; deserialization rejects missing, negative or future versions, copies input with depth/size/string limits, migrates, then validates. Stored rolls are kept exactly; there is no reroll or repair on load. Items are not persisted yet (no DataStore in Phase 2 so far).
+
+### Default Roblox character sounds (fix after P2.1)
+
+Roblox inserts a default `RbxCharacterSounds` LocalScript into each player's PlayerScripts; on every client it creates Sounds in each character's HumanoidRootPart (Running, Jumping, Landing, FreeFalling, Climbing, Swimming, Splash, GettingUp, Died). They bypass our SoundGroups. ARMAGEDDON ships an empty LocalScript with that name in StarterPlayerScripts (`src/player/`), which replaces the default (same pattern as the empty `Health` character script). `CharacterSoundController` destroys any remaining default sound (names in `Config/Audio.DefaultCharacterSounds`, only directly under HumanoidRootPart/Head) for every character, including remote, joining and respawned ones. Rule: ARMAGEDDON's own sounds are never parented to characters, so the safety net can never remove them.
 
 ### UI design system, developer dashboard and settings (P2.1)
 

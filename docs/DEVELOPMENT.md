@@ -3,7 +3,9 @@
 ## Current status
 
 - **Phase:** **1 – Core Prototype: approved for continued development (2026-12-06).** Completion report: `docs/PHASE1_REPORT.md`.
-- **Active milestone:** **P2.1 – Item Foundation: implemented, awaiting owner testing (2026-12-06).** Automated checks pass (StyLua, Selene, 300 Lune tests, `rojo build` in CI). **Nothing in P2.1 has been tested in Studio yet** – the Item Inspector, the redesigned developer dashboard and the redesigned settings window need the owner's manual test (see *P2.1 acceptance criteria*). **P2.2 does not start without the owner's approval.**
+- **P2.1 – Item Foundation: approved (2026-12-06).** The owner's manual playtest passed all eight tested categories: Developer UI, Settings UI, Item Inspector, item progression, batch generation, validation, combat regression and Output. The 29 individual acceptance criteria were **not** reported one by one; they are covered by these eight categories only.
+- **Audio fix after P2.1 (2026-12-06): Roblox default character sounds disabled** (footsteps and the other default character sounds bypassed the volume settings). Automated checks pass; **not yet tested in Studio** (see *Default character sounds – manual test*).
+- **Next:** **P2.2 – Inventory & Equipment – waits for its implementation specification.** Nothing of P2.2 has been started.
 - **Phase 2 plan:** P2.1–P2.9 plus the separate Art Pass A1 (ROADMAP.md). The approved `ITEMIZATION_DESIGN.md` §1–§9 (T5–T0 unique and rune hierarchy) is preserved; §10 documents P2.1.
 - **Design update 2026-12-06 – Wings / Celestial Ascension (docs only):** wings are a permanent, non-item character progression system (T5 Awakened → T0 Divine Wings, +0 to +9, gold + account-bound materials, never destroyed). Supersedes earlier random-drop / affix / tradable wing proposals. Design: `docs/WING_PROGRESSION_DESIGN.md`. Planned as its own Phase 2 milestone, not part of P2.1. Nothing implemented.
 - **M10:** **lightly playtested by the player in Studio – "everything works well"; approved as part of Phase 1.** By owner decision the extensive benchmarks, memory/lifecycle profiling, multiplayer validation and production security testing are **postponed to the Alpha stage** and remain **outstanding (not performed, not passed)**. All performance tools, automated tests and security improvements stay in the project.
@@ -160,6 +162,15 @@ Implemented by Claude; **not played or viewed in Studio by Claude.** All values 
 - **Automated tests:** 63 new (ItemDefinitions, ItemGeneration, ItemCalc, ItemSerialization, DevTools, UIMath) – 300 total. Local smoke run of 1,000 generated items at item level 255: 0 invalid items, 0 out-of-range rolls, 0 duplicate groups, 0 round-trip failures (script run, not a registered test).
 - **Docs:** ITEMIZATION_DESIGN §10–§11, GAME_DESIGN (damage types, defences, rarities, slots), TECHNICAL_DESIGN (item architecture, UI system, remote audit), BALANCE (Items, Settings), ROADMAP (P2.1–P2.9, Art Pass A1), new ART_DIRECTION.md.
 
+### Fix after P2.1 – Roblox default character sounds (2026-12-06)
+
+- **Cause (code inspection, not measured):** the audible footsteps come from Roblox's default **RbxCharacterSounds** LocalScript, which the engine inserts into every player's PlayerScripts. On each client it creates Sounds inside every character's HumanoidRootPart (Running = footsteps, plus Jumping, Landing, FreeFalling, Climbing, Swimming, Splash, GettingUp, Died) for the local **and** remote characters. They are not in ARMAGEDDON's SoundGroups, so the volume settings never affected them.
+- **Fix:** an empty LocalScript named `RbxCharacterSounds` in StarterPlayerScripts (`src/player/RbxCharacterSounds.client.luau`, mapped in `default.project.json`) replaces the default script for every client – the same override pattern as the existing empty `Health` script. Because PlayerScripts are copied to each player when they join, it also covers players joining later, and because sounds are created per character by that script, death and respawn cannot bring them back.
+- **Safety net:** `CharacterSoundController` (client) watches every character (local and remote, existing, joining and respawned) and destroys any Sound directly under HumanoidRootPart/Head with one of the default names (`Config/Audio.DefaultCharacterSounds`). In Studio it warns once if it ever has to remove one (that would mean the override is missing).
+- **Unchanged:** no replacement footsteps; movement, animations (the default Animate script is untouched), dodge, combat, music, ambience and every ARMAGEDDON sound (AudioController never parents sounds to characters).
+- **Audit of other default sounds:** see *Known issues* (P2.1 audio audit).
+- **Automated tests:** 3 new Audio tests (default sound list, name/parent matching that cannot hit custom sounds, project mapping and empty override) – 303 total.
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -192,7 +203,9 @@ Implemented by Claude; **not played or viewed in Studio by Claude.** All values 
 | 2026-12-06 | M10 light playtest in Studio | Owner (player) | **Passed (light playtest)** – "everything works well". Phase 1 approved for continued development. Individual M10 criteria were not checked one by one. |
 | – | M10 benchmarks B1–B18, lifecycle test L1, multiplayer (2 and 4 players), production security testing | Owner | **Not performed – postponed to the Alpha stage (owner decision 2026-12-06)** |
 | 2026-12-06 | P2.1: StyLua, Selene, Lune (+ ItemDefinitions, ItemGeneration, ItemCalc, ItemSerialization, DevTools, UIMath specs), `rojo build` | GitHub Actions CI | **Passed** – 300 tests (237 previous + 63 new), place builds (one earlier run failed on Selene: string requires flagged and one unused variable, fixed) |
-| – | P2.1 Item Inspector, developer dashboard and settings in Studio | Owner | **Not yet tested** |
+| 2026-12-06 | P2.1 manual playtest in Studio | Owner (player) | **Passed – P2.1 approved.** Eight tested categories passed: Developer UI, Settings UI, Item Inspector, item progression, batch generation, validation, combat regression, Output. The 29 individual acceptance criteria were not reported one by one. |
+| 2026-12-06 | Default character sound fix: StyLua, Selene, Lune (+3 Audio tests), `rojo build` | GitHub Actions CI | see the commit's CI run – 303 tests locally (300 previous + 3 new) |
+| – | Default character sounds silent in Studio (footsteps, jump/land, death, respawn, second player) | Owner | **Not yet tested** |
 
 ## Known issues
 
@@ -282,10 +295,23 @@ Implemented by Claude; **not played or viewed in Studio by Claude.** All values 
 - P2.1: settings are session-only (reset on rejoin; no saved data yet). Key rebinding, UI scale, language and colour-blind options are not shown because they don't exist yet.
 - P2.1: the redesigned developer dashboard and settings window were built without being viewed in Studio by Claude; layout issues at unusual window sizes are possible.
 - P2.1: Selene runs only in CI (the Roblox standard library cannot be downloaded in Claude's environment).
+- P2.1 audio audit – other default Roblox sounds that bypass our volume settings: (a) the default character sounds (RbxCharacterSounds) – **now disabled**; (b) Roblox's own menu/CoreGui sounds (Escape menu, notifications) – controlled by Roblox's client settings, not by the game; (c) voice chat – only if enabled in Game Settings (it is not used); (d) Explosion, Tool and emote sounds – not used by ARMAGEDDON (no Explosion or Tool instances; the default Animate script plays no sounds). All of ARMAGEDDON's own sounds are created by AudioController in our SoundGroups.
+- Fix after P2.1: if Roblox changes how the default character sound script is installed, the override may stop working; the safety net then removes the sounds and warns once in Studio.
+
+## Default character sounds – manual test (fix after P2.1)
+
+**Status: not yet tested.** Play in Studio and check:
+1. Walking and running produce **no footstep sound**, at any volume setting.
+2. No default sounds when dodging (Space), dying or respawning (no default "death" voice); the custom dodge sound still plays.
+3. After death and respawn, walking is still silent.
+4. With a local 2-player server (Test → Clients and Servers), the other player's character is silent too, also when it joins after you.
+5. Holy Bolt, Flame of Judgment, enemies, boss, music and ambience sound as before, and the volume sliders still control them.
+6. Movement and walking/idle animations are unchanged.
+7. Output shows no new errors and **no** warning "Removed a default character sound" (that warning would mean the override script is missing).
 
 ## P2.1 acceptance criteria
 
-**Status: not yet tested in Studio.** Start Rojo (`rojo serve C:\Users\<you>\Documents\GitHub\ARMAGEDDON`), connect the Studio plugin, press Play. Watch the Output window throughout.
+**Status: P2.1 approved 2026-12-06 on the basis of eight tested categories (Developer UI, Settings UI, Item Inspector, item progression, batch generation, validation, combat regression, Output). The individual criteria below were not reported one by one.** Start Rojo (`rojo serve C:\Users\<you>\Documents\GitHub\ARMAGEDDON`), connect the Studio plugin, press Play. Watch the Output window throughout.
 
 **Startup**
 1. Output shows the normal bootstrap messages and **no red errors**; ItemService and ItemDevService start (an invalid item database would stop with a clear error).

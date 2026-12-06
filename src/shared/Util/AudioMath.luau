@@ -296,4 +296,14 @@ AudioMath.Reasons = table.freeze({
 	UnknownSound = "UnknownSound",
 })
 
+-- True when a Sound with this name, directly under a character part with this name, is one of
+-- Roblox's default character sounds (Config/Audio.DefaultCharacterSounds).
+function AudioMath.isDefaultCharacterSound(
+	soundName: string,
+	parentName: string,
+	spec: { Names: { string }, Parents: { string } }
+): boolean
+	return table.find(spec.Names, soundName) ~= nil and table.find(spec.Parents, parentName) ~= nil
+end
+
 return AudioMath

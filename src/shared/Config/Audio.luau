@@ -225,4 +225,25 @@ return table.freeze({
 	VictoryAfterBossDeath = 1.2, -- client-side gap so BossDeath and Victory are both heard
 	MixerStep = 0.05, -- Studio Audio Mixer base-volume step
 	DiagnosticsCapacity = 200, -- recent audio events kept for the Studio debug tools
+	-- Roblox's default character sounds (created by the engine's RbxCharacterSounds LocalScript
+	-- inside each character's HumanoidRootPart; older rigs used the Head). They bypass our
+	-- SoundGroups and volume settings, so they are disabled (fix after P2.1):
+	--   1. StarterPlayerScripts.RbxCharacterSounds is an empty LocalScript (src/player), which
+	--      replaces the default script for every character on this client.
+	--   2. CharacterSoundController removes any such sound that still appears (safety net).
+	-- ARMAGEDDON's own sounds are never parented to characters, so they are unaffected.
+	DefaultCharacterSounds = table.freeze({
+		Names = table.freeze({
+			"Climbing",
+			"Died",
+			"FreeFalling",
+			"GettingUp",
+			"Jumping",
+			"Landing",
+			"Running",
+			"Splash",
+			"Swimming",
+		}),
+		Parents = table.freeze({ "HumanoidRootPart", "Head" }),
+	}),
 })
