@@ -51,7 +51,6 @@ local R = Theme.Radius
 local new = UIKit.new
 
 local GUI_NAME = "ArmageddonInventory"
-local SLOTS = ItemsConfig.EquipmentSlots
 local SLOT = InventoryConfig.SlotSize
 local GAP = InventoryConfig.SlotGap
 local COLUMNS = InventoryConfig.Columns

@@ -532,9 +532,9 @@ local function buildPanel(parent: Frame, context: any)
 			end,
 		})
 	end
-	local function simple(action: string): () -> { [string]: any }
+	local function simple(toolAction: string): () -> { [string]: any }
 		return function()
-			return { action = action }
+			return { action = toolAction }
 		end
 	end
 	inventoryTool(
