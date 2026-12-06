@@ -4,6 +4,9 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Changed (Phase 1 approval)
+- Phase 1 approved for continued development after the player's light M10 playtest. Benchmarks, memory profiling, multiplayer validation and production security testing are postponed to the Alpha stage and documented as outstanding. Phase 2 (Items & Build Diversity) in preparation; no implementation yet.
+
 ### Fixed (M10)
 - Projectile loop corruption when a hit ended the boss encounter (Holy Bolt kills the Gatekeeper while Infernal Nova projectiles fly): removals during the step are now deferred (`Util/LiveList`); every projectile ends exactly once, none is skipped or processed twice.
 

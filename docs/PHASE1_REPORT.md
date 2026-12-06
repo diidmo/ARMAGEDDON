@@ -1,6 +1,6 @@
 # ARMAGEDDON – Phase 1 Completion Report (Core Prototype, M0–M10)
 
-Status 2026-12-06: M0–M9.1 approved by the owner (see below); **M10 implemented, awaiting the owner's Studio profiling, multiplayer tests and explicit approval of Phase 1.** Phase 2 has not started.
+Status 2026-12-06: **Phase 1 approved for continued development.** M0–M9.1 approved; M10 lightly playtested by the player ("everything works well") and approved. By owner decision, extensive benchmarks, memory profiling, multiplayer validation and production security testing are **postponed to the Alpha stage** – they remain outstanding and are **not** marked as passed (sections 4, 7, 8). Phase 2 (Items & Build Diversity) is in preparation; no implementation has started.
 
 This report separates what the owner verified in Studio, what automated tests check, and what is still open. Claude cannot run Roblox Studio: no performance number, multiplayer behaviour or audio quality was measured by Claude.
 
@@ -19,12 +19,13 @@ This report separates what the owner verified in Studio, what automated tests ch
 | M8 | Boss framework, The Gatekeeper (slam, cleave, nova, summons, phases), boss HUD, victory flow | Approved (33/33) |
 | M9 | Summon formation with lava vortices, arena polish and animation, combat/boss VFX, audio architecture with 28 assets, visual quality presets, itemization/rune design docs | Functionally approved |
 | M9.1 | Character-based audio listener, per-asset volumes, priorities, ducking, BossDeath → Victory sequencing, Studio Audio Mixer and audio diagnostics | Functionally approved (general approval; mixer/diagnostics criteria not individually checked) |
-| M10 | Baseline review, projectile reentrancy fix, bounded damage-number traffic, remote audit and hardening, vertical/non-finite movement checks, Studio profiler, benchmarks, lifecycle test, multiplayer test plan, economy security requirements, this report | **Pending owner testing and approval** |
+| M10 | Baseline review, projectile reentrancy fix, bounded damage-number traffic, remote audit and hardening, vertical/non-finite movement checks, Studio profiler, benchmarks, lifecycle test, multiplayer test plan, economy security requirements, this report | Approved after a light playtest; benchmark / profiling / multiplayer / security testing deferred to Alpha |
 
 ## 2. Verified manual criteria (owner, Studio)
 
 - M0–M3, M5–M9.1 manual playtests passed as recorded in DEVELOPMENT.md → Testing record (M1 9/10 then fixed, M2 16/16, M4 17 passed, M5 21/21, M6 22/23 then completed in M7, M7 32/33 then completed in M8, M8 33/33, M9 visuals + audio 21/24 then fixed in M9.1, M9.1 general approval).
 - All 28 audio assets load in Studio (owner report).
+- M10: light playtest – the player reports everything works well (individual M10 criteria not checked one by one).
 - Training dummies, XP eligibility of dummies and dev spawns, and the full dodge-direction test were verified in later runs.
 
 ## 3. Automated test results
@@ -34,6 +35,8 @@ This report separates what the owner verified in Studio, what automated tests ch
 - Unit tests cover pure logic only (formulas, validation, schema, selection, snapshots, limits, pools, audio math, benchmark math). They do not run Roblox services, physics, networking or rendering.
 
 ## 4. Outstanding manual criteria
+
+**Deferred to the Alpha stage (owner decision 2026-12-06) – not performed, not passed:**
 
 - **M10 acceptance criteria 1–14** (DEVELOPMENT.md → M10 acceptance criteria): profiler, every benchmark scenario, lifecycle test, Holy Bolt boss kill during Nova, huge AoE stability, movement, malformed remotes, 2- and 4-player tests, regressions.
 - M4 criteria 17–18 (quantitative performance) – now covered by the M10 benchmarks.
@@ -59,7 +62,7 @@ This report separates what the owner verified in Studio, what automated tests ch
 - No server-side audit log of suspicious behaviour yet (Studio warnings only).
 - Economy security (inventory, trading, crafting) is designed (TECHNICAL_DESIGN.md §5) but not implemented.
 
-## 7. Performance measurements still required
+## 7. Performance measurements still required (deferred to Alpha)
 
 All of DEVELOPMENT.md → Performance measurements, recorded with the hardware used:
 - B1–B12: Demons / Imps / Mixed at 50, 100, 200, 400 (client avg FPS, frame p95/p99, server tick mean/p95, tick rate, snapshot KB/s, memory start → end).
@@ -68,7 +71,7 @@ All of DEVELOPMENT.md → Performance measurements, recorded with the hardware u
 - L1: lifecycle test verdicts (server and client).
 - Preliminary goals to check: 60+ FPS at 50 and 100 enemies, aim for 60 at 200, playable at 400, enemy tick < 5 ms, no sustained memory growth.
 
-## 8. Multiplayer validation still required
+## 8. Multiplayer validation still required (deferred to Alpha)
 
 DEVELOPMENT.md → Multiplayer test plan, steps 1–14, with 2 players and (starred steps) 4 players: shared waves, shared targets and single XP payout, retargeting, enemy projectiles against different players, no friendly fire, dodge replication, boss health/phase/telegraph/summon sync, one player dead, all players dead, leaving mid-combat, late join during waves and during the boss, encounter cleanup, HUD sync, no duplicated audio/VFX. Late join may need a published test place if local Studio cannot add a client to a running server.
 
@@ -84,7 +87,7 @@ DEVELOPMENT.md → Multiplayer test plan, steps 1–14, with 2 players and (star
 
 ## 10. Recommended prerequisites for Phase 2
 
-1. Owner completes the M10 benchmarks, lifecycle test and multiplayer plan; any confirmed bottleneck (e.g. separation at 400, GC spikes from effect bursts) is fixed first.
+1. Finalize the detailed itemization design with the owner and receive the P2.1 implementation specification before writing code. (The M10 benchmarks, lifecycle test and multiplayer plan are deferred to Alpha; re-run the benchmarks whenever a Phase 2 system adds heavy combat effects.)
 2. Decide the persistence approach (ProfileStore-style session locking) before items exist, so that item ids, transactions and saves are designed together (TECHNICAL_DESIGN.md §5 requirements 1–10).
 3. Introduce one server-side inventory/transaction service as the only writer of item state; clients send intents only.
 4. Extend the modifier pipeline (`SkillModifiers` → `SkillResolver`) as the single entry point for equipment, uniques and runes, with unit tests for stacking caps (projectile, beam, splash and damage-number limits must stay bounded with powerful builds).

@@ -2,14 +2,15 @@
 
 ## Current status
 
-- **Phase:** 1 – Core Prototype
-- **Milestone:** **M10 – Performance, security and multiplayer validation** implemented, CI green, **awaiting the owner's Studio profiling, multiplayer tests and explicit approval of Phase 1**. Phase 2 not started (requires approval). Phase 1 completion report: `docs/PHASE1_REPORT.md`.
+- **Phase:** **1 – Core Prototype: approved for continued development (2026-12-06).** Completion report: `docs/PHASE1_REPORT.md`.
+- **Next:** **Phase 2 – Items & Build Diversity – in preparation.** No implementation has started. The detailed itemization design will be finalized with the owner first; implementation waits for the **P2.1 implementation specification**. The approved `ITEMIZATION_DESIGN.md` (T5–T0 unique and rune hierarchy; only T0 runes are Divine Runes) is preserved unchanged.
+- **M10:** **lightly playtested by the player in Studio – "everything works well"; approved as part of Phase 1.** By owner decision the extensive benchmarks, memory/lifecycle profiling, multiplayer validation and production security testing are **postponed to the Alpha stage** and remain **outstanding (not performed, not passed)**. All performance tools, automated tests and security improvements stay in the project.
 - **M9 and M9.1:** **functionally approved** (2026-12-06). The player reports that everything now works, including the previously failed Flame of Judgment, Infernal Imp, Boss Death, Victory and audio-mixing issues. All 28 audio assets are configured and load in Studio. Individual Audio Mixer and audio-diagnostics criteria were covered only by this general approval, not checked one by one.
 - **M8:** **approved** – all 33 manual playtest categories passed. Owner change request at approval: replace the corner/portal summon locations with a circular formation around the boss with lava vortices (done in M9).
 - **M7:** **approved** – the outstanding full dodge-direction test (criterion 2) **passed in the M8 test run – now verified**.
 - **M0–M3, M5:** approved. **M6:** approved (XP eligibility verified in the M7 run).
 - **M4:** functionally approved. Training dummies verified in the M7 run.
-- **Still unverified (all milestones):** multiplayer behaviour, late join, and every quantitative performance number (M4 criteria 17–18; the M10 benchmarks are ready but no Studio measurements exist yet). The M9.1 base volumes remain preliminary starting values (approved by the player's general listening test, not measured).
+- **Still unverified (all milestones) – deferred to Alpha:** multiplayer behaviour, late join, every quantitative performance number (M4 criteria 17–18, M10 benchmarks B1–B18), the lifecycle/memory test (L1) and production security testing. The M9.1 base volumes remain preliminary starting values (approved by the player's general listening test, not measured).
 
 ## Completed work
 
@@ -174,7 +175,8 @@ Nothing below was measured or played by Claude; all performance numbers must com
 | 2026-12-06 | M9.1: StyLua, Selene, Lune (+ AudioMix spec), `rojo build` | GitHub Actions CI | **Passed** – 201 tests (179 previous + 22 new AudioMix tests), 0 lint errors/warnings, place builds (earlier runs: formatting, one unused variable, and one wrong test expectation – eviction now picks the lowest priority first, then the oldest) |
 | 2026-12-06 | M9.1 audio retest in Studio | Owner (player) | **Passed – M9 and M9.1 functionally approved.** Player reports everything works; FoJ, Imp, Boss Death, Victory and mixing issues resolved. Mixer/diagnostics criteria covered only by this general approval. |
 | 2026-12-06 | M10: StyLua, Selene, Lune (+ Security, Lifecycle, Performance specs), `rojo build` | GitHub Actions CI | **Passed** – 237 tests (201 previous + 36 new: Security 15, Lifecycle 12, Performance 9), 0 lint errors/warnings, place builds (first run: formatting and one wrong test expectation in the new growth-verdict test, fixed) |
-| – | M10 benchmarks, lifecycle test, multiplayer (2 and 4 players) in Studio | Owner | **Pending** |
+| 2026-12-06 | M10 light playtest in Studio | Owner (player) | **Passed (light playtest)** – "everything works well". Phase 1 approved for continued development. Individual M10 criteria were not checked one by one. |
+| – | M10 benchmarks B1–B18, lifecycle test L1, multiplayer (2 and 4 players), production security testing | Owner | **Not performed – postponed to the Alpha stage (owner decision 2026-12-06)** |
 
 ## Known issues
 
@@ -259,6 +261,8 @@ Nothing below was measured or played by Claude; all performance numbers must com
 - Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
 
 ## M10 acceptance criteria
+
+Status 2026-12-06: covered only by the player's light playtest ("everything works well"). Criteria 2, 4, 5, 8 (cheat tools), 9 and 10 – benchmarks, recorded measurements, lifecycle test, movement abuse, malformed remotes and multiplayer – were **not performed** and are **postponed to the Alpha stage**. Criterion 13 (automated checks) passed in CI.
 
 1. The Performance Panel opens from the dev panel (Studio) and shows client and server values; the Performance Report prints readable text in Output.
 2. Every benchmark scenario runs (Demons / Imps / Mixed at 50, 100, 200, 400; FoJ +5 targets; FoJ +300 % area; Boss Summons) with warm-up, 30 s and 60 s windows, and prints a server and a client report with the test conditions.
@@ -503,7 +507,7 @@ Base volume and priority: see `docs/BALANCE.md` (Audio) – M9.1.
 
 ## Performance measurements
 
-**No measurements exist yet.** Claude cannot run Studio; every number must come from the owner's runs. Record the machine (CPU, GPU, RAM), Studio quality level, game quality preset and whether it was Play Solo or a local server.
+**No measurements exist yet – postponed to the Alpha stage (owner decision 2026-12-06).** The tools below stay in the project for that run. Claude cannot run Studio; every number must come from the owner's runs. Record the machine (CPU, GPU, RAM), Studio quality level, game quality preset and whether it was Play Solo or a local server.
 
 ### How to profile (Studio)
 1. Start Rojo (`rojo serve C:\Users\<you>\Documents\GitHub\ARMAGEDDON`), connect the plugin, press **Play** (F5).

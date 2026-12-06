@@ -2,7 +2,7 @@
 
 Rule: build a small, functional vertical slice before expanding. Stop after each milestone for verification.
 
-## Phase 1 – Core Prototype (current)
+## Phase 1 – Core Prototype ✅ Approved for continued development (2026-12-06)
 
 Goal: prove that movement, combat and enemy interactions feel good, with one class in a small arena.
 
@@ -19,7 +19,7 @@ Goal: prove that movement, combat and enemy interactions feel good, with one cla
 | M8 | Boss: The Gatekeeper | ✅ Approved (all 33 manual categories passed; multiplayer, late join and performance untested) | Reusable boss framework (attack definitions, scheduler, windup/execute/recovery, health phases, summons, encounter completion, boss HUD); The Gatekeeper (level 10, 2,000 HP, ×10 XP, 7 studs/s): Infernal Slam (12-stud circle), Crescent Cleave (120° cone), Infernal Nova (16 projectiles), Summon Legion at 70% and 30%; phase III faster attacks and movement; wave 10 → boss → victory; Studio boss commands. Full list: DEVELOPMENT.md → M8 acceptance criteria. |
 | M9 | Summon redesign, arena polish, VFX, audio, visual quality | ✅ Functionally approved (visuals approved; audio approved after M9.1) | Summon Legion in a radius-18 circle around the boss (server-validated positions near walls/corners, fixed once started) with lava vortices and eruptions synchronised with the spawns, cancelled on boss death/reset; animated lava, portals, crystals, embers and ash; improved Holy Bolt, Flame of Judgment, hit/death, dodge, level-up and boss effects; audio architecture (categories, settings panel, pooled one-shots, ambience, boss music, all 28 owner-supplied assets); Low/Medium/High cosmetic quality presets; Runes/item-tier design docs (Phase 2, not implemented). Full list: DEVELOPMENT.md → M9 acceptance criteria. |
 | M9.1 | Audio fix and mixing | ✅ Functionally approved (player: everything works; mixer/diagnostics covered by the general approval only) | Character-based listener and rolloff profiles, per-asset base volumes, priorities with slot eviction, ducking, BossDeath → Victory sequencing, Studio Audio Mixer and audio debug log. |
-| M10 | Performance, security, multiplayer validation | 🟨 Implemented, awaiting the owner's Studio profiling, multiplayer tests and Phase 1 approval | Studio Performance Panel and report export; repeatable benchmarks (50/100/200/400 Demons/Imps/Mixed, FoJ +5 targets, large AoE, boss summons, 30/60 s windows, warm-up); lifecycle cleanup test; projectile-loop reentrancy fix; bounded damage-number traffic; remote audit and id length checks; vertical/non-finite movement checks; future economy security requirements; Phase 1 completion report (docs/PHASE1_REPORT.md). Full list: DEVELOPMENT.md → M10 acceptance criteria. |
+| M10 | Performance, security, multiplayer validation | ✅ Approved (light playtest; benchmarks, memory profiling, multiplayer and production security testing postponed to Alpha – outstanding) | Studio Performance Panel and report export; repeatable benchmarks (50/100/200/400 Demons/Imps/Mixed, FoJ +5 targets, large AoE, boss summons, 30/60 s windows, warm-up); lifecycle cleanup test; projectile-loop reentrancy fix; bounded damage-number traffic; remote audit and id length checks; vertical/non-finite movement checks; future economy security requirements; Phase 1 completion report (docs/PHASE1_REPORT.md). Full list: DEVELOPMENT.md → M10 acceptance criteria. |
 
 ## Visual-polish backlog (owner request at M4 review) – addressed in M9
 
@@ -31,6 +31,20 @@ Goal: prove that movement, combat and enemy interactions feel good, with one cla
 - Improved environmental audio (lava, wind, portal hum).
 - Full arena redesign only after core gameplay is settled (M4 got a small configurable lighting fix only).
 - M9 covered: animated lava (pulse, streams, bubbles, eruptions), improved materials, animated portals, pulsing cracks, embers and ash, ambience hooks (lava, portals – asset ids still empty). Still open: authored art, real audio assets, wind ambience.
+
+## Phase 2 – Items & Build Diversity (in preparation – not started)
+
+- The detailed itemization design is finalized with the owner first; implementation starts only with the **P2.1 implementation specification**.
+- Basis: the approved `docs/ITEMIZATION_DESIGN.md` (T5–T0 unique and rune hierarchy; only T0 runes are called Divine Runes), preserved unchanged.
+- Prerequisites and security requirements: `docs/PHASE1_REPORT.md` §10 and `TECHNICAL_DESIGN.md` §5 (future economy security).
+- The phase list below predates this decision; its item/loot/character-system scope will be reconciled with the P2.1 specification.
+
+## Deferred to Alpha (outstanding, not performed)
+
+- M10 benchmarks B1–B18 and recorded measurements against the preliminary performance goals.
+- Lifecycle / memory profiling (L1) across repeated encounter cycles.
+- Multiplayer validation (2 and 4 players, late join, leaving mid-combat) – DEVELOPMENT.md → Multiplayer test plan.
+- Production security testing (movement abuse, malformed remotes, rate-limit abuse in a published place).
 
 ## Later phases (from GDD, not started)
 
