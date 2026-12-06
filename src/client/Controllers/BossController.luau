@@ -547,16 +547,10 @@ local function stepVortices(now: number, dt: number)
 			erupt(vortex)
 		end
 		if vortex.erupted then
-			local burstT = math.clamp(
-				(t - timeline.spawnAt) / math.max(timeline.eruptionEnd - timeline.spawnAt, 0.05),
-				0,
-				1
-			)
-			local riseT = math.clamp(
-				(t - timeline.spawnAt) / math.max(timeline.emergedAt - timeline.spawnAt, 0.05),
-				0,
-				1
-			)
+			local burstT =
+				math.clamp((t - timeline.spawnAt) / math.max(timeline.eruptionEnd - timeline.spawnAt, 0.05), 0, 1)
+			local riseT =
+				math.clamp((t - timeline.spawnAt) / math.max(timeline.emergedAt - timeline.spawnAt, 0.05), 0, 1)
 			local height = VORTEX.columnHeight * (0.3 + 0.7 * burstT)
 			local width = radius * 1.4 * (1 - 0.6 * riseT)
 			parts.column.Size = Vector3.new(height, width, width)

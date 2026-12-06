@@ -222,7 +222,13 @@ local function onBeamImpact(castId: number, index: number, position: Vector3, ra
 		shockwave = parts.shockwave,
 		flash = parts.flash,
 	})
-	VfxController.Flash(ground + Vector3.new(0, 3, 0), GOLD, BEAM.lightBrightness, math.max(16, radius * 2.5), RING_TIME)
+	VfxController.Flash(
+		ground + Vector3.new(0, 3, 0),
+		GOLD,
+		BEAM.lightBrightness,
+		math.max(16, radius * 2.5),
+		RING_TIME
+	)
 	sparks(ground)
 	AudioController.Play("FoJImpact", ground)
 end

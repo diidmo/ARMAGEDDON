@@ -99,7 +99,13 @@ end
 	Emits a burst of `kind` at position. count defaults to the kind's count; the result is
 	scaled by the quality preset. direction (optional) points the emission (default up).
 ]]
-function VfxController.Emit(kindName: string, position: Vector3, count: number?, essential: boolean?, direction: Vector3?)
+function VfxController.Emit(
+	kindName: string,
+	position: Vector3,
+	count: number?,
+	essential: boolean?,
+	direction: Vector3?
+)
 	local kind = EffectsConfig.Particles[kindName]
 	if not kind or not folder then
 		return
@@ -173,11 +179,8 @@ end
 function VfxController.FadeOut(part: BasePart, seconds: number, goal: { [string]: any }?)
 	local properties = goal or {}
 	properties.Transparency = 1
-	local tween = TweenService:Create(
-		part,
-		TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		properties
-	)
+	local tween =
+		TweenService:Create(part, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), properties)
 	tween.Completed:Once(function()
 		part:Destroy()
 	end)

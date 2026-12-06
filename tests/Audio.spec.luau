@@ -40,13 +40,33 @@ return function(t)
 	end)
 
 	t:test("all required hooks exist", function()
-		for _, key in {
-			"HolyBoltCast", "HolyBoltImpact", "FoJBuildup", "FoJImpact", "CriticalHit",
-			"PlayerDamaged", "PlayerDeath", "Dodge", "LevelUp",
-			"DemonAttack", "DemonDeath", "ImpFireballCast", "EnemyProjectileImpact",
-			"BossIntro", "BossSlam", "BossCleave", "BossNova", "SummonVortex", "SummonEruption",
-			"PhaseTransition", "BossDeath", "Victory", "UIClick",
-		} do
+		for _, key in
+			{
+				"HolyBoltCast",
+				"HolyBoltImpact",
+				"FoJBuildup",
+				"FoJImpact",
+				"CriticalHit",
+				"PlayerDamaged",
+				"PlayerDeath",
+				"Dodge",
+				"LevelUp",
+				"DemonAttack",
+				"DemonDeath",
+				"ImpFireballCast",
+				"EnemyProjectileImpact",
+				"BossIntro",
+				"BossSlam",
+				"BossCleave",
+				"BossNova",
+				"SummonVortex",
+				"SummonEruption",
+				"PhaseTransition",
+				"BossDeath",
+				"Victory",
+				"UIClick",
+			}
+		do
 			expectTrue(Audio.Sounds[key] ~= nil, key)
 		end
 		expectTrue(Audio.Ambient.Lava ~= nil and Audio.Ambient.Portals ~= nil)

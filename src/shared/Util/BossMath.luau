@@ -183,7 +183,9 @@ end
 -- Summon vortex timeline (seconds from the vortex appearing).
 export type Timeline = { spawnAt: number, eruptionEnd: number, emergedAt: number, finishedAt: number }
 
-function BossMath.summonTimeline(vortex: { buildup: number, eruption: number, emergence: number, fade: number }): Timeline
+function BossMath.summonTimeline(
+	vortex: { buildup: number, eruption: number, emergence: number, fade: number }
+): Timeline
 	local spawnAt = math.max(0, vortex.buildup)
 	local eruptionEnd = spawnAt + math.max(0, vortex.eruption)
 	local emergedAt = spawnAt + math.max(0, vortex.emergence)
@@ -196,7 +198,11 @@ end
 	boss (token), and removes due or stale entries from `pending`. Entries of an older token
 	(boss died / encounter reset) are dropped without spawning.
 ]]
-function BossMath.takeDueSpawns<T>(pending: { { at: number, token: number, entry: T } }, now: number, activeToken: number?): { T }
+function BossMath.takeDueSpawns<T>(
+	pending: { { at: number, token: number, entry: T } },
+	now: number,
+	activeToken: number?
+): { T }
 	local due: { T } = {}
 	local index = 1
 	while index <= #pending do

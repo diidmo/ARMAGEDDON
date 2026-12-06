@@ -168,7 +168,8 @@ end
 local function buildBundle(hostile: boolean): Bundle
 	local coreColor = if hostile then FIRE_CORE else CORE_COLOR
 	local glowColor = if hostile then FIRE_GLOW else GLOW_COLOR
-	local core = effectPart(Enum.PartType.Ball, Vector3.one * (if hostile then 1 else 1.8 * HOLY.coreScale), coreColor, 0)
+	local core =
+		effectPart(Enum.PartType.Ball, Vector3.one * (if hostile then 1 else 1.8 * HOLY.coreScale), coreColor, 0)
 	local glow = effectPart(Enum.PartType.Ball, Vector3.one * (if hostile then 2.2 else 1.8), glowColor, 0.55)
 
 	local light = Instance.new("PointLight")

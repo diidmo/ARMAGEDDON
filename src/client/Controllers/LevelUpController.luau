@@ -95,7 +95,11 @@ local function playEffect(character: Model, isLocal: boolean)
 				ring.Transparency = 0.1
 				TweenService:Create(ring, info, {
 					Transparency = 1,
-					Size = Vector3.new(0.2, CFG.RingEndDiameter * (1 + (i - 1) * 0.35), CFG.RingEndDiameter * (1 + (i - 1) * 0.35)),
+					Size = Vector3.new(
+						0.2,
+						CFG.RingEndDiameter * (1 + (i - 1) * 0.35),
+						CFG.RingEndDiameter * (1 + (i - 1) * 0.35)
+					),
 				}):Play()
 			end
 		end)

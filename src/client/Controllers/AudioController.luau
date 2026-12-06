@@ -235,7 +235,14 @@ local function audioTest()
 			table.insert(missing, "Music." .. name)
 		end
 	end
-	print(string.format("[Audio] test: %d sounds queued; missing ids (%d): %s", played, #missing, table.concat(missing, ", ")))
+	print(
+		string.format(
+			"[Audio] test: %d sounds queued; missing ids (%d): %s",
+			played,
+			#missing,
+			table.concat(missing, ", ")
+		)
+	)
 end
 
 function AudioController.Init()

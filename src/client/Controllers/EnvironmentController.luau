@@ -73,7 +73,10 @@ local function newPart(name: string, size: Vector3, color: Color3, shape: Enum.P
 end
 
 local function addGlow(part: BasePart, amount: number, speed: number)
-	table.insert(glows, { part = part, base = part.Color, phase = rng:NextNumber() * math.pi * 2, amount = amount, speed = speed })
+	table.insert(
+		glows,
+		{ part = part, base = part.Color, phase = rng:NextNumber() * math.pi * 2, amount = amount, speed = speed }
+	)
 end
 
 local function randomMoatPoint(): Vector3?
@@ -95,7 +98,8 @@ local function rebuildStreams()
 	local perSide = math.floor(ENV.LavaStreams * preset.environment + 0.5)
 	for _, moat in moats do
 		for i = 1, perSide do
-			local part = newPart("LavaStream", Vector3.new(rng:NextNumber(4, 9), 0.08, rng:NextNumber(0.35, 0.8)), STREAM)
+			local part =
+				newPart("LavaStream", Vector3.new(rng:NextNumber(4, 9), 0.08, rng:NextNumber(0.35, 0.8)), STREAM)
 			part.Transparency = 0.35
 			table.insert(streams, {
 				part = part,
@@ -157,7 +161,11 @@ local function collect(arena: Instance)
 			table.insert(moats, {
 				cframe = if alongX
 					then CFrame.new(descendant.Position.X, 0, descendant.Position.Z)
-					else CFrame.new(descendant.Position.X, 0, descendant.Position.Z) * CFrame.Angles(0, math.rad(90), 0),
+					else CFrame.new(descendant.Position.X, 0, descendant.Position.Z) * CFrame.Angles(
+						0,
+						math.rad(90),
+						0
+					),
 				length = math.max(size.X, size.Z),
 				width = math.min(size.X, size.Z),
 				y = descendant.Position.Y + size.Y / 2 + 0.05,
@@ -283,7 +291,9 @@ local function step(dt: number)
 		end
 		local glyph, base = swirl.glyph, swirl.glyphBase
 		if glyph and base then
-			glyph.CFrame = CFrame.new(base.Position) * CFrame.Angles(0, angle * 0.4, 0) * CFrame.Angles(0, 0, math.rad(90))
+			glyph.CFrame = CFrame.new(base.Position)
+				* CFrame.Angles(0, angle * 0.4, 0)
+				* CFrame.Angles(0, 0, math.rad(90))
 		end
 	end
 end

@@ -486,7 +486,9 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string, o
 	x, z = clamp(x, z)
 	local id = TargetRegistry.allocateId()
 	-- Face the arena centre while rising from the ground.
-	local yaw = if options and options.faceX and options.faceZ
+	local yaw = if options
+			and options.faceX
+			and options.faceZ
 		then EnemyBrain.yawFromDirection(options.faceX, options.faceZ)
 		else EnemyBrain.yawFromDirection(-x, -z)
 	local brain: EnemyBrain.Enemy = if custom

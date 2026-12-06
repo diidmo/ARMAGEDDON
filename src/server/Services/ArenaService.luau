@@ -233,11 +233,8 @@ local function buildWalls()
 			part({
 				name = "WallRune",
 				size = Vector3.new(if alongX then 1.6 else 0.1, 1.6, if alongX then 0.1 else 1.6),
-				cframe = CFrame.new(position) * CFrame.Angles(
-					if alongX then 0 else math.rad(45),
-					0,
-					if alongX then math.rad(45) else 0
-				),
+				cframe = CFrame.new(position)
+					* CFrame.Angles(if alongX then 0 else math.rad(45), 0, if alongX then math.rad(45) else 0),
 				color = rgb(colors.Rune),
 				material = Enum.Material.Neon,
 				collide = false,

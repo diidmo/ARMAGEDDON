@@ -33,10 +33,7 @@ type Listener = (kind: string, key: string) -> ()
 
 local SettingsController = {}
 
-local volumes: { [string]: number } = {}
-for key, value in AudioConfig.DefaultVolumes do
-	volumes[key] = value
-end
+local volumes: { [string]: number } = table.clone(AudioConfig.DefaultVolumes) :: any
 local quality: string = QualityConfig.Default
 local listeners: { Listener } = {}
 local panel: Frame? = nil
