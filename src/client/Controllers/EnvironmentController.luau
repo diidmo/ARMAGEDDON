@@ -187,7 +187,7 @@ local function collect(arena: Instance)
 			if surface then
 				local arms = {}
 				for i = 1, 2 do
-					local arm = newPart("PortalSwirl", Vector3.new(0.6, 9.5, 0.12), Color3.fromRGB(255, 200, 120))
+					local arm = newPart("PortalSwirl", Vector3.new(0.6, 7.2, 0.12), Color3.fromRGB(255, 200, 120))
 					arm.Transparency = 0.45
 					arms[i] = arm
 				end
