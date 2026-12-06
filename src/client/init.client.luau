@@ -30,6 +30,7 @@ local CONTROLLER_ORDER: { string } = {
 	"LevelUpController", -- level-up banner, beam and ring (M6)
 	"DevPanelController", -- inert outside Studio
 	"AudioMixerController", -- M9.1: Studio-only Audio Mixer (dev panel)
+	"PerfController", -- M10: Studio-only performance panel, report, benchmark frame capture
 }
 
 type Controller = {

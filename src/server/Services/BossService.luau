@@ -482,6 +482,11 @@ function BossService.Despawn(reason: string?)
 	publish()
 end
 
+-- Studio profiler: summons waiting for their eruption.
+function BossService.GetPendingSummonCount(): number
+	return #pendingSpawns
+end
+
 function BossService.IsActive(): boolean
 	return active ~= nil
 end

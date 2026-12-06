@@ -262,6 +262,13 @@ for presetId, fields in modifierTests.Presets do
 	end
 end
 
+-- M10: other Studio-only services (BenchmarkService) add their command handlers here.
+-- Must be called before DevService.Init (SERVICE_ORDER).
+function DevService.RegisterHandler(id: string, handler: (Player) -> ())
+	assert(HANDLERS[id] == nil, "DevService: duplicate handler " .. id)
+	HANDLERS[id] = handler
+end
+
 function DevService.Init()
 	-- Every listed command must have a handler (catches typos early).
 	for _, command in DevCommands do
@@ -299,6 +306,9 @@ function DevService.Start()
 		print(string.format("[DevService] %s ran %s", player.Name, commandId))
 	end)
 
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		lastCommandTime[player] = nil
+	end)
 	print("[DevService] Studio-only developer commands enabled")
 end
 

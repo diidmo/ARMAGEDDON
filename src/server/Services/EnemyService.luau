@@ -137,8 +137,31 @@ local eventsRemote: RemoteEvent
 local snapshotRemote: UnreliableRemoteEvent
 
 -- Performance numbers for the Studio dev overlay (averaged over ~1 second).
-local stats = { simMs = 0, snapshotBytesPerSecond = 0, packetsPerSecond = 0 }
-local statWindow = { simTime = 0, ticks = 0, bytes = 0, packets = 0, startedAt = os.clock() }
+-- M10: max tick time, measured tick rate, neighbour-query time (Studio only) and reliable
+-- EnemyEvents traffic (batches and messages per second; byte sizes are not measurable).
+local stats = {
+	simMs = 0,
+	simMsMax = 0,
+	ticksPerSecond = 0,
+	queryMs = 0,
+	snapshotBytesPerSecond = 0,
+	packetsPerSecond = 0,
+	eventBatchesPerSecond = 0,
+	eventMessagesPerSecond = 0,
+}
+local statWindow = {
+	simTime = 0,
+	simMax = 0,
+	ticks = 0,
+	queryTime = 0,
+	bytes = 0,
+	packets = 0,
+	batches = 0,
+	messages = 0,
+	startedAt = os.clock(),
+}
+local profiling = false -- Studio: time neighbour queries (two os.clock calls per query)
+local tickObserver: ((number) -> ())? = nil -- Studio profiler: receives each tick's duration (s)
 
 local function queue(message: { any })
 	table.insert(outbox, message)
@@ -203,11 +226,16 @@ local function findTargetAt(x: number, z: number): (boolean, number, number)
 end
 
 local function forEachNeighbor(enemy: EnemyBrain.Enemy, radius: number, callback: (number, number) -> ())
+	local started = if profiling then os.clock() else 0
 	enemyGrid:query(enemy.x, enemy.z, radius, function(id, ox, oz)
 		if id ~= enemy.id then
 			callback(ox, oz)
 		end
 	end)
+	if profiling then
+		-- includes the separation callback work done per neighbour
+		statWindow.queryTime += os.clock() - started
+	end
 end
 
 local function onAttackStarted(enemy: EnemyBrain.Enemy)
@@ -386,6 +414,8 @@ local function flushOutbox()
 	end
 	local batch = outbox
 	outbox = {}
+	statWindow.batches += 1
+	statWindow.messages += #batch
 	eventsRemote:FireAllClients(batch)
 end
 
@@ -395,9 +425,15 @@ local function updateStats(now: number)
 		return
 	end
 	stats.simMs = if statWindow.ticks > 0 then statWindow.simTime / statWindow.ticks * 1000 else 0
+	stats.simMsMax = statWindow.simMax * 1000
+	stats.ticksPerSecond = statWindow.ticks / elapsed
+	stats.queryMs = if statWindow.ticks > 0 then statWindow.queryTime / statWindow.ticks * 1000 else 0
 	stats.snapshotBytesPerSecond = statWindow.bytes / elapsed
 	stats.packetsPerSecond = statWindow.packets / elapsed
-	statWindow.simTime, statWindow.ticks, statWindow.bytes, statWindow.packets = 0, 0, 0, 0
+	stats.eventBatchesPerSecond = statWindow.batches / elapsed
+	stats.eventMessagesPerSecond = statWindow.messages / elapsed
+	statWindow.simTime, statWindow.simMax, statWindow.ticks, statWindow.queryTime = 0, 0, 0, 0
+	statWindow.bytes, statWindow.packets, statWindow.batches, statWindow.messages = 0, 0, 0, 0
 	statWindow.startedAt = now
 
 	-- Studio only: publish for the dev panel's performance readout.
@@ -420,8 +456,14 @@ local function onHeartbeat(dt: number)
 		if #list > 0 then
 			local started = os.clock()
 			tick(TICK)
-			statWindow.simTime += os.clock() - started
+			local elapsed = os.clock() - started
+			statWindow.simTime += elapsed
+			statWindow.simMax = math.max(statWindow.simMax, elapsed)
 			statWindow.ticks += 1
+			local observer = tickObserver
+			if observer then
+				observer(elapsed)
+			end
 		end
 	end
 
@@ -694,8 +736,19 @@ function EnemyService.OnRemoved(callback: RemovedCallback)
 	table.insert(removedCallbacks, callback)
 end
 
-function EnemyService.GetStats(): { simMs: number, snapshotBytesPerSecond: number, packetsPerSecond: number }
+function EnemyService.GetStats(): typeof(stats)
 	return stats
+end
+
+-- Studio profiler: time neighbour queries and observe every tick's duration (seconds).
+function EnemyService.SetProfiling(enabled: boolean, observer: ((number) -> ())?)
+	profiling = enabled and RunService:IsStudio()
+	tickObserver = if profiling then observer else nil
+end
+
+-- Studio diagnostics: alive enemies per tag (copy).
+function EnemyService.GetCountsByTag(): { [string]: number }
+	return table.clone(countByTag)
 end
 
 return EnemyService

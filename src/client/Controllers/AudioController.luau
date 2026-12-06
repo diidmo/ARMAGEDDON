@@ -857,4 +857,19 @@ function AudioController.Start()
 	end)
 end
 
+-- M10 Studio profiler: busy pooled one-shot voices, pool size, open previews.
+function AudioController.GetStats(): { [string]: number }
+	local busy = 0
+	for _, slot in pool do
+		if slot.busy then
+			busy += 1
+		end
+	end
+	local previewCount = 0
+	for _ in previews do
+		previewCount += 1
+	end
+	return { voicesBusy = busy, voicePool = #pool, previews = previewCount }
+end
+
 return AudioController

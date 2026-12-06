@@ -8,7 +8,10 @@
 	SpeedTolerance per second (capped at BurstSeconds worth, which absorbs latency bursts) and
 	each horizontal displacement spends it. Server-approved dashes and teleports add a one-time
 	grant. The budget may go negative (debt); a correction happens only when the debt exceeds Slack + CorrectionThreshold
-	(the character is put back at its last valid position). Vertical movement is not checked.
+	(the character is put back at its last valid position).
+	M10: vertical check – jumping is disabled, so a root part that stays more than
+	VerticalMaxAboveFloor above the floor for VerticalSamples checks in a row (flying), or that is
+	far below the floor, is corrected. Non-finite positions are corrected immediately.
 ]]
 
 return table.freeze({
@@ -23,4 +26,7 @@ return table.freeze({
 	SpawnGrace = 1.5, -- seconds after (re)spawn without checks
 	BoundsMargin = 4, -- studs outside the walkable arena before a correction
 	TunnelCheckDistance = 3, -- displacements longer than this are ray-checked against walls
+	VerticalMaxAboveFloor = 9, -- M10: root height above the floor still treated as grounded (studs)
+	VerticalMaxBelowFloor = 12, -- M10: root this far below the floor is corrected (fell through)
+	VerticalSamples = 5, -- M10: consecutive airborne checks (0.5 s) before a correction
 })

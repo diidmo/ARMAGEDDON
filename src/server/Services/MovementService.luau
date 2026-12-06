@@ -20,8 +20,12 @@
 	  positions far outside the arena are rejected. Only clear violations are corrected (the
 	  character is put back at its last valid position); small excesses are tolerated.
 	  Grace after (re)spawn and after corrections. Teleport() is the API for server-approved
-	  repositioning. Limitations are documented in TECHNICAL_DESIGN.md (comprehensive anti-cheat
-	  is M10).
+	  repositioning. Limitations are documented in TECHNICAL_DESIGN.md.
+	  M10: non-finite positions are corrected at once; vertical check (Util/MovementMath
+	  .checkVertical) – sustained height above the floor (flying; jumping is disabled) or falling
+	  below it is corrected. Corrections restore the last valid position, clamped to the arena
+	  and to grounded height. This is a deterrent, not an exploit-proof anti-cheat: Roblox gives
+	  each client network ownership of its character, so the server only sees the results.
 ]]
 
 local Players = game:GetService("Players")
@@ -52,6 +56,7 @@ type PlayerState = {
 	graceUntil: number,
 	corrections: number,
 	tolerated: number,
+	airborne: number, -- M10: consecutive checks above the grounded height
 }
 
 local MovementService = {}
@@ -192,12 +197,19 @@ local function correct(player: Player, state: PlayerState, root: BasePart, reaso
 		return
 	end
 	local half = walkableHalf()
-	target = Vector3.new(math.clamp(target.X, -half, half), target.Y, math.clamp(target.Z, -half, half))
+	local maxY = ArenaConfig.FloorY + ValidationConfig.VerticalMaxAboveFloor
+	local minY = ArenaConfig.FloorY - ValidationConfig.VerticalMaxBelowFloor
+	target = Vector3.new(
+		math.clamp(target.X, -half, half),
+		math.clamp(target.Y, minY + 1, maxY),
+		math.clamp(target.Z, -half, half)
+	)
 	local rotation = root.CFrame - root.CFrame.Position
 	root.CFrame = CFrame.new(target) * rotation
 	root.AssemblyLinearVelocity = Vector3.zero
 	state.lastPosition = target
 	state.budget = MovementMath.newBudget(VALIDATION)
+	state.airborne = 0
 	state.graceUntil = os.clock() + 0.3 -- let the correction replicate
 	state.corrections += 1
 	if RunService:IsStudio() then
@@ -220,9 +232,29 @@ local function validatePlayer(player: Player, state: PlayerState, dt: number, no
 	end
 	local position = root.Position
 	local last = state.lastPosition
+	if not MovementMath.isFinitePosition(position.X, position.Y, position.Z) then
+		if last then
+			return correct(player, state, root, "non-finite position")
+		end
+		return
+	end
 	if not last or now < state.graceUntil or not CharacterService.IsAlive(player) then
 		state.lastPosition = position
+		state.airborne = 0
 		return
+	end
+
+	local verticalReason, airborne = MovementMath.checkVertical(
+		position.Y,
+		ArenaConfig.FloorY,
+		ValidationConfig.VerticalMaxAboveFloor,
+		ValidationConfig.VerticalMaxBelowFloor,
+		state.airborne,
+		ValidationConfig.VerticalSamples
+	)
+	state.airborne = airborne
+	if verticalReason then
+		return correct(player, state, root, verticalReason)
 	end
 
 	if MovementMath.outOfBounds(position.X, position.Z, walkableHalf(), ValidationConfig.BoundsMargin) then
@@ -272,6 +304,7 @@ local function onCharacterAdded(player: Player)
 		state.graceUntil = os.clock() + ValidationConfig.SpawnGrace
 		state.budget = MovementMath.newBudget(VALIDATION)
 		state.dashUntil = 0
+		state.airborne = 0
 	end
 end
 
@@ -289,6 +322,7 @@ local function onPlayerAdded(player: Player)
 		graceUntil = os.clock() + ValidationConfig.SpawnGrace,
 		corrections = 0,
 		tolerated = 0,
+		airborne = 0,
 	}
 	states[player] = state
 	publishDodge(player, state, resolved)
@@ -331,6 +365,7 @@ function MovementService.Teleport(player: Player, cframe: CFrame)
 	if state then
 		state.lastPosition = cframe.Position
 		state.graceUntil = os.clock() + 0.5
+		state.airborne = 0
 	end
 end
 

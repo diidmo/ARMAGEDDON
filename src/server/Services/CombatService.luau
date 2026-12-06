@@ -26,6 +26,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local ClassesConfig = require(ReplicatedStorage.Shared.Config.Classes)
 local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
@@ -34,6 +35,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local CastMath = require(ReplicatedStorage.Shared.Util.CastMath)
 local CharacterStats = require(ReplicatedStorage.Shared.Util.CharacterStats)
 local DamageMath = require(ReplicatedStorage.Shared.Util.DamageMath)
+local RemoteGuard = require(ReplicatedStorage.Shared.Util.RemoteGuard)
 local RateLimiter = require(ReplicatedStorage.Shared.Util.RateLimiter)
 local SkillResolver = require(ReplicatedStorage.Shared.Util.SkillResolver)
 local TargetSelection = require(ReplicatedStorage.Shared.Util.TargetSelection)
@@ -178,6 +180,8 @@ local function hasMana(player: Player, cost: number): boolean
 	return resources ~= nil and resources.mana >= cost
 end
 
+local handleCast: (Player, CastState, unknown, unknown, number) -> ()
+
 local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown, castSeq: unknown)
 	-- 1. Rate limit and sequence: malformed, replayed or spammed requests are dropped silently.
 	if not limiter:allow(player) then
@@ -189,12 +193,19 @@ local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown
 	end
 	local seq = castSeq :: number
 	state.lastSeq = seq
+	handleCast(player, state, skillId, aimPoint, seq)
+end
 
-	-- 2. Skill identity and ownership.
-	if type(skillId) ~= "string" or SkillsConfig[skillId] == nil then
+function handleCast(player: Player, state: CastState, rawSkillId: unknown, aimPoint: unknown, seq: number)
+	-- 2. Skill identity and ownership (M10: length checked before any table lookup).
+	if not RemoteGuard.isShortString(rawSkillId, CombatConfig.MaxSkillIdLength) then
 		return reject(player, seq, "InvalidSkill")
 	end
+	local skillId = rawSkillId :: string
 	local skill = SkillsConfig[skillId]
+	if skill == nil then
+		return reject(player, seq, "InvalidSkill")
+	end
 	if not ownsSkill(player, skillId) then
 		return reject(player, seq, "NotOwned")
 	end
@@ -279,6 +290,19 @@ local function onCastRequest(player: Player, skillId: unknown, aimPoint: unknown
 		return reject(player, seq, "Limit")
 	end
 	state.nextAllowed[skillId] = nextAllowed
+end
+
+--[[
+	M10 Studio benchmarks: casts `skillId` for `player` through the SAME validation as a client
+	request (ownership, alive, cooldown, mana, targets) but without touching the client's cast
+	sequence (castSeq 0), so the player's own casts keep working. Does nothing outside Studio.
+]]
+function CombatService.DevCast(player: Player, skillId: string)
+	local state = castStates[player]
+	if not state or not RunService:IsStudio() then
+		return
+	end
+	handleCast(player, state, skillId, nil, 0)
 end
 
 function CombatService.Init()

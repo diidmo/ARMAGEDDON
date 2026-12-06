@@ -37,4 +37,9 @@ return table.freeze({
 	-- same cast (prototype rule). false: each enemy takes damage from at most one beam per cast.
 	SplashOverlapBetweenBeams = true,
 	NoTargetRetryDelay = 0.35, -- client: wait before retrying a skill refused for no targets
+
+	-- M10: remote / traffic bounds (technical, not balance).
+	MaxSkillIdLength = 32, -- CastRequest skill ids longer than this are rejected unread
+	DamageFeedbackMaxPerBatch = 80, -- damage numbers sent per frame; the rest wait a frame
+	DamageFeedbackQueueCapacity = 400, -- damage numbers waiting; beyond this they are dropped (cosmetic)
 })
