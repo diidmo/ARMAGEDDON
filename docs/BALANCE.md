@@ -433,6 +433,8 @@ Ducking (multipliers while the sound plays; overlapping requests use the lowest,
 
 Studio Audio Mixer step: 0.05. Diagnostics log: last 200 requests.
 
+**Default character sounds (fix after P2.1, technical, not balance):** `Audio.DefaultCharacterSounds` – names Climbing, Died, FreeFalling, GettingUp, Jumping, Landing, Running, Splash, Swimming under HumanoidRootPart/Head are disabled; no replacement footsteps.
+
 ### Visual quality – `src/shared/Config/Quality.luau` (M9) [Preliminary, cosmetic only]
 
 | Preset | Particles × | Trails | Trail length × | Afterimages | Projectile lights | Effect-light cap | Environment × | Ambient particles | Crit pop × |

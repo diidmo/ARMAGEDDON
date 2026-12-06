@@ -13,6 +13,7 @@ local CONTROLLER_ORDER: { string } = {
 	"InputController",
 	"SettingsController", -- M9/P2.1: settings window (gear button / O)
 	"AudioController", -- M9: sound groups, pooled one-shots, ambience, music
+	"CharacterSoundController", -- removes Roblox default character sounds (footsteps etc.)
 	"VfxController", -- M9: pooled particle bursts and effect lights
 	"EnvironmentController", -- M9: animated lava, portals, crystals, embers
 	"CameraController",

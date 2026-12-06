@@ -153,4 +153,41 @@ return function(t)
 		a, b = AudioMath.crossfade(1, 0)
 		expectEqual(b, 1)
 	end)
+
+	-- Fix after P2.1: Roblox default character sounds (footsteps etc.) are disabled.
+	t:test("default character sounds: footsteps and all other default sounds are listed", function()
+		local spec = Audio.DefaultCharacterSounds
+		for _, name in
+			{ "Running", "Jumping", "Landing", "FreeFalling", "Climbing", "Swimming", "Splash", "GettingUp", "Died" }
+		do
+			expectTrue(table.find(spec.Names, name) ~= nil, name .. " listed")
+		end
+		expectTrue(table.find(spec.Parents, "HumanoidRootPart") ~= nil, "root part covered")
+		expectTrue(table.find(spec.Parents, "Head") ~= nil, "legacy head sounds covered")
+	end)
+
+	t:test("isDefaultCharacterSound matches only default names under character parts", function()
+		local spec = Audio.DefaultCharacterSounds
+		expectTrue(AudioMath.isDefaultCharacterSound("Running", "HumanoidRootPart", spec), "footsteps")
+		expectTrue(AudioMath.isDefaultCharacterSound("Died", "Head", spec), "legacy death sound")
+		expectTrue(not AudioMath.isDefaultCharacterSound("Running", "SoundService", spec), "other parent")
+		expectTrue(not AudioMath.isDefaultCharacterSound("Dodge", "HumanoidRootPart", spec), "custom name")
+		for key in Audio.Sounds do
+			expectTrue(table.find(spec.Names, key) == nil, key .. " is not a default character sound name")
+		end
+	end)
+
+	t:test("RbxCharacterSounds override is mapped into StarterPlayerScripts and is empty", function()
+		local fs = require("@lune/fs")
+		local serde = require("@lune/serde")
+		local project = serde.decode("json", fs.readFile("default.project.json"))
+		local scripts = project.tree.StarterPlayer.StarterPlayerScripts
+		local entry = scripts.RbxCharacterSounds
+		expectTrue(entry ~= nil, "RbxCharacterSounds entry exists")
+		expectEqual(entry["$path"], "src/player/RbxCharacterSounds.client.luau")
+		local source = fs.readFile(entry["$path"])
+		for line in string.gmatch(source, "[^\n]+") do
+			expectTrue(string.match(line, "^%s*%-%-") ~= nil or string.match(line, "^%s*$") ~= nil, "comment only")
+		end
+	end)
 end

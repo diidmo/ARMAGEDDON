@@ -34,12 +34,14 @@ Goal: prove that movement, combat and enemy interactions feel good, with one cla
 
 ## Phase 2 – Items & Build Diversity (started 2026-12-06)
 
+Fix after P2.1 (not a milestone): Roblox's default character sounds (footsteps etc.) disabled – DEVELOPMENT.md.
+
 This milestone list (from the P2.1 specification §25) **supersedes** the older Phase 2/3 entries under "Later phases". Basis: `docs/ITEMIZATION_DESIGN.md` (T5–T0 unique/rune hierarchy preserved; §10 = P2.1), `docs/WING_PROGRESSION_DESIGN.md`, security requirements `TECHNICAL_DESIGN.md` §5 and `PHASE1_REPORT.md` §10. Stop after each milestone for owner approval.
 
 | # | Milestone | Status | Scope / acceptance criteria |
 |---|---|---|---|
-| P2.1 | Item Foundation | 🟡 Implemented – awaiting owner testing | Item definitions, 40 bases, instances with server ids, rarities Normal/Magic/Rare/Unique, item level 1–255, requirements, quality 0–20 %, implicits, prefixes/suffixes with category capacities, affix tiers T5–T1 (T0 reserved), modifier groups and tags, weighted generation, local stat calculation, validation, versioned serialization (no reroll on load), stat aggregation sources, Studio-only Item Inspector; UI design system, redesigned developer dashboard (8 tabs) and settings (5 categories). Full list: DEVELOPMENT.md → P2.1 acceptance criteria. |
-| P2.2 | Inventory & Equipment | Not started | Server-authoritative inventory, equipping into the 10 slots (+ Wings panel placeholder), item stats feeding the character, tooltips/comparison. |
+| P2.1 | Item Foundation | ✅ Approved 2026-12-06 (eight tested categories passed; individual criteria not reported one by one) | Item definitions, 40 bases, instances with server ids, rarities Normal/Magic/Rare/Unique, item level 1–255, requirements, quality 0–20 %, implicits, prefixes/suffixes with category capacities, affix tiers T5–T1 (T0 reserved), modifier groups and tags, weighted generation, local stat calculation, validation, versioned serialization (no reroll on load), stat aggregation sources, Studio-only Item Inspector; UI design system, redesigned developer dashboard (8 tabs) and settings (5 categories). Full list: DEVELOPMENT.md → P2.1 acceptance criteria. |
+| P2.2 | Inventory & Equipment | Not started – waits for the implementation specification | Server-authoritative inventory, equipping into the 10 slots (+ Wings panel placeholder), item stats feeding the character, tooltips/comparison. |
 | P2.3 | Loot Generation & Filters | Not started | Drops from enemies/bosses, area-level item levels, loot labels, loot filters. |
 | P2.4 | Crafting | Not started | Crafting currencies and atomic crafting (economy requirements §5). |
 | P2.5 | Unique Items | Not started | Unique pool with tiers T5–T0, unique mechanics, drop weights. |

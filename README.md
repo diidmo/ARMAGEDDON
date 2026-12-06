@@ -2,7 +2,7 @@
 
 A celestial dark-fantasy Roblox ARPG inspired by Hero Siege and Path of Exile. Angels versus demons during Armageddon: fast four-act campaign, levels 1–255, and an infinitely scaling endgame, The Abyss.
 
-**Status:** Phase 1 (core prototype) approved. Phase 2, milestone **P2.1 – Item Foundation** implemented and awaiting the owner's Studio test: item bases, affixes, rarities and generation (viewable in the Studio-only Item Inspector, **F4** → Items & Equipment), plus a redesigned settings window (**O** or the gear button). Items have no gameplay effect yet. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+**Status:** Phase 1 (core prototype) approved. Phase 2, milestone **P2.1 – Item Foundation approved**: item bases, affixes, rarities and generation (viewable in the Studio-only Item Inspector, **F4** → Items & Equipment) and a redesigned settings window (**O** or the gear button). Items have no gameplay effect yet; P2.2 (Inventory & Equipment) waits for its specification. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Documentation
 

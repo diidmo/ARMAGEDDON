@@ -1,0 +1,7 @@
+-- Intentionally empty.
+-- A LocalScript named "RbxCharacterSounds" in StarterPlayerScripts replaces Roblox's default
+-- character sound script, which plays footsteps (Running), jumping, landing, falling, climbing,
+-- swimming, splash, getting-up and death sounds for every character on this client. Those
+-- sounds bypass ARMAGEDDON's SoundGroups and volume settings, so they are disabled.
+-- CharacterSoundController removes any default sound that still appears (safety net).
+-- No replacement footsteps are played (owner decision after P2.1).
