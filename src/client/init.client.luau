@@ -17,6 +17,7 @@ local CONTROLLER_ORDER: { string } = {
 	"HUDController",
 	"EffectsController",
 	"EnemyController",
+	"BossController", -- M8: boss telegraphs, impacts, portals, boss HUD
 	"BeamController",
 	"EncounterController",
 	"SkillController",

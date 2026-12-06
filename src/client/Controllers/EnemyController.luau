@@ -17,6 +17,13 @@
 	- M7: one model definition per enemy type (MODELS), pooled per type. Infernal Imp: small
 	  original low-poly imp (big head, glowing orange eyes, pale curved horns, thin clawed arms);
 	  ranged windup = arms forward + a growing fire orb with light + a short ground aim line.
+	- M8: The Gatekeeper – original low-poly boss (~11 studs): black obsidian armour plates with
+	  glowing crimson cracks, large curved horns, glowing eyes, a massive two-handed infernal axe.
+	  Boss poses follow the current boss attack ("B" messages): Infernal Slam raises the axe
+	  overhead and smashes it down, Crescent Cleave winds the body back and sweeps the axe,
+	  Infernal Nova raises the arms and gathers a fire orb above the head. Boss messages
+	  (B/X/P/L) are forwarded to BossController (telegraphs, impacts, portals, HUD). The boss has
+	  no floating health bar (the boss HUD shows it).
 	To replace a placeholder model later, change its MODELS entry only.
 ]]
 
@@ -52,6 +59,12 @@ local IMP_BONE = Color3.fromRGB(222, 204, 168)
 local IMP_EYE = Color3.fromRGB(255, 138, 28)
 local IMP_CLOTH = Color3.fromRGB(58, 40, 32)
 local FIRE = Color3.fromRGB(255, 112, 28)
+local OBSIDIAN = Color3.fromRGB(24, 21, 25)
+local OBSIDIAN_LIGHT = Color3.fromRGB(44, 38, 43)
+local CRACK = Color3.fromRGB(255, 44, 26)
+local GK_EYE = Color3.fromRGB(255, 150, 40)
+local GK_HORN = Color3.fromRGB(34, 28, 30)
+local HANDLE = Color3.fromRGB(46, 32, 28)
 
 -- Placeholder demon model ----------------------------------------------------------------------
 
@@ -182,16 +195,98 @@ local IMP_SPECS: { PartSpec } = {
 	},
 }
 
+-- The Gatekeeper (M8): original boss design, ~11 studs tall with horns. Origin at the feet,
+-- facing -Z. Arm parts (arm = ±1) hang from the shoulders; the axe is held in both hands.
+local GATEKEEPER_SPECS: { PartSpec } = {
+	{ size = Vector3.new(1, 1, 1), offset = CFrame.new(0, 5.5, 0), color = OBSIDIAN, root = true },
+	-- Torso, skirt, cape
+	{ size = Vector3.new(4.2, 3.3, 2.6), offset = CFrame.new(0, 6.1, 0) * CFrame.Angles(-0.08, 0, 0), color = OBSIDIAN },
+	{ size = Vector3.new(3.2, 1.2, 2.8), offset = CFrame.new(0, 7.4, -0.15), color = OBSIDIAN_LIGHT },
+	{ size = Vector3.new(3.7, 1.3, 2.5), offset = CFrame.new(0, 4, 0), color = OBSIDIAN_LIGHT },
+	{ size = Vector3.new(3.8, 0.2, 2.6), offset = CFrame.new(0, 4.6, 0), color = CRACK, neon = true },
+	{ size = Vector3.new(3.4, 4.6, 0.35), offset = CFrame.new(0, 4.6, 1.45) * CFrame.Angles(0.12, 0, 0), color = OBSIDIAN },
+	-- Glowing cracks on the chest plate
+	{ size = Vector3.new(0.2, 2.2, 0.06), offset = CFrame.new(0.5, 6.1, -1.36) * CFrame.Angles(0, 0, 0.35), color = CRACK, neon = true },
+	{ size = Vector3.new(1.3, 0.16, 0.06), offset = CFrame.new(-0.4, 6.7, -1.36) * CFrame.Angles(0, 0, -0.25), color = CRACK, neon = true },
+	{ size = Vector3.new(0.16, 1.1, 0.06), offset = CFrame.new(-0.9, 5.5, -1.36) * CFrame.Angles(0, 0, -0.5), color = CRACK, neon = true },
+	-- Legs, knee plates, feet, leg cracks
+	{ size = Vector3.new(1.5, 3.6, 1.6), offset = CFrame.new(-0.95, 1.8, 0.1), color = OBSIDIAN },
+	{ size = Vector3.new(1.5, 3.6, 1.6), offset = CFrame.new(0.95, 1.8, 0.1), color = OBSIDIAN },
+	{ size = Vector3.new(1.6, 1, 0.5), offset = CFrame.new(-0.95, 2.4, -0.75), color = OBSIDIAN_LIGHT },
+	{ size = Vector3.new(1.6, 1, 0.5), offset = CFrame.new(0.95, 2.4, -0.75), color = OBSIDIAN_LIGHT },
+	{ size = Vector3.new(1.7, 0.7, 2.3), offset = CFrame.new(-0.95, 0.35, -0.25), color = OBSIDIAN_LIGHT },
+	{ size = Vector3.new(1.7, 0.7, 2.3), offset = CFrame.new(0.95, 0.35, -0.25), color = OBSIDIAN_LIGHT },
+	{ size = Vector3.new(0.14, 1.6, 0.06), offset = CFrame.new(-0.8, 1.3, -0.84) * CFrame.Angles(0, 0, 0.3), color = CRACK, neon = true },
+	{ size = Vector3.new(0.14, 1.6, 0.06), offset = CFrame.new(1.05, 1.3, -0.84) * CFrame.Angles(0, 0, -0.3), color = CRACK, neon = true },
+	-- Helmet, visor slit, eyes
+	{ size = Vector3.new(1.9, 2, 1.9), offset = CFrame.new(0, 8.7, -0.15), color = OBSIDIAN },
+	{ size = Vector3.new(1.3, 0.5, 0.3), offset = CFrame.new(0, 9.5, -1.15) * CFrame.Angles(-0.3, 0, 0), color = OBSIDIAN_LIGHT },
+	{ size = Vector3.new(0.2, 1, 0.08), offset = CFrame.new(0, 8.25, -1.13), color = CRACK, neon = true },
+	{ size = Vector3.new(0.46, 0.2, 0.1), offset = CFrame.new(-0.42, 8.85, -1.13), color = GK_EYE, neon = true },
+	{ size = Vector3.new(0.46, 0.2, 0.1), offset = CFrame.new(0.42, 8.85, -1.13), color = GK_EYE, neon = true },
+	-- Large curved horns (two segments each)
+	{ size = Vector3.new(0.55, 2.1, 0.55), offset = CFrame.new(-1.15, 10.1, 0) * CFrame.Angles(-0.25, 0, 0.55), color = GK_HORN },
+	{ size = Vector3.new(0.55, 2.1, 0.55), offset = CFrame.new(1.15, 10.1, 0) * CFrame.Angles(-0.25, 0, -0.55), color = GK_HORN },
+	{ size = Vector3.new(0.36, 1.6, 0.36), offset = CFrame.new(-1.85, 11.6, 0.3) * CFrame.Angles(-0.55, 0, 0.05), color = GK_HORN },
+	{ size = Vector3.new(0.36, 1.6, 0.36), offset = CFrame.new(1.85, 11.6, 0.3) * CFrame.Angles(-0.55, 0, -0.05), color = GK_HORN },
+	-- Spiked pauldrons
+	{ size = Vector3.new(2, 1.4, 2.5), offset = CFrame.new(-2.75, 7.45, 0) * CFrame.Angles(0, 0, 0.3), color = OBSIDIAN_LIGHT },
+	{ size = Vector3.new(2, 1.4, 2.5), offset = CFrame.new(2.75, 7.45, 0) * CFrame.Angles(0, 0, -0.3), color = OBSIDIAN_LIGHT },
+	{ size = Vector3.new(0.4, 1.5, 0.4), offset = CFrame.new(-3.2, 8.4, 0) * CFrame.Angles(0, 0, 0.6), color = GK_HORN },
+	{ size = Vector3.new(0.4, 1.5, 0.4), offset = CFrame.new(3.2, 8.4, 0) * CFrame.Angles(0, 0, -0.6), color = GK_HORN },
+	{ size = Vector3.new(1.9, 0.14, 0.06), offset = CFrame.new(-2.75, 7.3, -1.27) * CFrame.Angles(0, 0, 0.3), color = CRACK, neon = true },
+	{ size = Vector3.new(1.9, 0.14, 0.06), offset = CFrame.new(2.75, 7.3, -1.27) * CFrame.Angles(0, 0, -0.3), color = CRACK, neon = true },
+	-- Arms: upper arm, gauntlet with a crack
+	{ size = Vector3.new(1.2, 2.6, 1.2), offset = CFrame.new(0, -1.3, 0), color = OBSIDIAN, arm = -1 },
+	{ size = Vector3.new(1.45, 1.9, 1.45), offset = CFrame.new(0, -3.3, -0.1), color = OBSIDIAN_LIGHT, arm = -1 },
+	{ size = Vector3.new(0.12, 1.2, 0.06), offset = CFrame.new(0, -3.3, -0.84), color = CRACK, neon = true, arm = -1 },
+	{ size = Vector3.new(1.2, 2.6, 1.2), offset = CFrame.new(0, -1.3, 0), color = OBSIDIAN, arm = 1 },
+	{ size = Vector3.new(1.45, 1.9, 1.45), offset = CFrame.new(0, -3.3, -0.1), color = OBSIDIAN_LIGHT, arm = 1 },
+	{ size = Vector3.new(0.12, 1.2, 0.06), offset = CFrame.new(0, -3.3, -0.84), color = CRACK, neon = true, arm = 1 },
+	-- Massive infernal axe (right hand): handle forward from the fist, blade below its tip
+	{ size = Vector3.new(0.4, 0.4, 7.4), offset = CFrame.new(-1.2, -4.3, -2.6), color = HANDLE, arm = 1 },
+	{ size = Vector3.new(0.5, 0.5, 0.5), offset = CFrame.new(-1.2, -4.3, 1.15), color = OBSIDIAN_LIGHT, arm = 1 },
+	{ size = Vector3.new(0.34, 2.8, 2.3), offset = CFrame.new(-1.2, -5.4, -5.2), color = OBSIDIAN, arm = 1 },
+	{ size = Vector3.new(0.36, 1.5, 1.2), offset = CFrame.new(-1.2, -3.6, -5.5), color = OBSIDIAN, arm = 1 },
+	{ size = Vector3.new(0.38, 3.2, 0.22), offset = CFrame.new(-1.2, -5.2, -6.4) * CFrame.Angles(0.15, 0, 0), color = CRACK, neon = true, arm = 1 },
+	{ size = Vector3.new(0.38, 0.16, 1.6), offset = CFrame.new(-1.2, -5.3, -5.1), color = CRACK, neon = true, arm = 1 },
+	-- Infernal Nova charge orb above the head (hidden unless charging)
+	{
+		size = Vector3.new(1, 1, 1),
+		offset = CFrame.new(0, 13.2, -0.3),
+		color = FIRE,
+		neon = true,
+		shape = Enum.PartType.Ball,
+		charge = true,
+	},
+}
+
 type ModelDef = {
 	specs: { PartSpec },
 	shoulderX: number,
 	shoulderY: number,
 	healthBarOffset: number,
+	hideHealthBar: boolean?, -- bosses: the boss HUD shows health
+	chargeScale: number?, -- size multiplier of the charge orb
+	deathTime: number?, -- seconds (default Rendering.DeathTime)
+	sinkDepth: number?, -- studs the corpse sinks while dying
+	coreLight: Color3?, -- optional glow light on the root (one per model)
 }
 
 local MODELS: { [string]: ModelDef } = {
 	LesserDemon = { specs = DEMON_SPECS, shoulderX = 1.35, shoulderY = 3.55, healthBarOffset = 3.6 },
 	InfernalImp = { specs = IMP_SPECS, shoulderX = 0.62, shoulderY = 1.98, healthBarOffset = 2.6 },
+	Gatekeeper = {
+		specs = GATEKEEPER_SPECS,
+		shoulderX = 2.75,
+		shoulderY = 7.1,
+		healthBarOffset = 7,
+		hideHealthBar = true,
+		chargeScale = 3,
+		deathTime = 1.6,
+		sinkDepth = 11,
+		coreLight = CRACK,
+	},
 }
 
 type Visual = {
@@ -205,6 +300,9 @@ type Visual = {
 	healthFill: Frame,
 	flashing: boolean,
 }
+
+-- M8: forwarded boss messages (B/X/P/L) – see BossController.
+type BossHandler = (message: { any }) -> ()
 
 type Sample = { t: number, x: number, z: number, yaw: number }
 
@@ -223,6 +321,9 @@ type ClientEnemy = {
 	x: number, -- last rendered position (for ProbeSegment / death)
 	z: number,
 	yaw: number,
+	bossAttack: string?, -- M8: current boss attack (pose)
+	bossWindup: number,
+	bossRecovery: number,
 }
 
 type Dying = { visual: Visual, startedAt: number, base: CFrame }
@@ -253,6 +354,7 @@ local maxEnemyRadius = 0
 local syncRemote: RemoteEvent? = nil
 local lastSyncRequest = -math.huge
 local lastSweep = 0
+local bossHandler: BossHandler? = nil
 
 local moveParts: { BasePart } = {}
 local moveCFrames: { CFrame } = {}
@@ -337,6 +439,13 @@ local function buildModel(typeId: string): Visual
 	fill.BorderSizePixel = 0
 	fill.Parent = back
 	gui.Parent = root
+	if modelDef.coreLight and root then
+		local light = Instance.new("PointLight")
+		light.Color = modelDef.coreLight
+		light.Range = 14
+		light.Brightness = 1.6
+		light.Parent = root
+	end
 
 	model.Parent = folder
 	return {
@@ -476,7 +585,7 @@ end
 local function updateHealthBar(enemy: ClientEnemy)
 	local visual = enemy.visual
 	local fraction = math.clamp(enemy.health / math.max(enemy.maxHealth, 1), 0, 1)
-	visual.healthGui.Enabled = fraction < 1
+	visual.healthGui.Enabled = fraction < 1 and not visual.modelDef.hideHealthBar
 	visual.healthFill.Size = UDim2.fromScale(fraction, 1)
 end
 
@@ -513,6 +622,9 @@ local function upsert(message: { any }, now: number)
 			x = x,
 			z = z,
 			yaw = yaw,
+			bossAttack = nil,
+			bossWindup = 1,
+			bossRecovery = 1,
 		}
 		enemies[id] = enemy
 		enemyCount += 1
@@ -582,6 +694,26 @@ local function onEnemyEvents(batch: unknown)
 				setState(enemy, STATES.Windup, now)
 			end
 			showTelegraph(message[3], message[4], message[5], message[6])
+		elseif kind == "B" or kind == "X" or kind == "P" or kind == "L" then
+			-- M8 boss messages: pose here, telegraphs/effects/portals in BossController.
+			if kind == "B" then
+				local enemy = enemies[message[2]]
+				if enemy then
+					enemy.bossAttack = message[3]
+					enemy.bossWindup = math.max(tonumber(message[8]) or 1, 0.05)
+					enemy.bossRecovery = math.max(tonumber(message[9]) or 1, 0.05)
+					setState(enemy, STATES.Windup, now)
+				end
+			elseif kind == "X" then
+				local enemy = enemies[message[2]]
+				if enemy then
+					setState(enemy, STATES.Recovery, now)
+				end
+			end
+			local handler = bossHandler
+			if handler then
+				handler(message)
+			end
 		elseif kind == "Y" then
 			local present: { [number]: boolean } = {}
 			for _, record in message[2] do
@@ -690,6 +822,40 @@ local function rangedPose(enemy: ClientEnemy, now: number, elapsed: number): (nu
 	return 0, 0.3 + math.sin(now * 2.5 + enemy.id) * 0.08, math.abs(math.sin(now * 2.5 + enemy.id)) * 0.05, nil
 end
 
+-- Boss pose (M8): (lean, arm angle, vertical offset, charge 0..1 or nil, body twist).
+local function bossPose(enemy: ClientEnemy, now: number, elapsed: number): (number, number, number, number?, number)
+	local state = enemy.state
+	local attack = enemy.bossAttack
+	if state == STATES.Windup then
+		local t = smooth(elapsed / enemy.bossWindup)
+		if attack == "InfernalSlam" then
+			return -0.18 * t, 0.35 + 2.55 * t, 0, nil, 0 -- axe raised overhead
+		elseif attack == "CrescentCleave" then
+			return 0.08, 0.35 + 1.05 * t, 0, nil, 1.0 * t -- body wound back, axe level
+		elseif attack == "InfernalNova" then
+			return -0.12 * t, 0.35 + 2.0 * t, 0.3 * t, t, 0 -- arms raised, orb gathering
+		end
+		return 0, 0.35 + 1.5 * t, 0, nil, 0
+	elseif state == STATES.Recovery then
+		local strike = math.clamp(elapsed / 0.14, 0, 1)
+		local settle = smooth((elapsed - 0.14) / math.max(enemy.bossRecovery - 0.14, 0.05))
+		if attack == "InfernalSlam" then
+			local arm = 2.9 - 2.5 * smooth(strike)
+			return 0.32 * (1 - settle), arm - 0.05 * settle, 0, nil, 0
+		elseif attack == "CrescentCleave" then
+			local twist = 1.0 - 2.0 * smooth(strike)
+			return 0.08 * (1 - settle), 1.4 - 1.05 * settle, 0, nil, twist * (1 - settle)
+		elseif attack == "InfernalNova" then
+			return 0.1 * (1 - settle), 2.35 - 2.0 * settle, 0.3 * (1 - settle), nil, 0
+		end
+		return 0, 0.35, 0, nil, 0
+	elseif state == STATES.Chasing then
+		local step = now * 3.2 + enemy.id
+		return -0.04, 0.38 + math.sin(step) * 0.08, math.abs(math.sin(step)) * 0.18, nil, math.sin(step) * 0.05
+	end
+	return 0, 0.36 + math.sin(now * 1.6) * 0.04, 0, nil, 0
+end
+
 -- Pose for the current state: (lean, arm angle, vertical offset, ranged charge 0..1 or nil).
 local function pose(enemy: ClientEnemy, now: number): (number, number, number, number?)
 	local def = enemy.def
@@ -729,7 +895,7 @@ local function appendModel(visual: Visual, base: CFrame, armAngle: number, charg
 		if spec.charge or spec.aimLine then
 			cframe = if charge then base * spec.offset else PARKED
 			if spec.charge and charge then
-				local size = 0.3 + 1.1 * charge
+				local size = (0.3 + 1.1 * charge) * (modelDef.chargeScale or 1)
 				if math.abs(part.Size.X - size) > 0.02 then
 					part.Size = Vector3.one * size
 				end
@@ -779,8 +945,17 @@ local function onRenderStepped()
 		local x, z, yaw = sampleAt(enemy, renderTime)
 		enemy.x, enemy.z, enemy.yaw = x, z, yaw
 		grid:update(id, x, z)
-		local lean, armAngle, lift, charge = pose(enemy, now)
-		local base = CFrame.new(x, FLOOR_Y + lift, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(lean, 0, 0)
+		local lean, armAngle, lift, charge, twist
+		local spawnT = (now - enemy.spawnStartedAt) / enemy.def.spawnTime
+		if enemy.def.attackKind == "Boss" and enemy.state ~= STATES.Spawning and spawnT >= 1 then
+			lean, armAngle, lift, charge, twist = bossPose(enemy, now, now - enemy.stateAt)
+		else
+			lean, armAngle, lift, charge = pose(enemy, now)
+			twist = 0
+		end
+		local base = CFrame.new(x, FLOOR_Y + lift, z)
+			* CFrame.Angles(0, yaw + twist, 0)
+			* CFrame.Angles(lean, 0, 0)
 		appendModel(enemy.visual, base, armAngle, charge)
 		local light = enemy.visual.chargeLight
 		if light and light.Enabled ~= (charge ~= nil) then
@@ -791,14 +966,17 @@ local function onRenderStepped()
 
 	for index = #dying, 1, -1 do
 		local entry = dying[index]
-		local t = (now - entry.startedAt) / R.DeathTime
+		local modelDef = entry.visual.modelDef
+		local t = (now - entry.startedAt) / (modelDef.deathTime or R.DeathTime)
 		if t >= 1 then
 			releaseVisual(entry.visual)
 			dying[index] = dying[#dying]
 			dying[#dying] = nil
 		else
 			local eased = smooth(t)
-			local base = entry.base * CFrame.new(0, -eased * 3.5, 0) * CFrame.Angles(eased * 1.2, 0, 0)
+			local base = entry.base
+				* CFrame.new(0, -eased * (modelDef.sinkDepth or 3.5), 0)
+				* CFrame.Angles(eased * 1.2, 0, 0)
 			appendModel(entry.visual, base, 0.3 + eased)
 		end
 	end
@@ -859,6 +1037,11 @@ function EnemyController.AnyWithin(x: number, z: number, range: number): boolean
 		end
 	end)
 	return found
+end
+
+-- M8: BossController receives boss messages (B/X/P/L) after this controller handled poses.
+function EnemyController.SetBossHandler(handler: BossHandler)
+	bossHandler = handler
 end
 
 function EnemyController.GetCount(): number

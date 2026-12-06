@@ -3,6 +3,9 @@
 	EncounterController – Infernal Arena wave UI (top centre) and the "WAVE N" banner.
 	Reads the attributes WaveService replicates on ReplicatedStorage.EncounterState:
 	State, Wave, Remaining, Total, CountdownEnd (server time). Display only.
+	M8: BossIntro shows the boss introduction banner (name + title from Config/Bosses), Boss
+	hides this panel (the boss bar from BossController takes the top centre), Victory shows the
+	victory banner and "Encounter complete".
 ]]
 
 local Players = game:GetService("Players")
@@ -10,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local BossesConfig = require(ReplicatedStorage.Shared.Config.Bosses)
 local HUDConfig = require(ReplicatedStorage.Shared.Config.HUD)
 
 local GUI_NAME = "ArmageddonEncounter"
@@ -22,7 +26,10 @@ local stateObject: Instance? = nil
 local title: TextLabel
 local subtitle: TextLabel
 local banner: TextLabel
+local bannerSub: TextLabel
+local panel: Frame
 local lastWave = 0
+local lastState = ""
 
 local function getAttribute(name: string, default: any): any
 	local object = stateObject
@@ -37,7 +44,7 @@ local function build(): ScreenGui
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 5
 
-	local panel = Instance.new("Frame")
+	panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.Position = UDim2.new(0.5, 0, 0, 12)
@@ -88,25 +95,75 @@ local function build(): ScreenGui
 	banner.TextStrokeColor3 = Color3.new(0, 0, 0)
 	banner.Parent = gui
 
+	bannerSub = Instance.new("TextLabel")
+	bannerSub.Name = "BannerSubtitle"
+	bannerSub.AnchorPoint = Vector2.new(0.5, 0.5)
+	bannerSub.Position = UDim2.new(0.5, 0, 0.3, 52)
+	bannerSub.Size = UDim2.fromOffset(600, 34)
+	bannerSub.BackgroundTransparency = 1
+	bannerSub.FontFace = F.Title
+	bannerSub.TextSize = 26
+	bannerSub.TextColor3 = C.Gold
+	bannerSub.TextStrokeColor3 = Color3.new(0, 0, 0)
+	bannerSub.TextTransparency = 1
+	bannerSub.TextStrokeTransparency = 1
+	bannerSub.Text = ""
+	bannerSub.Parent = gui
+
 	return gui
 end
 
-local function showBanner(text: string)
+local function showBanner(text: string, subtitleText: string?, hold: number?, color: Color3?)
 	banner.Text = text
+	banner.TextColor3 = color or C.Death
 	banner.TextTransparency = 0
 	banner.TextStrokeTransparency = 0.3
-	local tween = TweenService:Create(
-		banner,
-		TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1),
-		{ TextTransparency = 1, TextStrokeTransparency = 1 }
-	)
-	tween:Play()
+	local info = TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, hold or 1)
+	TweenService:Create(banner, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	bannerSub.Text = subtitleText or ""
+	bannerSub.TextTransparency = if subtitleText then 0 else 1
+	bannerSub.TextStrokeTransparency = if subtitleText then 0.4 else 1
+	TweenService:Create(bannerSub, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+end
+
+local function bossInfo(): (string, string)
+	local def = BossesConfig.Definitions[getAttribute("BossId", "")]
+	if def then
+		return def.displayName, def.title
+	end
+	return "Boss", ""
 end
 
 local function refresh()
 	local state = getAttribute("State", "Waiting")
 	local wave = getAttribute("Wave", 0)
 	local monsterLevel = getAttribute("MonsterLevel", 1)
+	panel.Visible = state ~= "Boss"
+	local entered = state ~= lastState
+	lastState = state
+	if state == "BossIntro" then
+		local name, bossTitle = bossInfo()
+		local seconds = math.max(0, math.ceil(getAttribute("CountdownEnd", 0) - workspace:GetServerTimeNow()))
+		title.Text = string.upper(name)
+		subtitle.Text = string.format("%s approaches in %d…", bossTitle, seconds)
+		if entered then
+			showBanner(string.upper(name), bossTitle, 2.2)
+		end
+		lastWave = wave
+		return
+	elseif state == "Boss" then
+		lastWave = wave
+		return
+	elseif state == "Victory" then
+		local name = bossInfo()
+		title.Text = "ENCOUNTER COMPLETE"
+		subtitle.Text = string.format("%s has fallen", name)
+		if entered then
+			showBanner("VICTORY", string.format("%s has fallen", name), 3, C.Gold)
+		end
+		lastWave = wave
+		return
+	end
 	if state == "Active" then
 		title.Text = string.format("WAVE %d", wave)
 		subtitle.Text =

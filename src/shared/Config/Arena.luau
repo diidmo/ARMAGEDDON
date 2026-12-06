@@ -75,6 +75,12 @@ return table.freeze({
 		FirstWaveDelay = 5, -- seconds after a player is in the arena
 		WaveDelay = 6, -- seconds between a cleared wave and the next
 		RestartDelay = 3, -- seconds after a respawn before wave 1 restarts
+		-- M8 [Preliminary prototype rule]: clearing this wave starts the boss encounter instead
+		-- of the next wave. Victory completes the prototype encounter (restart: dev panel, or
+		-- every player dying, which uses the normal reset rule).
+		BossAfterWave = 10,
+		BossId = "Gatekeeper",
+		BossIntroSeconds = 3.5, -- introduction banner before the boss rises
 		MaxActiveWaveEnemies = 60, -- remaining wave enemies queue until there is room
 		SpawnInterval = 0.25, -- seconds between spawn batches
 		SpawnBatch = 4, -- enemies per batch

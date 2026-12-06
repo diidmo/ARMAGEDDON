@@ -17,6 +17,7 @@ local DebugConfig = require(ReplicatedStorage.Shared.Config.Debug)
 local SkillModifiers = require(script.Parent.Parent.Combat.SkillModifiers)
 local CharacterService = require(script.Parent.CharacterService)
 local ArenaService = require(script.Parent.ArenaService)
+local BossService = require(script.Parent.BossService)
 local WaveMath = require(ReplicatedStorage.Shared.Util.WaveMath)
 local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
 local EnemyService = require(script.Parent.EnemyService)
@@ -63,6 +64,27 @@ end
 
 local function spawnDemons(count: number)
 	spawnEnemies({ { id = ArenaConfig.Waves.EnemyId, count = count } })
+end
+
+-- M8: boss test helpers. Every command checks for an active boss and reports what happened.
+local function bossCommand(label: string, action: () -> boolean)
+	if not BossService.IsActive() then
+		print("[DevService] " .. label .. ": no active boss (use Spawn Gatekeeper first)")
+		return
+	end
+	print("[DevService] " .. label .. ": " .. (if action() then "OK" else "refused"))
+end
+
+local function setBossHp(fraction: number)
+	bossCommand(string.format("Set Boss HP %d%%", fraction * 100), function()
+		return BossService.SetHealthFraction(fraction)
+	end)
+end
+
+local function forceAttack(attackId: string)
+	bossCommand("Force " .. attackId .. " (runs after the current attack)", function()
+		return BossService.ForceAttack(attackId)
+	end)
 end
 
 local HANDLERS: { [string]: (Player) -> () } = {
@@ -158,6 +180,39 @@ local HANDLERS: { [string]: (Player) -> () } = {
 	end,
 	ResetProgression = function(player)
 		ProgressionService.ResetProgression(player)
+	end,
+	-- M8 boss (Studio only, validated server-side like every dev command)
+	SpawnGatekeeper = function()
+		-- Dev boss: full encounter flow (intro, HUD, victory) but no boss XP by default.
+		WaveService.StartBossEncounter(DebugConfig.DevEnemiesAwardXp)
+	end,
+	StartBossEncounter = function()
+		-- The normal, XP-eligible encounter (same as clearing wave 10).
+		WaveService.StartBossEncounter(ArenaConfig.Waves.AwardExperience)
+	end,
+	BossHp75 = function()
+		setBossHp(0.75)
+	end,
+	BossHp65 = function()
+		setBossHp(0.65)
+	end,
+	BossHp25 = function()
+		setBossHp(0.25)
+	end,
+	ResetBossEncounter = function()
+		WaveService.ResetBossEncounter()
+	end,
+	ForceSlam = function()
+		forceAttack("InfernalSlam")
+	end,
+	ForceCleave = function()
+		forceAttack("CrescentCleave")
+	end,
+	ForceNova = function()
+		forceAttack("InfernalNova")
+	end,
+	ForceSummon = function()
+		bossCommand("Force Summon Legion", BossService.ForceSummon)
 	end,
 	TestWave10 = function()
 		WaveService.SetTestWave(10)

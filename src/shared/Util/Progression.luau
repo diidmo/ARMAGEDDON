@@ -63,23 +63,30 @@ end
 
 --[[
 	XP for one eligible kill. rarity defaults to "Normal"; increasedExperience is a future
-	modifier hook (0.2 = 20% increased). Returns 0 at the maximum level.
+	modifier hook (0.2 = 20% increased); multiplier is the monster's own experience multiplier
+	(M8 bosses: The Gatekeeper ×10; normal enemies 1). Returns 0 at the maximum level.
 ]]
 function Progression.killExperience(
 	config: Config,
 	playerLevel: number,
 	monsterLevel: number,
 	rarity: string?,
-	increasedExperience: number?
+	increasedExperience: number?,
+	multiplier: number?
 ): number
 	if playerLevel >= config.MaxLevel then
 		return 0
 	end
 	local base = Progression.monsterExperience(config, monsterLevel)
+	local extra = multiplier or 1
+	if extra ~= extra or extra == math.huge or extra < 0 then
+		extra = 1
+	end
 	local value = base
 		* Progression.levelPenaltyMultiplier(config, playerLevel, monsterLevel)
 		* (config.RarityMultipliers[rarity or "Normal"] or 1)
 		* (1 + math.max(0, increasedExperience or 0))
+		* extra
 	return math.max(config.LowLevelPenalty.MinExperience, math.floor(value))
 end
 

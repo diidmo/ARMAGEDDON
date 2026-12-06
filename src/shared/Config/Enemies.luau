@@ -10,6 +10,10 @@
 	The attack area is LOCKED when the windup starts, so stepping out of the telegraph
 	before impact avoids the hit. attackInterval is the minimum time between attack starts.
 
+	M8: attackKind "Boss" (The Gatekeeper): behaviour in Config/Bosses, run by BossBrain.
+	`level` is the authored level of the stats: an enemy spawned at monster level L is scaled by
+	(L − level) levels, so bosses authored at their encounter level are never scaled twice.
+
 	M7: attackKind "Ranged" (Infernal Imp): keeps its distance with hysteresis (approach beyond
 	approachDistance until preferredDistance, retreat inside retreatDistance until
 	retreatStopDistance), stands still during the windup while turning to its target, then
@@ -44,6 +48,7 @@ export type EnemyDefinition = {
 	retreatStopDistance: number?,
 	projectileId: string?,
 	projectileHeight: number?, -- launch height above the floor
+	bossId: string?, -- attackKind "Boss": Config/Bosses entry (M8)
 }
 
 -- Enemy projectiles (server-simulated by ProjectileService, faction "Enemies"). [Preliminary]
@@ -56,6 +61,8 @@ export type EnemyProjectile = {
 
 local Projectiles: { [string]: EnemyProjectile } = {
 	ImpFireball = { speed = 35, maxDistance = 55, radius = 0.7, damageType = "Fire" },
+	-- M8: The Gatekeeper's Infernal Nova (16 at once, see Config/Bosses).
+	GatekeeperNova = { speed = 30, maxDistance = 80, radius = 0.8, damageType = "Fire" },
 }
 
 local Definitions: { [string]: EnemyDefinition } = {
@@ -107,6 +114,30 @@ local Definitions: { [string]: EnemyDefinition } = {
 		retreatStopDistance = 21, -- stop backing away at this distance
 		projectileId = "ImpFireball",
 		projectileHeight = 2.4,
+	},
+	-- M8 boss. Only the body, health, speed and level are used here; attacks, phases and
+	-- summons are in Config/Bosses (BossBrain). maxHealth is FINAL at `level` (not re-scaled).
+	Gatekeeper = {
+		id = "Gatekeeper",
+		displayName = "The Gatekeeper",
+		level = 10,
+		maxHealth = 2000,
+		damage = { min = 0, max = 0, damageType = "Physical" }, -- unused: per-attack damage
+		moveSpeed = 7,
+		attackInterval = 0,
+		attackWindup = 0,
+		attackImpactTime = 0,
+		attackRecovery = 0,
+		attackRange = 0,
+		attackOffset = 0,
+		attackRadius = 0,
+		radius = 2.6,
+		height = 10,
+		spawnTime = 2.5,
+		separationRadius = 0,
+		separationStrength = 0,
+		attackKind = "Boss",
+		bossId = "Gatekeeper",
 	},
 }
 

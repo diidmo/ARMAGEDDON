@@ -7,6 +7,10 @@
 	  Countdown  next wave starts at CountdownEnd (server time)
 	  Active     the wave's enemies are spawning / alive
 	  Paused     Studio dev toggle: no countdown, no spawning (for performance tests)
+	  BossIntro  M8: wave BossAfterWave (10) was cleared; introduction until CountdownEnd
+	  Boss       the boss (BossService) is alive; normal wave spawning is suspended
+	  Victory    the boss was defeated: the prototype encounter is completed (stays until a dev
+	             restart or until every player is dead, which resets to the start wave)
 
 	Wave n has BaseEnemies + (n - 1) * EnemiesPerWave enemies (wave 10 = 50). They spawn in
 	batches at the portals, never more than MaxActiveWaveEnemies alive at once; the rest queue.
@@ -32,6 +36,7 @@ local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
 local ProjectileService = require(script.Parent.ProjectileService)
 local ArenaService = require(script.Parent.ArenaService)
 local BeamService = require(script.Parent.BeamService)
+local BossService = require(script.Parent.BossService)
 local CharacterService = require(script.Parent.CharacterService)
 local EnemyService = require(script.Parent.EnemyService)
 
@@ -52,6 +57,9 @@ local countdownEnd = 0
 local nextSpawnAt = 0
 local hasRun = false -- true once a wave has started (for RestartDelay vs FirstWaveDelay)
 local startWaveOffset = 0 -- Studio test: the next started wave is startWaveOffset + 1
+local bossXpEligible = true -- XP setting of the current boss encounter (dev spawns: false)
+
+local BOSS_STATES = { BossIntro = true, Boss = true, Victory = true }
 
 local function monsterLevelFor(waveNumber: number): number
 	return EnemyScaling.clampLevel(EnemiesConfig.Scaling, waveNumber * WAVES.MonsterLevelPerWave)
@@ -76,7 +84,15 @@ local function publish()
 	stateObject:SetAttribute("Remaining", if state == "Active" then remaining() else 0)
 	stateObject:SetAttribute("Total", total)
 	stateObject:SetAttribute("CountdownEnd", countdownEnd)
-	stateObject:SetAttribute("MonsterLevel", monsterLevelFor(math.max(wave, startWaveOffset + 1)))
+	local bossDef = EnemiesConfig.Definitions[WAVES.BossId]
+	stateObject:SetAttribute(
+		"MonsterLevel",
+		if BOSS_STATES[state] and bossDef
+			then bossDef.level
+			else monsterLevelFor(math.max(wave, startWaveOffset + 1))
+	)
+	stateObject:SetAttribute("BossId", WAVES.BossId)
+	stateObject:SetAttribute("BossXpEligible", bossXpEligible)
 	stateObject:SetAttribute("NextMonsterLevel", monsterLevelFor(wave + 1))
 	stateObject:SetAttribute("StartWave", startWaveOffset + 1)
 end
@@ -90,6 +106,7 @@ end
 local function reset(newState: string)
 	BeamService.CancelAll() -- pending strikes never leak into the reset encounter
 	EnemyService.Clear(TAG, "Reset")
+	BossService.Despawn("Reset") -- M8: boss, summons, portals and boss projectiles
 	-- M7: enemy projectiles in flight never leak into the reset encounter.
 	ProjectileService.ClearFaction(TargetRegistry.Factions.Enemies, "Expired")
 	wave, total, queued = startWaveOffset, 0, 0
@@ -115,6 +132,14 @@ local function startWave()
 		table.insert(parts, string.format("%d %s", entry.count, entry.id))
 	end
 	print(string.format("[WaveService] Wave %d started (%d enemies: %s)", wave, total, table.concat(parts, ", ")))
+end
+
+local function startBossIntro(xpEligible: boolean)
+	bossXpEligible = xpEligible
+	state = "BossIntro"
+	countdownEnd = workspace:GetServerTimeNow() + WAVES.BossIntroSeconds
+	publish()
+	print(string.format("[WaveService] Boss encounter: %s (XP %s)", WAVES.BossId, if xpEligible then "ON" else "OFF"))
 end
 
 local function spawnBatch(now: number)
@@ -165,7 +190,27 @@ local function onHeartbeat()
 		spawnBatch(os.clock())
 		if remaining() <= 0 then
 			print(string.format("[WaveService] Wave %d cleared", wave))
-			startCountdown(WAVES.WaveDelay)
+			if wave == WAVES.BossAfterWave then
+				startBossIntro(WAVES.AwardExperience)
+			else
+				startCountdown(WAVES.WaveDelay)
+			end
+		end
+	elseif state == "BossIntro" then
+		if workspace:GetServerTimeNow() >= countdownEnd then
+			if BossService.Spawn(WAVES.BossId, { xpEligible = bossXpEligible }) then
+				state = "Boss"
+				publish()
+			else
+				warn("[WaveService] Boss could not spawn – continuing with the next wave")
+				startCountdown(WAVES.WaveDelay)
+			end
+		end
+	elseif state == "Boss" then
+		if not BossService.IsActive() then
+			-- Removed without being defeated (e.g. dev Clear Enemies): restart the boss fight.
+			print("[WaveService] Boss removed without a kill – boss encounter restarts")
+			startBossIntro(bossXpEligible)
 		end
 	end
 end
@@ -181,6 +226,14 @@ function WaveService.Start()
 	EnemyService.OnRemoved(function(_id, tag, _reason)
 		if tag == TAG and state == "Active" then
 			publish()
+		end
+	end)
+	BossService.OnDefeated(function(bossId)
+		if state == "Boss" then
+			state = "Victory"
+			countdownEnd = 0
+			publish()
+			print(string.format("[WaveService] %s defeated – prototype encounter completed", bossId))
 		end
 	end)
 	RunService.Heartbeat:Connect(onHeartbeat)
@@ -208,6 +261,27 @@ end
 -- Dev: removes wave enemies and starts again from wave 1 (after FirstWaveDelay).
 function WaveService.Restart()
 	startWaveOffset = 0
+	reset("Waiting")
+	hasRun = false
+	if anyPlayerAlive() then
+		startCountdown(WAVES.FirstWaveDelay)
+	end
+end
+
+--[[
+	Starts the boss encounter now (as if wave BossAfterWave was just cleared): wave enemies,
+	any boss and enemy projectiles are removed, the introduction plays, then the boss spawns.
+	xpEligible: true = normal eligible encounter; false = Studio dev spawn (no boss XP).
+]]
+function WaveService.StartBossEncounter(xpEligible: boolean)
+	reset("Waiting")
+	wave = WAVES.BossAfterWave
+	hasRun = true
+	startBossIntro(xpEligible)
+end
+
+-- Dev: removes the boss encounter and returns to the normal wave flow (current start wave).
+function WaveService.ResetBossEncounter()
 	reset("Waiting")
 	hasRun = false
 	if anyPlayerAlive() then
