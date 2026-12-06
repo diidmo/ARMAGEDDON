@@ -471,26 +471,31 @@ local function runLifecycle(player: Player)
 	end)
 end
 
-local function cycleSetting(key: string, list: { any })
+-- P2.1: dashboard dropdowns send the chosen value (validated against the option list by
+-- DevCommands.check before the handler runs).
+local function setSetting(key: string, list: { any }, value: any)
+	if table.find(list, value) == nil then
+		return
+	end
 	local values = settings :: any
-	values[key] = BenchMath.cycle(list, values[key])
+	values[key] = value
 	publishSettings()
 end
 
 function BenchmarkService.Init()
 	-- Handlers are registered everywhere (DevService checks every listed command has one), but
 	-- they are reachable only through the DevCommand remote, which exists only in Studio.
-	DevService.RegisterHandler("BenchType", function()
-		cycleSetting("type", CFG.Types)
+	DevService.RegisterHandler("BenchType", function(_player, value)
+		setSetting("type", CFG.Types, value)
 	end)
-	DevService.RegisterHandler("BenchCount", function()
-		cycleSetting("count", CFG.Counts)
+	DevService.RegisterHandler("BenchCount", function(_player, value)
+		setSetting("count", CFG.Counts, value)
 	end)
-	DevService.RegisterHandler("BenchCombat", function()
-		cycleSetting("combat", CFG.Combat)
+	DevService.RegisterHandler("BenchCombat", function(_player, value)
+		setSetting("combat", CFG.Combat, value)
 	end)
-	DevService.RegisterHandler("BenchWindow", function()
-		cycleSetting("window", CFG.Windows)
+	DevService.RegisterHandler("BenchWindow", function(_player, value)
+		setSetting("window", CFG.Windows, value)
 	end)
 	DevService.RegisterHandler("BenchStart", function(player)
 		runScenario(player, "Enemies")
