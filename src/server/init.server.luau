@@ -20,6 +20,8 @@ local SERVICE_ORDER = {
 	"WaveService",
 	"ProgressionService", -- XP from eligible kills, attribute allocation (M6)
 	"TrainingDummyService", -- inert outside Studio
+	"ItemService", -- P2.1: item definitions + server-authoritative generation (no remotes)
+	"ItemDevService", -- P2.1: Studio-only Item Inspector backend (registers with DevService)
 	"PerfService", -- M10: Studio-only server performance sampling
 	"BenchmarkService", -- M10: Studio-only benchmarks + lifecycle test (registers dev commands)
 	"DevService", -- inert outside Studio

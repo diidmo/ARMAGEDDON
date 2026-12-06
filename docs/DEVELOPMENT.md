@@ -3,7 +3,8 @@
 ## Current status
 
 - **Phase:** **1 – Core Prototype: approved for continued development (2026-12-06).** Completion report: `docs/PHASE1_REPORT.md`.
-- **Next:** **Phase 2 – Items & Build Diversity – in preparation.** No implementation has started. The detailed itemization design will be finalized with the owner first; implementation waits for the **P2.1 implementation specification**. The approved `ITEMIZATION_DESIGN.md` (T5–T0 unique and rune hierarchy; only T0 runes are Divine Runes) is preserved unchanged.
+- **Active milestone:** **P2.1 – Item Foundation: implemented, awaiting owner testing (2026-12-06).** Automated checks pass (StyLua, Selene, 300 Lune tests, `rojo build` in CI). **Nothing in P2.1 has been tested in Studio yet** – the Item Inspector, the redesigned developer dashboard and the redesigned settings window need the owner's manual test (see *P2.1 acceptance criteria*). **P2.2 does not start without the owner's approval.**
+- **Phase 2 plan:** P2.1–P2.9 plus the separate Art Pass A1 (ROADMAP.md). The approved `ITEMIZATION_DESIGN.md` §1–§9 (T5–T0 unique and rune hierarchy) is preserved; §10 documents P2.1.
 - **Design update 2026-12-06 – Wings / Celestial Ascension (docs only):** wings are a permanent, non-item character progression system (T5 Awakened → T0 Divine Wings, +0 to +9, gold + account-bound materials, never destroyed). Supersedes earlier random-drop / affix / tradable wing proposals. Design: `docs/WING_PROGRESSION_DESIGN.md`. Planned as its own Phase 2 milestone, not part of P2.1. Nothing implemented.
 - **M10:** **lightly playtested by the player in Studio – "everything works well"; approved as part of Phase 1.** By owner decision the extensive benchmarks, memory/lifecycle profiling, multiplayer validation and production security testing are **postponed to the Alpha stage** and remain **outstanding (not performed, not passed)**. All performance tools, automated tests and security improvements stay in the project.
 - **M9 and M9.1:** **functionally approved** (2026-12-06). The player reports that everything now works, including the previously failed Flame of Judgment, Infernal Imp, Boss Death, Victory and audio-mixing issues. All 28 audio assets are configured and load in Studio. Individual Audio Mixer and audio-diagnostics criteria were covered only by this general approval, not checked one by one.
@@ -147,6 +148,18 @@ Nothing below was measured or played by Claude; all performance numbers must com
 - **Automated tests:** Security, Lifecycle and Performance specs (36 new tests).
 - **Documentation:** Phase 1 completion report (`docs/PHASE1_REPORT.md`), future economy security requirements (`TECHNICAL_DESIGN.md` §5), network budget estimates (§6), multiplayer test plan and profiling instructions below.
 
+### P2.1 – Item Foundation, UI design system, dashboard and settings (2026-12-06)
+
+Implemented by Claude; **not played or viewed in Studio by Claude.** All values **[Preliminary]**.
+- **Item data:** 40 bases, 22 equipment types, 12 categories with prefix/suffix capacities, 35 affix families with 170 tiers (T5–T1), stat definitions for six damage types (Physical, Fire, Cold, Lightning, Holy, Chaos), ailments (Poison as an ailment), defences without Energy Shield or Physical Resistance, resistance cap 75 %, one unique fixture (Dawnbreaker). Ten equipment slots plus the separate Wings panel slot (never an item).
+- **Pure item logic (`Shared/Items`):** database validation, seeded RNG, instance ids, weighted generation, local calculation (base → quality → flat → increased/reduced → more/less), requirements, validation with problem codes, versioned serialization with migrations (no reroll on load), tooltip view, rare names, batch statistics, equipment slot rules, stat aggregation sources (Base, Attributes, Items, Runes, Passives, Wings, Effects – not connected to combat).
+- **Server:** `ItemService` (item database + server-only generation API; every result validated), `ItemDevService` (Studio-only `ItemInspect` RemoteFunction, strict request validation, rate limit, batch cooldown, preview items with origin `Dev`, never granted).
+- **UI design system:** `Config/UITheme` tokens, `Util/UIMath`, `Client/UI/UIKit` components (buttons, toggles, sliders, number inputs, dropdowns, segmented controls, collapsible sections, tooltips, windows with drag/minimize/close, toasts, auto-scale).
+- **Developer dashboard (rewritten, Studio only):** F4 or the DEV button; 8 tabs (Character & Progression, Combat & Skills, Enemies & Encounters, Boss Testing, Items & Equipment, Audio Mixer, Performance & Benchmarks, Diagnostics), search, sections, commands with argument dropdowns/number inputs (SetLevel 1–255, TestWave 1–255, Boss HP, FoJ preset, benchmark options, quality), status bar. Audio Mixer and Item Inspector are panels inside it. Server validates every command argument (`DevCommands.check`).
+- **Settings (rewritten):** O or the gear button; General / Graphics / Audio / Controls / Interface; camera distance slider, wheel-zoom toggle, quality preset, volume sliders with %, damage-number and splash-number toggles, read-only controls, Reset to Defaults. Only working settings are shown; values are session-only.
+- **Automated tests:** 63 new (ItemDefinitions, ItemGeneration, ItemCalc, ItemSerialization, DevTools, UIMath) – 300 total. Local smoke run of 1,000 generated items at item level 255: 0 invalid items, 0 out-of-range rolls, 0 duplicate groups, 0 round-trip failures (script run, not a registered test).
+- **Docs:** ITEMIZATION_DESIGN §10–§11, GAME_DESIGN (damage types, defences, rarities, slots), TECHNICAL_DESIGN (item architecture, UI system, remote audit), BALANCE (Items, Settings), ROADMAP (P2.1–P2.9, Art Pass A1), new ART_DIRECTION.md.
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -178,6 +191,8 @@ Nothing below was measured or played by Claude; all performance numbers must com
 | 2026-12-06 | M10: StyLua, Selene, Lune (+ Security, Lifecycle, Performance specs), `rojo build` | GitHub Actions CI | **Passed** – 237 tests (201 previous + 36 new: Security 15, Lifecycle 12, Performance 9), 0 lint errors/warnings, place builds (first run: formatting and one wrong test expectation in the new growth-verdict test, fixed) |
 | 2026-12-06 | M10 light playtest in Studio | Owner (player) | **Passed (light playtest)** – "everything works well". Phase 1 approved for continued development. Individual M10 criteria were not checked one by one. |
 | – | M10 benchmarks B1–B18, lifecycle test L1, multiplayer (2 and 4 players), production security testing | Owner | **Not performed – postponed to the Alpha stage (owner decision 2026-12-06)** |
+| 2026-12-06 | P2.1: StyLua, Selene, Lune (+ ItemDefinitions, ItemGeneration, ItemCalc, ItemSerialization, DevTools, UIMath specs), `rojo build` | GitHub Actions CI | **Passed** – 300 tests (237 previous + 63 new), place builds (one earlier run failed on Selene: string requires flagged and one unused variable, fixed) |
+| – | P2.1 Item Inspector, developer dashboard and settings in Studio | Owner | **Not yet tested** |
 
 ## Known issues
 
@@ -260,6 +275,56 @@ Nothing below was measured or played by Claude; all performance numbers must com
 - M10: multiplayer, late join and leaving during combat have never been tested (no multi-client Studio run yet) – see the multiplayer test plan.
 - M9: no FPS or memory measurements were taken for the new effects; Low/Medium/High only reduce cosmetic work, the actual performance gain is unmeasured.
 - Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
+- P2.1: items have no gameplay effect yet – no inventory, equipping, drops, crafting or item persistence (P2.2+). Stat aggregation exists but is not connected to combat.
+- P2.1: many item stats are "Reserved" (defined and shown, no combat effect yet: e.g. armour, evasion, block, resistances, crit, accuracy, leech, ailments).
+- P2.1: only one unique (Dawnbreaker fixture) and no unique mechanics; item icons and models are empty placeholders (no asset ids invented).
+- P2.1: all item numbers (weights, ranges, capacities, requirement factor 0.6) are first-pass values, not tuned in play.
+- P2.1: settings are session-only (reset on rejoin; no saved data yet). Key rebinding, UI scale, language and colour-blind options are not shown because they don't exist yet.
+- P2.1: the redesigned developer dashboard and settings window were built without being viewed in Studio by Claude; layout issues at unusual window sizes are possible.
+- P2.1: Selene runs only in CI (the Roblox standard library cannot be downloaded in Claude's environment).
+
+## P2.1 acceptance criteria
+
+**Status: not yet tested in Studio.** Start Rojo (`rojo serve C:\Users\<you>\Documents\GitHub\ARMAGEDDON`), connect the Studio plugin, press Play. Watch the Output window throughout.
+
+**Startup**
+1. Output shows the normal bootstrap messages and **no red errors**; ItemService and ItemDevService start (an invalid item database would stop with a clear error).
+2. Phase 1 gameplay is unchanged: movement, Holy Bolt, Flame of Judgment, dodge, waves, boss, level-ups, audio.
+
+**Developer dashboard (F4 or the DEV button, top-left)**
+3. The dashboard opens and closes with F4, the DEV button and the close button; minimize collapses it; it can be dragged by the title bar.
+4. All 8 tabs are listed; clicking each shows its sections; sections collapse/expand.
+5. Search filters commands across tabs (e.g. type "boss").
+6. Argument commands work: SetLevel with the number input and preset chips (e.g. 60, 255), TestWave (e.g. 10), Boss HP dropdown, FoJ preset, benchmark options, Quality.
+7. Tooltips appear on hover; every command shows a feedback toast (success or reason).
+8. The status bar shows live FPS and stats.
+9. Clicking on the dashboard never casts Holy Bolt / Flame of Judgment.
+10. Audio Mixer tab: rows, Play/Stop/Solo and volume buttons work as before.
+
+**Item Inspector (dashboard → Items & Equipment)**
+11. Item level presets 1/20/40/60/100/150/200/255 set the level; rarity, category, base, unique and quality dropdowns work.
+12. **Generate Item** shows a preview card coloured by rarity (Normal grey, Magic blue, Rare yellow, Unique orange) with name, base, item level, requirements, implicits, prefixes, suffixes and computed stats (damage, APS, crit, DPS or armour/evasion/block).
+13. At item level 1 only low bases and T5 (some T4) affixes appear; at 255 all tiers can appear; no affix ever shows T0.
+14. A Normal item has no affixes; Magic has 1–2; Rare has 3 or more and never more prefixes/suffixes than the category allows; Unique shows Dawnbreaker.
+15. **Generate Another** repeats the request with a new roll.
+16. **Inspect Item** shows tiers, roll ranges, groups and ids.
+17. **Validate Item** reports the item as valid.
+18. **Serialize Round Trip** reports success (identical after reload).
+19. **Generate 100** and **Generate 1,000** show summary statistics; the Output is **not** flooded (no line per item). **Print Statistics** prints the summary once; **Print Item Data** prints one item's text and data.
+20. **Clear Preview** clears the card.
+21. Preview items never appear anywhere else and give no stats (there is no inventory yet).
+
+**Settings (O or the gear button, top-right)**
+22. The window opens/closes with O, the gear button and Close; five categories switch correctly.
+23. Audio: volume sliders show %, change volume immediately (play a sound/fight to hear it).
+24. Graphics: quality preset Low/Medium/High changes visual effects as before.
+25. General/Interface: camera distance slider changes the zoom distance; turning off wheel zoom disables the mouse wheel; turning off damage numbers hides them; turning off splash numbers hides only splash numbers.
+26. Controls shows the key list (read-only).
+27. **Reset to Defaults** restores all values.
+28. The layout scales sensibly at different Studio window sizes (no clipped text or overlapping controls).
+
+**Production safety (code review only, cannot be tested in Studio)**
+29. Neither `DevRemotes`, `DevCommand` nor `ItemInspect` exist outside Studio; there is no production item-generation remote.
 
 ## M10 acceptance criteria
 

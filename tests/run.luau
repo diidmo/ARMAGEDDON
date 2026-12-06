@@ -34,6 +34,12 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "Security", spec = require("./Security.spec") },
 	{ name = "Lifecycle", spec = require("./Lifecycle.spec") },
 	{ name = "Performance", spec = require("./Performance.spec") },
+	{ name = "ItemDefinitions", spec = require("./ItemDefinitions.spec") },
+	{ name = "ItemGeneration", spec = require("./ItemGeneration.spec") },
+	{ name = "ItemCalc", spec = require("./ItemCalc.spec") },
+	{ name = "ItemSerialization", spec = require("./ItemSerialization.spec") },
+	{ name = "DevTools", spec = require("./DevTools.spec") },
+	{ name = "UIMath", spec = require("./UIMath.spec") },
 }
 
 local t = TestKit.new()

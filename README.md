@@ -2,7 +2,7 @@
 
 A celestial dark-fantasy Roblox ARPG inspired by Hero Siege and Path of Exile. Angels versus demons during Armageddon: fast four-act campaign, levels 1–255, and an infinitely scaling endgame, The Abyss.
 
-**Status:** Phase 1 (core prototype), milestone M9 – visual and audio polish: animated Infernal Arena, lava-vortex boss summons, improved combat effects, audio system and a settings panel (**O** or the gear button, top-right). Also: boss **The Gatekeeper** after wave 10, dodge with **Space**, character panel with **C**. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+**Status:** Phase 1 (core prototype) approved. Phase 2, milestone **P2.1 – Item Foundation** implemented and awaiting the owner's Studio test: item bases, affixes, rarities and generation (viewable in the Studio-only Item Inspector, **F4** → Items & Equipment), plus a redesigned settings window (**O** or the gear button). Items have no gameplay effect yet. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Documentation
 
@@ -13,8 +13,9 @@ A celestial dark-fantasy Roblox ARPG inspired by Hero Siege and Path of Exile. A
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases and milestones |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Current status, test record, known issues |
 | [docs/BALANCE.md](docs/BALANCE.md) | Formulas and balancing values |
-| [docs/ITEMIZATION_DESIGN.md](docs/ITEMIZATION_DESIGN.md) | Planned items, uniques and runes (T5–T0) – design only |
+| [docs/ITEMIZATION_DESIGN.md](docs/ITEMIZATION_DESIGN.md) | Items, uniques and runes (T5–T0); §10 = implemented P2.1 item foundation |
 | [docs/WING_PROGRESSION_DESIGN.md](docs/WING_PROGRESSION_DESIGN.md) | Celestial Ascension – permanent wing progression – design only |
+| [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) | Art direction, asset workflow and the planned Art Pass A1 |
 | [CHANGELOG.md](CHANGELOG.md) | Significant changes |
 | [CLAUDE.md](CLAUDE.md) | Instructions for Claude sessions |
 

@@ -6,6 +6,9 @@
 	the DevCommand RemoteEvent is never created and no handler exists.
 	In Studio, commands are whitelisted by id (src/shared/DevCommands) and only affect the
 	player who sent them.
+	P2.1: commands may carry ONE argument, validated by DevCommands.check (dropdown options or
+	a whole number in range). Studio-only RemoteFunctions (Item Inspector) are registered with
+	RegisterFunction and created in the same Studio-only folder.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -87,7 +90,7 @@ local function forceAttack(attackId: string)
 	end)
 end
 
-local HANDLERS: { [string]: (Player) -> () } = {
+local HANDLERS: { [string]: (Player, any) -> () } = {
 	Damage10 = function(player)
 		CharacterService.ApplyDamage(player, 10)
 	end,
@@ -140,9 +143,6 @@ local HANDLERS: { [string]: (Player) -> () } = {
 	SpawnMixed = function()
 		spawnEnemies(DebugConfig.MixedGroup)
 	end,
-	TestWave3 = function()
-		WaveService.SetTestWave(3)
-	end,
 	ResetDodge = function(player)
 		MovementService.ResetDodge(player)
 	end,
@@ -163,17 +163,8 @@ local HANDLERS: { [string]: (Player) -> () } = {
 	GainLevel = function(player)
 		ProgressionService.GainLevel(player)
 	end,
-	SetLevel60 = function(player)
-		ProgressionService.SetLevel(player, 60)
-	end,
-	SetLevel150 = function(player)
-		ProgressionService.SetLevel(player, 150)
-	end,
-	SetLevel254 = function(player)
-		ProgressionService.SetLevel(player, 254)
-	end,
-	SetLevel255 = function(player)
-		ProgressionService.SetLevel(player, 255)
+	SetLevel = function(player, level)
+		ProgressionService.SetLevel(player, level)
 	end,
 	ResetAttributes = function(player)
 		ProgressionService.ResetAttributes(player)
@@ -190,14 +181,8 @@ local HANDLERS: { [string]: (Player) -> () } = {
 		-- The normal, XP-eligible encounter (same as clearing wave 10).
 		WaveService.StartBossEncounter(ArenaConfig.Waves.AwardExperience)
 	end,
-	BossHp75 = function()
-		setBossHp(0.75)
-	end,
-	BossHp65 = function()
-		setBossHp(0.65)
-	end,
-	BossHp25 = function()
-		setBossHp(0.25)
+	BossHp = function(_player, percent)
+		setBossHp(percent / 100)
 	end,
 	ResetBossEncounter = function()
 		WaveService.ResetBossEncounter()
@@ -229,20 +214,8 @@ local HANDLERS: { [string]: (Player) -> () } = {
 			return BossService.ForceSummons(3) > 0
 		end)
 	end,
-	BossPhase2 = function()
-		setBossHp(0.69)
-	end,
-	BossPhase3 = function()
-		setBossHp(0.29)
-	end,
-	TestWave10 = function()
-		WaveService.SetTestWave(10)
-	end,
-	TestWave50 = function()
-		WaveService.SetTestWave(50)
-	end,
-	TestWave150 = function()
-		WaveService.SetTestWave(150)
+	TestWave = function(_player, wave)
+		WaveService.SetTestWave(wave)
 	end,
 }
 
@@ -250,8 +223,9 @@ local lastCommandTime: { [Player]: number } = {}
 
 -- Studio-only Flame of Judgment modifier presets (Config/Debug.SkillModifierTests).
 local modifierTests = DebugConfig.SkillModifierTests
-for presetId, fields in modifierTests.Presets do
-	HANDLERS[presetId] = function(player)
+HANDLERS.FoJPreset = function(player, presetId)
+	local fields = modifierTests.Presets[presetId]
+	if fields then
 		SkillModifiers.SetTestFields(player, modifierTests.SkillId, fields)
 		local current = SkillModifiers.Get(player, modifierTests.SkillId)
 		local parts = {}
@@ -264,14 +238,24 @@ end
 
 -- M10: other Studio-only services (BenchmarkService) add their command handlers here.
 -- Must be called before DevService.Init (SERVICE_ORDER).
-function DevService.RegisterHandler(id: string, handler: (Player) -> ())
+function DevService.RegisterHandler(id: string, handler: (Player, any) -> ())
 	assert(HANDLERS[id] == nil, "DevService: duplicate handler " .. id)
 	HANDLERS[id] = handler
 end
 
+-- P2.1: Studio-only RemoteFunctions (e.g. the Item Inspector). The handler receives the player
+-- and ONE request value and must validate it; it returns a plain table.
+local FUNCTIONS: { [string]: (Player, any) -> any } = {}
+local lastInvokeTime: { [Player]: number } = {}
+
+function DevService.RegisterFunction(name: string, handler: (Player, any) -> any)
+	assert(FUNCTIONS[name] == nil, "DevService: duplicate function " .. name)
+	FUNCTIONS[name] = handler
+end
+
 function DevService.Init()
-	-- Every listed command must have a handler (catches typos early).
-	for _, command in DevCommands do
+	-- Every listed server command must have a handler (catches typos early).
+	for _, command in DevCommands.List do
 		assert(command.client or HANDLERS[command.id], "DevService: no handler for dev command " .. command.id)
 	end
 end
@@ -288,12 +272,13 @@ function DevService.Start()
 	remote.Parent = folder
 	folder.Parent = ReplicatedStorage
 
-	remote.OnServerEvent:Connect(function(player: Player, commandId: unknown)
-		if not RunService:IsStudio() or type(commandId) ~= "string" then
+	remote.OnServerEvent:Connect(function(player: Player, commandId: unknown, arg: unknown)
+		if not RunService:IsStudio() then
 			return
 		end
-		local handler = HANDLERS[commandId]
-		if not handler then
+		local command, value = DevCommands.check(commandId, arg)
+		local handler = command and HANDLERS[command.id]
+		if not command or not handler then
 			return
 		end
 		local now = os.clock()
@@ -302,12 +287,42 @@ function DevService.Start()
 		end
 		lastCommandTime[player] = now
 
-		handler(player)
-		print(string.format("[DevService] %s ran %s", player.Name, commandId))
+		handler(player, value)
+		print(
+			string.format(
+				"[DevService] %s ran %s%s",
+				player.Name,
+				command.id,
+				if value ~= nil then " (" .. tostring(value) .. ")" else ""
+			)
+		)
 	end)
+
+	for name, handler in FUNCTIONS do
+		local fn = Instance.new("RemoteFunction")
+		fn.Name = name
+		fn.OnServerInvoke = function(player: Player, request: unknown): any
+			if not RunService:IsStudio() then
+				return { ok = false, error = "Studio only" }
+			end
+			local now = os.clock()
+			if now - (lastInvokeTime[player] or 0) < MIN_SECONDS_BETWEEN_COMMANDS then
+				return { ok = false, error = "too many requests" }
+			end
+			lastInvokeTime[player] = now
+			local ok, result = pcall(handler, player, request)
+			if not ok then
+				warn("[DevService] " .. name .. " failed: " .. tostring(result))
+				return { ok = false, error = "server error (see Output)" }
+			end
+			return result
+		end
+		fn.Parent = folder
+	end
 
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		lastCommandTime[player] = nil
+		lastInvokeTime[player] = nil
 	end)
 	print("[DevService] Studio-only developer commands enabled")
 end

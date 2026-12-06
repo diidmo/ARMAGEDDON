@@ -56,6 +56,9 @@ Folders in `src/` with an `init.*.luau` become the script itself; other files be
 | SettingsController, AudioController, VfxController, EnvironmentController | M9 | Volumes/quality panel; audio architecture; pooled particles and lights; arena animation |
 | AudioMixerController | M9.1 | Studio-only Audio Mixer (dev panel); never built outside Studio |
 | PerfService, BenchmarkService, PerfController | M10 | Studio-only profiler sampling, benchmarks + lifecycle test, performance panel / report |
+| ItemService | P2.1 | Builds and validates the item database at startup; server-side item generation API (`Generate`, `GetDb`) – no remote |
+| ItemDevService, ItemInspectorController | P2.1 | Studio-only Item Inspector (RemoteFunction `ItemInspect`, per-player preview items, batch statistics) |
+| UIKit (client module), DevPanelController (rewritten), SettingsController (rewritten) | P2.1 | Shared UI design system; 8-tab developer dashboard; 5-category settings window |
 
 ### Camera, movement and aim (M1)
 - Render-step order each frame: movement input (`Input + 1`) → Roblox default camera (`Camera`) → CameraController (`Camera + 1`, overrides) → AimController (`Camera + 2`, uses this frame's camera).
@@ -211,6 +214,38 @@ Server order: PlayerDataService → CharacterService → **ArenaService** → Pr
 
 **Movement validation additions.** Non-finite root positions are corrected at once. Vertical rule (`MovementMath.checkVertical`): jumping is disabled, so a root more than 9 studs above the floor for 5 checks in a row (0.5 s) or more than 12 studs below it is corrected; corrections are clamped to grounded height. Respawns, dodges and `Teleport` reset the counters. **Roblox limitation:** each client owns its character's physics; the server only sees replicated results and corrects after the fact. Speed hacks within 1.5× walk speed, small teleports within the slack, and timing manipulation remain possible. Exploit-proof movement would need server-side character simulation (out of scope).
 
+### Item foundation (P2.1)
+
+- **Data:** `Shared/Config/Items/` – `Stats`, `Items` (slots, types, categories, rarities, generation constants), `Bases`, `Affixes`, `Uniques`. Display values (names, texts, colours) live in data, never in logic.
+- **Pure logic** (`Shared/Items/`, all dependency-free and Lune-tested; each uses the dual require `if script then require(script.Parent.X) else require("./X")`):
+
+| Module | Responsibility |
+|---|---|
+| `ItemDb` | Validates the raw config (ids, references, tiers T5–T1 only, no Wings tag, ranges, damage pairs, groups, capacities) and builds frozen lookup tables. Startup fails loudly if data is invalid. |
+| `Rng` | Seedable Park–Miller generator for tests, `fromRandom` wrapper for the server; weighted index selection. |
+| `ItemIds` | Server instance ids `token-counter` (token from a GUID per server), format check. |
+| `ItemGen` | Rarity → base → implicits → affix pool → weighted affix/tier picks → value rolls. Returns `item, info` or `nil, reason`. |
+| `ItemCalc` | Local stat calculation (ITEMIZATION_DESIGN §10.8), DPS, global contributions, requirements. |
+| `ModifierMath` | flat / increased / reduced / more / less accumulators and `apply`. |
+| `StatAggregator` | Sums contributions from Base, Attributes, Items, Runes, Passives, Wings, Effects; resistance caps. Not wired into combat yet. |
+| `ItemValidate` | Full instance validation with problem codes. |
+| `ItemSerialize` | Versioned plain-table format, bounded copy, migration chain, no reroll on load. |
+| `ItemPresent`, `ItemNames`, `ItemBatch` | Tooltip view model and text; magic/rare names; batch statistics summary. |
+| `EquipRules` | Slot/type/hand compatibility for P2.2. |
+| `ItemDevRequest` | Strict validation of Item Inspector requests. |
+
+- **Server:** `ItemService.Generate(params)` is a server-only Lua API; every result is passed through `ItemValidate` before it is returned. No client can call it. Future drop/crafting services will call it.
+- **Serialization and migration:** `schema = 1`. `ItemSerialize.Migrations[n]` upgrades version *n* → *n + 1*; deserialization rejects missing, negative or future versions, copies input with depth/size/string limits, migrates, then validates. Stored rolls are kept exactly; there is no reroll or repair on load. Items are not persisted yet (no DataStore in Phase 2 so far).
+
+### UI design system, developer dashboard and settings (P2.1)
+
+- **Tokens:** `Shared/Config/UITheme` (colours, fonts, text sizes, spacing, radius, component sizes, motion, display orders, reference height 1080 with scale limits 0.7–1.25). `Shared/Util/UIMath` holds the pure slider/number/scale maths (Lune-tested).
+- **Components:** `Client/UI/UIKit` – screen, auto-scale, label, button (primary/secondary/ghost/danger), icon button, tooltip, toggle, slider, number input, text input, dropdown (popup in the ScreenGui root with a click blocker), segmented control, collapsible section, row, scroll frame, window (drag, minimize, close), toast. Windows and blockers are `Active` so UI clicks never reach skill input.
+- **Developer dashboard** (`DevPanelController`, Studio only, F4 or the DEV button): 8 tabs from `Shared/DevCommands.Tabs`, search across commands, collapsible sections, commands with arguments (dropdown or number input with preset chips), tooltips, feedback toasts, live status bar. Other controllers add panels with `RegisterPanel(tab, title, order, build)` (Audio Mixer, Item Inspector) and client-only commands with `SetClientHandler`.
+- **DevCommand arguments:** `DevCommands` defines each command's argument (`option` with a whitelist, or `int` with min/max). `DevCommands.check(id, arg)` is the only gate used by the server: id string ≤ 32 chars and known, then the argument type, whole number and range or whitelist membership. Fixed-value commands (SetLevel60, TestWave10, …) were merged into argument commands.
+- **Dev RemoteFunctions:** `DevService.RegisterFunction(name, handler)` creates a RemoteFunction under `DevRemotes` **only in Studio**, rate-limited (0.1 s per player) and wrapped in `pcall`. Used by `ItemInspect`.
+- **Settings** (`SettingsController`): General / Graphics / Audio / Controls / Interface. Only working settings are shown: camera distance and wheel zoom (CameraController), visual quality preset, category volumes with %, damage numbers and splash numbers (EffectsController), read-only control list, Reset to Defaults. Values are client-side and in memory (not persisted yet). Defaults: `Shared/Config/Settings`.
+
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.
 
@@ -244,7 +279,8 @@ Every client → server remote. Order of checks = cheapest first; malformed requ
 | `DodgeRequest(seq, dirX, dirZ)` | per-player bucket | seq increasing → alive + root → direction finite, non-zero (normalized on the server) → not dashing → charges/cooldown | Distance and collision computed by the server. |
 | `AllocateAttribute(attributeId, amount)` | 10 burst, 10/s | attributeId string ≤ 32 chars → known attribute → amount whole, ≥ 1, ≤ 1000 and ≤ unspent points | Atomic; result sent to the caller. |
 | `EnemySyncRequest()` | 1 per 2 s | no arguments read | Full sync to the requester only. |
-| `DevCommand(id)` (Studio only) | 0.1 s per player | id string in a whitelist | The remote is created only when `RunService:IsStudio()`; handlers never exist in production. |
+| `DevCommand(id, arg)` (Studio only) | 0.1 s per player | `DevCommands.check`: id string ≤ 32 chars in the whitelist → argument matches the command's definition (whitelisted option or whole number within min/max) | The remote is created only when `RunService:IsStudio()`; handlers never exist in production. |
+| `ItemInspect(request)` RemoteFunction (Studio only, P2.1) | 0.1 s per player; batches 1 s cooldown | `ItemDevRequest.validate`: table with only known fields, action whitelisted, item level 1–255, quality 0–20, rarity/category/type/base known ids, count 1–1000 | Created only in Studio. Generates `Dev`-origin preview items held per player; never granted, never persisted. **No production item-generation remote exists.** |
 
 Arguments of the wrong type or with NaN/infinite values never raise server errors (type checks come first). Unit tests: `tests/Security.spec.luau`.
 

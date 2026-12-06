@@ -229,10 +229,13 @@ Players move with WASD and aim toward the mouse cursor. Movement and aiming are 
 ### Combat requirements [Approved]
 Responsive input; reliable hit detection; server-authoritative damage; attack and cast speed scaling; critical strikes; cooldowns; mana consumption; status effects; AoE, projectile, melee and minion combat; damage numbers; enemy health bars; clear enemy attack telegraphs; dodge/dash; satisfying impact effects; visually distinct abilities.
 
-### Damage types [Preliminary]
-Physical, Fire, Cold, Lightning, Holy, Shadow.
+### Damage types [Approved in the P2.1 specification]
+**Physical, Fire, Cold, Lightning, Holy, Chaos** (Fire, Cold and Lightning are elemental; "Shadow" is replaced by Chaos). **Poison is an ailment** (from Physical or Chaos damage), not a damage type.
 
-**[Open]** Final damage formula, resistance system, critical strike formula, ailments, mitigation.
+### Defences [Approved in the P2.1 specification]
+Armour, evasion, block, spell suppression and resistances (Fire, Cold, Lightning, Holy, Chaos). **No Energy Shield. No Physical Resistance.** Resistance cap **75 %** [Preliminary hard maximum 90 % with +maximum resistance].
+
+**[Open]** Final damage formula, armour/evasion mitigation formulas, critical strike formula, ailment effects. P2.1 defines these stats on items only; they have no combat effect yet (ITEMIZATION_DESIGN §10.5).
 
 Combat must support extreme build scaling without uncontrolled exponential damage growth or infinite proc loops.
 
@@ -310,21 +313,21 @@ Loot is one of the most important systems. Players must constantly have opportun
 
 | Rarity | Design |
 |---|---|
-| Normal | No randomized affixes |
-| Magic | 1–2 randomized affixes |
-| Rare | 3–6 randomized affixes |
-| Unique | Handcrafted, build-defining modifiers |
-| Divine | Extremely rare special equipment |
+| Normal | No randomized affixes (implicits only) |
+| Magic | 1–2 randomized affixes (max 1 prefix + 1 suffix) |
+| Rare | 3 or more randomized affixes, up to the category's prefix/suffix capacity (max 8 on body armour and two-handers) |
+| Unique | Handcrafted, build-defining modifiers; tier T5–T0 |
+| Divine | **[Open] – not implemented.** P2.1 implements only Normal, Magic, Rare and Unique; whether "Divine" stays a rarity is still open (ITEMIZATION_DESIGN §8) |
 
 Corrupted is an item **state**, not necessarily a rarity. Normal, rare and unique items may become corrupted via future crafting.
 
-### Slots [Preliminary]
-Helmet, body armor, gloves, boots, main-hand weapon, off-hand weapon or shield, amulet, ring 1, ring 2, belt. More only if meaningful.
+### Slots [Approved in the P2.1 specification]
+Ten equipment slots: Helmet, Body Armour, Gloves, Boots, Main Hand, Off Hand (weapon, shield, focus or quiver), Amulet, Ring 1, Ring 2, Belt. The equipment panel has an eleventh, separate **Wings panel slot**.
 
 **Wings** have their own permanent equipment-panel slot but are **not** an item slot: random equipment can never occupy or replace it (see *Wings – Celestial Ascension* below).
 
 ### Item design
-Support base types, item levels, required levels, attribute requirements, randomized modifiers, modifier tiers, implicit/explicit/unique modifiers, quality, corruption. **[Open]** prefix/suffix system.
+Support base types, item levels (1–255), required levels, attribute requirements, randomized modifiers, modifier tiers, implicit/explicit/unique modifiers, quality (0–20 %), corruption (not implemented). **Prefix/suffix system implemented in P2.1** with per-category capacities, modifier groups and tags, and ordinary affix tiers **T5–T1** (T0 reserved for uniques/runes). Details: ITEMIZATION_DESIGN §10.
 
 Rare items may outperform uniques numerically; uniques stay valuable through special mechanics. A well-rolled rare should remain exciting in late endgame. Progression must not depend exclusively on higher rarity.
 
@@ -334,7 +337,7 @@ Uniques and runes share one tier scale, from common to legendary: **T5, T4, T3, 
 - **T5 uniques** give useful mechanics (build-enabling, levelling-friendly) but never trivialise endgame content.
 - **T0 uniques** and **T0 Divine Runes** are exceptionally rare, powerful and build-defining – chase items, not requirements.
 - **Perfectly crafted rares stay competitive** with uniques in raw stats; uniques compete through mechanics, not by obsoleting rares.
-- Modifiers, drop weights, socket unlocks and all values are **[Preliminary]**. Full design: [ITEMIZATION_DESIGN.md](ITEMIZATION_DESIGN.md). Nothing is implemented yet (Phase 2+).
+- Modifiers, drop weights, socket unlocks and all values are **[Preliminary]**. Full design: [ITEMIZATION_DESIGN.md](ITEMIZATION_DESIGN.md). The item foundation (bases, affixes, generation, local calculation) exists since P2.1; drops, inventory, runes and unique mechanics do not.
 
 **Example uniques (illustrative numbers):**
 - *Armageddon's Edge* (Two-Handed Sword): 320–480 physical damage; 35% increased attack speed; 120% increased physical damage; enemies you kill explode for 10% of their max life as Holy damage.
@@ -464,10 +467,10 @@ Do not finalize independently:
 - Attribute conversion values.
 - Damage mitigation formulas.
 - Critical strike mechanics.
-- Resistance caps.
-- Status effects.
-- Item modifier pools and tiers (tier names T5–T0 decided 2026-12-06; pools and values open).
-- Prefix and suffix rules.
+- Resistance caps beyond the 75 % default (P2.1 spec).
+- Status effects (ailment effects).
+- Item modifier values (pools, structure and tier rules implemented in P2.1; all numbers preliminary).
+- Exact affix capacities and rare count weights (P2.1 values preliminary).
 - Exact rarity and drop rates.
 - Divine item functionality (the "Divine" rarity vs. T0 tier naming – see ITEMIZATION_DESIGN.md open questions).
 - Celestial Ascension numbers: wing stats, success rates, costs, downgrade/protection rules, material names and sources (WING_PROGRESSION_DESIGN.md §12).

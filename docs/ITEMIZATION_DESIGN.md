@@ -1,6 +1,6 @@
 # ARMAGEDDON – Itemization and Rune Design
 
-> **Status: design documentation only (written in M9, 2026-12-06).** Nothing in this document is implemented. It describes the planned Phase 2+ systems so that Phase 1 code (especially `SkillResolver`) keeps the right shape. Every number, modifier, drop weight and socket unlock below is **[Preliminary]** and will be tuned during implementation. Tags follow `GAME_DESIGN.md`: **[Approved]**, **[Preliminary]**, **[Open]**.
+> **Status:** sections 1–9 are the design written in M9 (2026-12-06). **Section 10 describes the P2.1 Item Foundation, which is implemented in code** (item data, generation, local calculation, validation, serialization, Studio Item Inspector) – but no drops, inventory, equipping, crafting, trading, runes or wings exist yet. Outside §10 nothing is implemented. It describes the planned Phase 2+ systems so that Phase 1 code (especially `SkillResolver`) keeps the right shape. Every number, modifier, drop weight and socket unlock below is **[Preliminary]** and will be tuned during implementation. Tags follow `GAME_DESIGN.md`: **[Approved]**, **[Preliminary]**, **[Open]**.
 
 ## 1. Goals [Approved]
 
@@ -75,7 +75,7 @@ These map onto modifier kinds the resolver already plans (GAME_DESIGN §7): addi
 ## 5. Rares and crafting [Approved principle, values Preliminary]
 
 - Rares (3–6 affixes) are the backbone of equipment. A **perfectly crafted rare** (top-tier affixes, targeted crafting) should stay competitive with T2–T0 uniques on raw stats.
-- Affixes have their own modifier tiers (separate from the T5–T0 unique/rune scale; naming [Open], to avoid confusion it may use "affix tier 1–N").
+- Affixes have their own modifier tiers. **P2.1 decision:** ordinary affixes use **T5–T1 only** (T1 best); **T0 is reserved** for uniques/runes and is never rolled on an ordinary affix (§10.6).
 - Crafting currencies and methods are [Open] (GAME_DESIGN §14).
 
 ## 6. Drop weights [Preliminary draft, untuned]
@@ -97,7 +97,7 @@ Higher tiers may require a minimum area / monster level (draft: T3 from level 40
 
 - `Server/Combat/SkillResolver` (M5) already separates base skill definitions from resolved parameters and supports additional targets, increased AoE (√ area rule), splash points/increased splash and increased/more damage. Runes will be another modifier *source* feeding the same resolver.
 - `Shared/Data/SaveSchema` will need per-skill socket arrays and item/rune instances with server-generated ids (Phase 3 / Phase 8 persistence).
-- No rune, socket, unique or item code exists yet. Do not implement before Phase 2 approval.
+- P2.1 added the item foundation (§10). No rune or socket code exists yet; uniques exist only as a data fixture.
 
 ## 8. Open questions [Open]
 
@@ -105,8 +105,8 @@ Higher tiers may require a minimum area / monster level (draft: T3 from level 40
 - Socket counts per skill and unlock sources; rune removal cost.
 - Rune acquisition (drops only, crafting, vendor recipes?), rune levels/quality.
 - Stacking rules (same family on several skills is fine; same family twice on one skill?).
-- Whether the item rarity "Divine" (GAME_DESIGN §12) stays as a separate rarity, merges into T0 uniques, or is renamed to avoid confusion with T0 Divine Runes.
-- Affix tier naming so it does not clash with T5–T0.
+- Whether the item rarity "Divine" (GAME_DESIGN §12) stays as a separate rarity, merges into T0 uniques, or is renamed to avoid confusion with T0 Divine Runes. **P2.1 implements only Normal / Magic / Rare / Unique; "Divine" is not an implemented rarity.**
+- ~~Affix tier naming~~ – resolved in P2.1: affix tiers T5–T1, T0 reserved (§10.6).
 - Trade and SSF rules for T0 items.
 
 ## 9. Wings – Celestial Ascension (separate system) [Approved 2026-12-06]
@@ -118,3 +118,128 @@ Wings are **not** part of ordinary itemization. Full design: [WING_PROGRESSION_D
 - Progression: tiers T5 Awakened → T4 Guardian → T3 Seraphic → T2 Exalted → T1 Celestial → T0 **Divine Wings**, each +0 to +9, upgraded with gold and account-bound materials. Stats come only from tier and enchantment level.
 - The T5–T0 scale mirrors uniques and runes; as with runes, only **T0** is called **Divine**.
 - The unique/rune hierarchy in §2–§6 is unchanged.
+
+## 10. P2.1 Item Foundation [Implemented 2026-12-06 – awaiting owner testing; all values Preliminary]
+
+Code: `src/shared/Config/Items/*` (data), `src/shared/Items/*` (pure logic, Lune-tested), `src/server/Services/ItemService.luau`, `ItemDevService.luau` (Studio only), `src/client/Controllers/ItemInspectorController.luau` (Studio only). Not in scope: inventory, equipping, drops, loot filters, crafting, trading, runes, passive trees, wings (P2.2–P2.9).
+
+### 10.1 Concepts
+
+| Concept | Meaning |
+|---|---|
+| **Item definition data** | Config tables: stats (`Stats.luau`), slots/types/categories/rarities (`Items.luau`), bases (`Bases.luau`), affix families (`Affixes.luau`), uniques (`Uniques.luau`). `ItemDb.build` validates and freezes them at startup. |
+| **Base** | A concrete item type with level requirement, attribute requirements, base damage/speed/crit or defences, implicits, tags, minimum item level and drop weight. **40 bases.** |
+| **Instance** | A generated item: `{ schema, id, baseId, rarity, itemLevel, quality, origin, implicits, prefixes, suffixes, uniqueId?, uniqueMods?, name? }`. Each mod stores `{ id, values }` – the rolled numbers, never a reroll seed. |
+| **Unique id** | Server-generated `token-counter` (lower-case base 36, ≤ 40 characters). Never accepted from the client. |
+| **Item level** | 1–255. Gates which bases (`minItemLevel`) and affix tiers (`ilvl`) can roll. It does **not** set the requirement on its own. |
+| **Requirement** | `level = max(base.level, floor(highest rolled affix tier ilvl × 0.6))`; attribute requirements from the base. |
+| **Quality** | 0–20 %. Increases the category's quality target locally (weapons: physical damage; armour pieces and shields: armour and evasion; others: none). |
+| **Origin** | `Dev` (Inspector preview), `Drop`, `Test`. Dev items never enter an inventory or a future economy. |
+
+### 10.2 Slots
+
+Ten equipment slots: Helmet, Body Armour, Gloves, Boots, Main Hand, Off Hand, Amulet, Ring 1, Ring 2, Belt. The equipment panel additionally has a **Wings panel slot** (11 panel slots in `Items.PanelSlots`) which is **never** an item slot: no base, type, affix or unique may carry the Wings tag (validated by `ItemDb`). `EquipRules` checks slot/type compatibility (two-handers block the off hand; Bow allows only a Quiver; one-handers allow Shield/Focus; dual wield for allowed types; Sceptre cannot dual wield). Equipping itself is P2.2.
+
+### 10.3 Categories and affix capacity
+
+| Category | Class | Max prefixes | Max suffixes | Quality affects |
+|---|---|---|---|---|
+| One-hand weapon | Weapon | 3 | 3 | physical damage |
+| Two-hand weapon | Weapon | 4 | 4 | physical damage |
+| Shield | Off hand | 3 | 3 | armour, evasion |
+| Focus | Off hand | 2 | 3 | – |
+| Quiver | Off hand | 2 | 3 | – |
+| Helmet / Gloves / Boots | Armour | 3 | 3 | armour, evasion |
+| Body armour | Armour | 4 | 4 | armour, evasion |
+| Belt / Amulet | Accessory | 3 | 3 | – |
+| Ring | Accessory | 2 | 2 | – |
+
+### 10.4 Rarities
+
+| Rarity | Implemented rule |
+|---|---|
+| Normal | Implicits only. |
+| Magic | 1 prefix and/or 1 suffix (50 % chance of two affixes). Name: `<prefix name> <base> <suffix name>`. |
+| Rare | At least 3 affixes, count weighted 3:40, 4:35, 5:15, 6:7, 7:2, 8:1, capped by the category capacity. Random two-word name per class. |
+| Unique | Hand-made fixed mods on a fixed base, tier T5–T0. Only generated when explicitly forced (Inspector); no unique drop pool yet. One fixture: **Dawnbreaker** (T5, Rusted Sword). |
+
+If a Magic/Rare roll finds no eligible affixes (very low item level, small pool) the item falls back to Normal; if fewer affixes are available than requested, the item is generated with what fits and `info.exhausted` is set.
+
+### 10.5 Damage types, defences and stats
+
+- Damage types: **Physical, Fire, Cold, Lightning, Holy, Chaos** (Fire/Cold/Lightning are elemental). **Poison is an ailment** (from Physical/Chaos), not a damage type. Other ailments reserved: Bleed, Ignite, Chill, Freeze, Shock.
+- Defences: armour, evasion, block, spell suppression, resistances (Fire/Cold/Lightning/Holy/Chaos). **No Energy Shield. No Physical Resistance.** Resistance cap **75 %** (hard maximum 90 % with +max resistance).
+- Each stat has a status: **Active** (the stat already exists in Phase 1 character/combat code, e.g. spell damage, attack speed, life, mana, regeneration, attributes – it will take effect once items can be equipped) or **Reserved** (defined and shown on items, no Phase 1 counterpart yet). The Inspector marks reserved stats.
+
+### 10.6 Affixes
+
+- **35 families, 170 tiers** (16 prefix families, 19 suffix families). Each family: id, kind (Prefix/Suffix), optional **modifier group** (only one affix per group on an item) and conflicts, allowed categories, required/excluded base tags, **modifier tags** (e.g. physical, attack, caster, life, defence, resistance), stats with operation and scope (local/global), and tiers.
+- **Tiers T5 (weakest, most common) … T1 (strongest, rarest).** T0 is never valid for an ordinary affix (validated at build time). A tier has a minimum item level and a weight.
+- Hybrid affix example: *LocalPhysicalAccuracy* (increased local physical damage + accuracy, T5–T2).
+- Full tier tables: BALANCE.md → Items.
+
+### 10.7 Weighted generation
+
+1. Choose rarity by weights (Normal 60 / Magic 30 / Rare 10), optionally shifted by `increasedRarity` (Magic/Rare scaled up). Forced rarity / base / unique are Inspector options.
+2. Choose a base among bases with `minItemLevel ≤ itemLevel` (optionally restricted by category/type), weighted by `weight` × optional multipliers.
+3. Roll implicits.
+4. Build the affix pool: family allows the category, tags pass, not already present, group/conflict free, tier `ilvl ≤ itemLevel`. Weighted pick over all eligible tiers (`tierWeightMultipliers` can bias tiers).
+5. Fill prefixes/suffixes up to the rolled count and the capacity.
+6. Roll each value uniformly within its range, rounded to the stat precision.
+
+All randomness goes through `Shared/Items/Rng` (seedable for tests; the server uses `Random.new()`). The server validates every generated item before returning it.
+
+### 10.8 Local calculation (exact)
+
+For each local stat target on the item (physical/elemental damage min and max, attack speed, crit chance, armour, evasion, block):
+
+```
+quality  = item.quality / 100              (only for the category's quality targets)
+flat     = sum of local flat mods for the target
+inc      = sum of local increased − reduced (fractions)
+more     = product of (1 + more) × (1 − less)
+final    = round( ((base × (1 + quality)) + flat) × max(0, 1 + inc) × more )
+```
+
+- Damage, armour and evasion round to the nearest whole number. **Attacks per second** and **crit chance** use `base × (1 + Σ increased local) × more` with **no quality**, rounded to 0.01 APS and 0.01 % crit. **Block chance** = base + Σ flat local points.
+- Quality never scales flat added values, explicit modifiers or unique mechanics.
+- Added flat damage pairs add to min and max separately; min is clamped to ≤ max.
+- Local modifiers are never added to the global list (nothing counts twice).
+- DPS = average(min, max) × attacks per second, per damage type; physical, elemental and total DPS shown separately.
+- Global mods (e.g. max life, resistances, spell damage) are **not** applied on the item; they are listed as contributions for `StatAggregator`.
+
+### 10.9 Global aggregation
+
+`StatAggregator.aggregate(sources)` sums contributions from the sources **Base, Attributes, Items, Runes, Passives, Wings, Effects** with the same flat / increased / reduced / more / less operations, and caps resistances at 75 % (+max resistance up to 90 %). It is **not connected to combat yet** (equipped items don't exist; connection planned for P2.9 Build Integration).
+
+### 10.10 Validation and serialization
+
+- `ItemValidate.validate(db, item)` checks schema, id format, base existence, rarity rules, item level and quality ranges, affix counts versus capacity, every mod exists/is allowed/has in-range values with correct precision, tier ilvl ≤ item level, groups/conflicts, uniques' fixed mods, name length. It returns machine-readable problem codes.
+- `ItemSerialize` writes a plain versioned table (`schema = 1`); `deserialize` copies with limits (depth 4, 256 values, strings ≤ 64), runs migrations in order (rejecting negative or future versions), then validates. **Loading never rerolls**: stored values are used as is; invalid data is rejected, not repaired.
+
+### 10.11 Uniques
+
+Data shape: id, name, base, tier (T5–T0), minItemLevel, fixed mods with ranges, `mechanics` (empty list – special mechanics come in P2.5), flavour text. The only fixture is *Dawnbreaker* (40–60 % increased physical damage, adds 2–4 to 6–9 holy damage, 3–5 life on hit). The Phase 1 example uniques in GAME_DESIGN §12 remain illustrative.
+
+### 10.12 Studio Item Inspector
+
+In the developer dashboard (F4 → *Items & Equipment*). Parameters: item level (presets 1/20/40/60/100/150/200/255), rarity, category, base, unique, quality. Ten actions: Generate Item, Generate Another, Generate 100, Generate 1,000 (aggregate statistics only), Inspect Item (tiers, ranges, groups, ids), Print Item Data (tooltip text + serialized data to Output), Print Statistics (last batch, printed once), Validate Item, Serialize Round Trip, Clear Preview. Batches never print one line per item. Previews are server-generated, origin `Dev`, held per player in memory, never granted. The RemoteFunction exists only in Studio (`RunService:IsStudio()`), is rate-limited and validates every field (`ItemDevRequest`). There is **no production item-generation remote**.
+
+### 10.13 Known limitations (P2.1)
+
+- No inventory, equipping, drops, crafting, trading, persistence of items (P2.2+). Items therefore have **no gameplay effect** yet.
+- Reserved stats have no combat effect; damage type conversion, ailments and crit formula are not implemented.
+- Item icons and 3D models are placeholders (`visual.icon = ""`); see ART_DIRECTION.md.
+- Only one unique fixture; no unique mechanics.
+- Requirement factor, weights, ranges and capacities are first-pass values, untested in play.
+
+## 11. Proposed wing defaults (spec §22) [Proposal – not approved, not implemented]
+
+Recorded from the P2.1 specification as **proposals for the Celestial Ascension milestone (P2.8)**; they do not change WING_PROGRESSION_DESIGN.md and must be confirmed by the owner before implementation:
+
+- New characters start at **T5 Awakened Wings +0**.
+- Enchanting (+0 → +9) uses RNG.
+- **Ascension is guaranteed** once all requirements are met (no failure roll).
+- Wing progression is stored **per character**.
+- Trade and SSF characters have **separate material balances**.
+- Upgrades happen at a **Celestial Forge** in the future hub (Celestial Sanctuary).

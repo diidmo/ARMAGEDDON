@@ -11,7 +11,7 @@ local Controllers = script:WaitForChild("Controllers")
 
 local CONTROLLER_ORDER: { string } = {
 	"InputController",
-	"SettingsController", -- M9: volumes + visual quality panel (gear button / O)
+	"SettingsController", -- M9/P2.1: settings window (gear button / O)
 	"AudioController", -- M9: sound groups, pooled one-shots, ambience, music
 	"VfxController", -- M9: pooled particle bursts and effect lights
 	"EnvironmentController", -- M9: animated lava, portals, crystals, embers
@@ -28,8 +28,9 @@ local CONTROLLER_ORDER: { string } = {
 	"DodgeController", -- Space dash, prediction and visuals (M7)
 	"CharacterPanelController", -- C: character sheet and attribute allocation (M6)
 	"LevelUpController", -- level-up banner, beam and ring (M6)
-	"DevPanelController", -- inert outside Studio
-	"AudioMixerController", -- M9.1: Studio-only Audio Mixer (dev panel)
+	"DevPanelController", -- P2.1 developer dashboard, inert outside Studio
+	"AudioMixerController", -- M9.1: Studio-only Audio Mixer (dashboard tab)
+	"ItemInspectorController", -- P2.1: Studio-only Item Inspector (dashboard tab)
 	"PerfController", -- M10: Studio-only performance panel, report, benchmark frame capture
 }
 
