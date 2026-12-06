@@ -126,11 +126,7 @@ function AudioMath.chooseSlot(slots: { Slot }, rank: number, maxForRank: number?
 	for index, slot in slots do
 		if slot.busy and slot.rank < rank then
 			local best = if victim then slots[victim] else nil
-			if
-				not best
-				or slot.rank < best.rank
-				or (slot.rank == best.rank and slot.startedAt < best.startedAt)
-			then
+			if not best or slot.rank < best.rank or (slot.rank == best.rank and slot.startedAt < best.startedAt) then
 				victim = index
 			end
 		end

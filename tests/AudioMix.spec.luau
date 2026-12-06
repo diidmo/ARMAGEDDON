@@ -136,6 +136,13 @@ return function(t)
 		expectEqual(evicted, true)
 	end)
 
+	t:test("chooseSlot: a Critical sound interrupts a Low sound before an older High one", function()
+		local pool = slots({ { true, 3, 0 }, { true, 1, 5 } })
+		local index, evicted = AudioMath.chooseSlot(pool, 4)
+		expectEqual(index, 2)
+		expectEqual(evicted, true)
+	end)
+
 	t:test("chooseSlot: never evicts equal or higher priority (Low cannot interrupt High)", function()
 		local pool = slots({ { true, 3, 0 }, { true, 3, 1 } })
 		expectEqual(AudioMath.chooseSlot(pool, 1), nil, "Low vs High")
