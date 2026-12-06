@@ -359,7 +359,7 @@ Level-up (M6): banner 2.6 s, level-ups within 0.6 s of an open banner merge, bea
 
 ### Audio – `src/shared/Config/Audio.luau` (M9) [Preliminary, not balance]
 
-Default volumes (percent, settings panel −/+ in 10 % steps, session-local): **Master 80, Music 40, Combat 80, Environment 40, UI 60**. Effective volume = Master × Category × entry volume (`Util/AudioMath.effectiveVolume`). Pool: 24 one-shot Sounds; positional roll-off full volume within 10 studs, silent beyond 140. Music crossfade 2 s (normal ↔ boss on BossIntro/Boss). **All asset ids empty** (see DEVELOPMENT.md → Audio assets required).
+Default volumes (percent, settings panel −/+ in 10 % steps, session-local): **Master 80, Music 40, Combat 80, Environment 40, UI 60**. Effective volume = Master × Category × entry volume (`Util/AudioMath.effectiveVolume`). Pool: 24 one-shot Sounds; positional roll-off full volume within 10 studs, silent beyond 140. Music crossfade 2 s (normal ↔ boss on BossIntro/Boss). Asset ids: all 28 set from the owner's list (see DEVELOPMENT.md → Audio assets). A pooled one-shot is reserved for max(duration, real asset length ≤ 8 s); the `duration` column below stays the concurrency/throttle window.
 
 | Key | Category | Volume | 3D | Max at once | Min interval (s) | Duration (s) | Pitch ± |
 |---|---|---|---|---|---|---|---|

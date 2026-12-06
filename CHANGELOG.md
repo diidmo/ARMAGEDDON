@@ -4,6 +4,14 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (M9 audio assets)
+- All 28 owner-supplied audio asset ids in `Config/Audio` (24 one-shots, 2 ambience loops, normal and boss music).
+- Startup preload with a single Output summary (`[Audio] assets loaded: N/M`, failed keys named).
+- UIOpen sound when the settings panel (O / gear) or the character panel (C) opens; UIClick on close.
+
+### Changed (M9 audio assets)
+- Pooled one-shot Sounds stay reserved for the real asset length (≤ 8 s) so long sounds are not cut off.
+
 ### Added (M9)
 - Summon Legion redesign: the 6 Lesser Demons + 2 Infernal Imps appear in a radius-18 ring around the boss (random rotation, server-validated positions inside the arena, away from players, separated; wall/corner spots relocated, never stacked), fixed when the sequence starts; a lava vortex per position (buildup 0.8 s → eruption 0.2 s → emergence 0.4 s → fade 0.6 s) with the server spawn exactly at the eruption; pending summons and vortices cancelled on boss death / reset.
 - Arena polish: mixed stone materials, cobblestone border, wall spikes and glowing runes, cracked-lava bed and lava crust, magenta-crimson crystals, more contrast; client animation (lava pulse, flowing streams, bubbles, small eruptions, pulsing cracks/crystals, portal swirl, embers, ash) in `EnvironmentController`.

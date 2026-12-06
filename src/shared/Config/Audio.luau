@@ -3,11 +3,11 @@
 	Audio configuration (M9) [Preliminary]. Documented in docs/BALANCE.md (Audio) and
 	docs/TECHNICAL_DESIGN.md. Pure data (no Roblox types) so it is validated by unit tests.
 
-	ASSET IDS: every `id` is EMPTY on purpose. No Roblox audio asset was verified (availability
-	and permissions) for this project, so none is invented here. AudioController skips a sound
-	with an empty id silently – the game runs without audio until ids are filled in.
-	To add a sound: upload or pick an audio asset you have permission to use, then set
-	id = "rbxassetid://<number>" on the entry below. Nothing else needs to change.
+	ASSET IDS: listed in SOUND_IDS / LOOP_IDS below (M9 follow-up: supplied by the project
+	owner). An empty or missing id is skipped silently. AudioController preloads every id at
+	start and prints one summary line in Output ("[Audio] assets loaded: N/M"), naming any
+	asset that failed to load (missing, private, not permitted for this experience, wrong type).
+	To change a sound, edit its id here; nothing else needs to change.
 
 	Volumes: effective = Master × Category × entry.volume (all 0..1). Category defaults below;
 	players change them in the settings panel (session-local, not saved in Phase 1).
@@ -61,6 +61,42 @@ local function sound(
 	}
 end
 
+-- Owner-supplied asset ids (one-shots). Keys must match entries in Sounds (unit-tested).
+local SOUND_IDS: { [string]: string } = {
+	HolyBoltCast = "rbxassetid://71623248843389",
+	HolyBoltImpact = "rbxassetid://80834797599453",
+	FoJBuildup = "rbxassetid://132952152404443",
+	FoJImpact = "rbxassetid://85019774575482",
+	CriticalHit = "rbxassetid://107471783480019",
+	PlayerDamaged = "rbxassetid://94435453990026",
+	PlayerDeath = "rbxassetid://110394326463870",
+	Dodge = "rbxassetid://97647253887059",
+	LevelUp = "rbxassetid://130653821946662",
+	DemonAttack = "rbxassetid://73181762974319",
+	DemonDeath = "rbxassetid://133627538080017",
+	ImpFireballCast = "rbxassetid://82917993332716",
+	EnemyProjectileImpact = "rbxassetid://96323419045455",
+	BossIntro = "rbxassetid://116782535294613",
+	BossSlam = "rbxassetid://102297706488823",
+	BossCleave = "rbxassetid://95070493144404",
+	BossNova = "rbxassetid://135635914050874",
+	SummonVortex = "rbxassetid://94683813796701",
+	SummonEruption = "rbxassetid://125068296318482",
+	PhaseTransition = "rbxassetid://139511011382749",
+	BossDeath = "rbxassetid://109884000949474",
+	Victory = "rbxassetid://74359600879553",
+	UIClick = "rbxassetid://89365102114350",
+	UIOpen = "rbxassetid://81126629557415",
+}
+
+-- Owner-supplied asset ids (loops).
+local LOOP_IDS: { [string]: string } = {
+	["Ambient.Lava"] = "rbxassetid://103793752662230",
+	["Ambient.Portals"] = "rbxassetid://120612165682691",
+	["Music.Normal"] = "rbxassetid://88947237368107",
+	["Music.Boss"] = "rbxassetid://77625915647408",
+}
+
 local Sounds: { [string]: SoundEntry } = {
 	-- Player skills
 	HolyBoltCast = sound("Combat", 0.6, true, 4, 0.05, 0.6, 0.06),
@@ -92,6 +128,11 @@ local Sounds: { [string]: SoundEntry } = {
 	UIClick = sound("UI", 0.5, false, 3, 0.05, 0.3),
 	UIOpen = sound("UI", 0.5, false, 2, 0.1, 0.4),
 }
+for key, id in SOUND_IDS do
+	local entry = Sounds[key]
+	assert(entry, "Config/Audio: unknown sound key " .. key)
+	entry.id = id
+end
 
 -- Looping ambience (played from the arena) and music (crossfaded by encounter state).
 local Ambient: { [string]: LoopEntry } = {
@@ -103,6 +144,12 @@ local Music: { [string]: LoopEntry } = {
 	Normal = { id = "", category = "Music", volume = 0.7 },
 	Boss = { id = "", category = "Music", volume = 0.8 },
 }
+for path, id in LOOP_IDS do
+	local group, name = string.match(path, "^(%a+)%.(%a+)$")
+	local entry = if group == "Ambient" then Ambient[name or ""] elseif group == "Music" then Music[name or ""] else nil
+	assert(entry, "Config/Audio: unknown loop " .. path)
+	entry.id = id
+end
 
 return table.freeze({
 	Categories = table.freeze({ "Combat", "Environment", "UI", "Music" }),
@@ -122,4 +169,5 @@ return table.freeze({
 	RollOffMin = 10, -- positional sounds: full volume within this distance (studs)
 	RollOffMax = 140, -- inaudible beyond
 	PoolSize = 24, -- Sound instances reused for one-shots (hard cap on simultaneous one-shots)
+	MaxOneShotSeconds = 8, -- a pooled Sound is reserved for its real asset length, at most this long
 })
