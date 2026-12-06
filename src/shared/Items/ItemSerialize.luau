@@ -1,4 +1,6 @@
 --!strict
+-- The string require is the Lune (unit test) path; Roblox always takes the script branch.
+--# selene: allow(incorrect_standard_library_use)
 --[[
 	ItemSerialize – versioned item serialization (P2.1). Pure Luau, unit-tested.
 

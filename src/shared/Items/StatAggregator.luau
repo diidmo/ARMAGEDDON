@@ -1,4 +1,6 @@
 --!strict
+-- The string require is the Lune (unit test) path; Roblox always takes the script branch.
+--# selene: allow(incorrect_standard_library_use)
 --[[
 	StatAggregator – the future global character stat aggregation contract (P2.1 foundation,
 	NOT connected to combat yet; P2.9 Build Integration activates it). Pure Luau, unit-tested.

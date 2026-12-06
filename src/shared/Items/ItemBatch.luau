@@ -1,4 +1,6 @@
 --!strict
+-- The string require is the Lune (unit test) path; Roblox always takes the script branch.
+--# selene: allow(incorrect_standard_library_use)
 --[[
 	ItemBatch – generation statistics for the Studio Item Inspector (P2.1). Pure Luau,
 	unit-tested. Aggregates counts only (no per-item UI, no per-item Output lines).

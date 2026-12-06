@@ -6,6 +6,7 @@
 	- Follows the character with frame-rate independent smoothing, keeping it centred.
 	- Mouse-wheel zoom within configured limits.
 	- Reads the character every frame, so it keeps working after respawn.
+	- P2.1: Settings → General sets the target distance (slider) and can disable wheel zoom.
 ]]
 
 local Players = game:GetService("Players")
@@ -15,6 +16,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local CameraConfig = require(ReplicatedStorage.Shared.Config.Camera)
 local IsoMath = require(ReplicatedStorage.Shared.Util.IsoMath)
+local SettingsController = require(script.Parent.SettingsController)
 
 local RENDER_STEP_NAME = "ArmageddonCamera"
 -- Run right after Roblox's default camera step so ours always wins.
@@ -76,6 +78,9 @@ local function onInputChanged(input: InputObject, gameProcessed: boolean)
 	if gameProcessed or input.UserInputType ~= Enum.UserInputType.MouseWheel then
 		return
 	end
+	if SettingsController.Get("WheelZoom") == false then
+		return
+	end
 	-- Wheel forward (positive Z) zooms in.
 	targetDistance = IsoMath.clamp(
 		targetDistance - input.Position.Z * CameraConfig.ZoomStep,
@@ -90,6 +95,15 @@ function CameraController.Init()
 end
 
 function CameraController.Start()
+	SettingsController.OnChanged(function(kind, key)
+		if kind == "Setting" and key == "CameraDistance" then
+			targetDistance = IsoMath.clamp(
+				SettingsController.Get("CameraDistance"),
+				CameraConfig.MinDistance,
+				CameraConfig.MaxDistance
+			)
+		end
+	end)
 	UserInputService.InputChanged:Connect(onInputChanged)
 	RunService:BindToRenderStep(RENDER_STEP_NAME, RENDER_PRIORITY, onRenderStep)
 end

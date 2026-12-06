@@ -1,4 +1,6 @@
 --!strict
+-- The string require is the Lune (unit test) path; Roblox always takes the script branch.
+--# selene: allow(incorrect_standard_library_use)
 --[[
 	ItemGen – server-authoritative weighted item generation (P2.1). Pure Luau, unit-tested.
 	Only the server calls generate(); clients never choose ids, rarity, affixes, tiers or rolls.

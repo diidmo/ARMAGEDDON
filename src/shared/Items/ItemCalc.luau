@@ -1,4 +1,6 @@
 --!strict
+-- The string require is the Lune (unit test) path; Roblox always takes the script branch.
+--# selene: allow(incorrect_standard_library_use)
 --[[
 	ItemCalc – local item statistics, global modifier contributions and requirements (P2.1).
 	Pure Luau, unit-tested. Always calculated from validated item data and the definitions –

@@ -46,7 +46,6 @@ export type Family = {
 local WEAPONS = { "OneHandWeapon", "TwoHandWeapon" }
 local ARMOUR = { "Helmet", "BodyArmour", "Gloves", "Boots" }
 local DEFENSIVE = { "Helmet", "BodyArmour", "Gloves", "Boots", "Shield" }
-local JEWELLERY = { "Amulet", "Ring" }
 
 local function join(...: { string }): { string }
 	local list = {}

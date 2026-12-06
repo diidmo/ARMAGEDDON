@@ -39,6 +39,7 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "ItemCalc", spec = require("./ItemCalc.spec") },
 	{ name = "ItemSerialization", spec = require("./ItemSerialization.spec") },
 	{ name = "DevTools", spec = require("./DevTools.spec") },
+	{ name = "UIMath", spec = require("./UIMath.spec") },
 }
 
 local t = TestKit.new()

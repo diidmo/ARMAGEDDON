@@ -1,4 +1,6 @@
 --!strict
+-- The string require is the Lune (unit test) path; Roblox always takes the script branch.
+--# selene: allow(incorrect_standard_library_use)
 --[[
 	ItemPresent – presentation data for tooltips and the Studio Item Inspector (P2.1).
 	Pure Luau, unit-tested. Builds plain strings and numbers only (safe to send to a client).

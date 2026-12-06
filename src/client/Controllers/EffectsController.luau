@@ -416,6 +416,13 @@ local function acquireDamageNumber(): DamageNumber
 end
 
 local function showDamageNumber(position: Vector3, amount: number, isCrit: boolean, isSplash: boolean)
+	-- P2.1: Settings → Interface (display only; damage itself is unaffected).
+	if
+		SettingsController.Get("DamageNumbers") == false
+		or (isSplash and SettingsController.Get("SplashNumbers") == false)
+	then
+		return
+	end
 	if #damageNumbers >= MAX_DAMAGE_NUMBERS then
 		removeDamageNumber(1)
 	end
