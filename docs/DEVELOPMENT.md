@@ -134,7 +134,7 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 | 2026-12-06 | M7 outstanding dodge-direction test (repeated in the M8 run) | Owner | **Passed** – M7 criterion 2 verified |
 | 2026-12-06 | M9: StyLua, Selene, Lune (+ Summon, Audio, VisualEffects specs), `rojo build` | GitHub Actions CI | **Passed** – 177 tests (150 previous + 27 new), 0 lint errors/warnings, place builds (first run: formatting and one Selene `manual_table_clone` warning, fixed; tests and build passed on the first run) |
 | 2026-12-06 | M9 in Studio | Owner | **Pending** |
-| 2026-12-06 | M9 audio ids (28 owner-supplied assets): StyLua, Selene, Lune, `rojo build` | GitHub Actions CI | see the M9 audio commit row below |
+| 2026-12-06 | M9 audio ids (28 owner-supplied assets): StyLua, Selene, Lune, `rojo build` | GitHub Actions CI | **Passed** – 179 tests (177 + 2 new audio-id tests), 0 lint warnings, place builds (first run) |
 | – | Audio playback in Studio | Owner | **Pending** – check the `[Audio] assets loaded` line and listen to every hook |
 
 ## Known issues
