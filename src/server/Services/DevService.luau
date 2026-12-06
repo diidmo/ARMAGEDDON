@@ -214,6 +214,27 @@ local HANDLERS: { [string]: (Player) -> () } = {
 	ForceSummon = function()
 		bossCommand("Force Summon Legion", BossService.ForceSummon)
 	end,
+	SummonNearWall = function()
+		bossCommand("Summon Legion Near Wall", function()
+			return BossService.DevMoveNearWall(false) and BossService.ForceSummon()
+		end)
+	end,
+	SummonInCorner = function()
+		bossCommand("Summon Legion In Corner", function()
+			return BossService.DevMoveNearWall(true) and BossService.ForceSummon()
+		end)
+	end,
+	SummonRepeat3 = function()
+		bossCommand("Summon Legion x3 (summon cap still applies)", function()
+			return BossService.ForceSummons(3) > 0
+		end)
+	end,
+	BossPhase2 = function()
+		setBossHp(0.69)
+	end,
+	BossPhase3 = function()
+		setBossHp(0.29)
+	end,
 	TestWave10 = function()
 		WaveService.SetTestWave(10)
 	end,
@@ -244,7 +265,7 @@ end
 function DevService.Init()
 	-- Every listed command must have a handler (catches typos early).
 	for _, command in DevCommands do
-		assert(HANDLERS[command.id], "DevService: no handler for dev command " .. command.id)
+		assert(command.client or HANDLERS[command.id], "DevService: no handler for dev command " .. command.id)
 	end
 end
 

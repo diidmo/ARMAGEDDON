@@ -190,15 +190,18 @@ The skill system should support: unlocking active abilities, increasing ability 
 
 **[Open]** Skill level cap, tree layout, point costs.
 
-### Divine Runes – planned skill support system [Preliminary concept, NOT implemented]
+### Runes – planned skill support system [Preliminary concept, NOT implemented]
 
-Inspired by Path of Exile's support gems. Skills will be modified by **skill levels, class skill trees, passive bonuses, equipment affixes, unique item effects and Divine Runes** (support runes socketed to a skill). None of these systems exist yet; only the architecture is prepared (M5).
+Inspired by Path of Exile's support gems. Skills will be modified by **skill levels, class skill trees, passive bonuses, equipment affixes, unique item effects and Runes** (support runes socketed directly into a skill). **Terminology [Approved 2026-12-06]:** runes come in six tiers – T5 Lesser Rune, T4 Empowered Rune, T3 Greater Rune, T2 Exalted Rune, T1 Celestial Rune, T0 Divine Rune. **Only T0 runes are called Divine Runes**; "Divine Rune" no longer means runes in general. Full design: [ITEMIZATION_DESIGN.md](ITEMIZATION_DESIGN.md). None of these systems exist yet; only the architecture is prepared (M5).
 
 - **Architecture rule [Approved M5]:** base skill definitions stay separate from *resolved* runtime parameters. Every source of modification produces modifiers; one server-side resolution layer (`SkillResolver`) combines them. Skills are never rewritten per modifier.
 - **Modifier kinds the resolver must eventually support:** increased damage, more damage, additional targets, increased area of effect, splash damage modifiers, cooldown recovery rate, mana cost modifiers, additional projectiles, pierce, chain, critical strike modifiers, and behaviour modifiers. M5 implements only additional targets, area of effect, splash points/increased splash and the existing increased/more damage hook.
 - **Formulas [Preliminary]:** target count = base + additional; **increased area of effect scales the area**, so radius = base radius × √(1 + increased AoE) (100% increased AoE → radius ×1.414, area ×2); targeting range is separate and not changed by AoE; splash % = (base % + added percentage points) × (1 + increased splash).
 - **Example future runes (design examples only):** additional targets, increased AoE, more damage, increased cooldown recovery, increased splash damage, reduced mana cost, additional strikes, on-kill triggered beams.
-- **[Open]:** socket counts, rune acquisition, rune levels/quality, stacking rules, which skills accept which runes.
+- **Tiers [Approved structure, values Preliminary]:** T5 Lesser → T4 Empowered → T3 Greater → T2 Exalted → T1 Celestial → T0 Divine. Higher tiers are rarer and stronger; T0 Divine Runes are exceptionally rare, powerful and build-defining.
+- **Socketing [Approved]:** runes socket **directly into skills** (not into equipment). Socket unlocks are [Preliminary] (see ITEMIZATION_DESIGN.md).
+- **[Open]:** exact socket counts and unlock levels, rune acquisition, rune levels/quality, stacking rules, which skills accept which runes, all modifier values and drop weights.
+- **Not implemented:** no Phase 2 rune, item or socket system exists in code (documentation only, M9).
 
 ---
 
@@ -323,6 +326,14 @@ Support base types, item levels, required levels, attribute requirements, random
 
 Rare items may outperform uniques numerically; uniques stay valuable through special mechanics. A well-rolled rare should remain exciting in late endgame. Progression must not depend exclusively on higher rarity.
 
+### Item and rune tiers T5–T0 [Approved structure 2026-12-06; all values Preliminary]
+
+Uniques and runes share one tier scale, from common to legendary: **T5, T4, T3, T2, T1, T0**.
+- **T5 uniques** give useful mechanics (build-enabling, levelling-friendly) but never trivialise endgame content.
+- **T0 uniques** and **T0 Divine Runes** are exceptionally rare, powerful and build-defining – chase items, not requirements.
+- **Perfectly crafted rares stay competitive** with uniques in raw stats; uniques compete through mechanics, not by obsoleting rares.
+- Modifiers, drop weights, socket unlocks and all values are **[Preliminary]**. Full design: [ITEMIZATION_DESIGN.md](ITEMIZATION_DESIGN.md). Nothing is implemented yet (Phase 2+).
+
 **Example uniques (illustrative numbers):**
 - *Armageddon's Edge* (Two-Handed Sword): 320–480 physical damage; 35% increased attack speed; 120% increased physical damage; enemies you kill explode for 10% of their max life as Holy damage.
 - *Heaven's Wrath* (Celestial Staff): 180–360 lightning damage; 30% increased cast speed; +3 to lightning skills; lightning skills chain five additional times.
@@ -396,7 +407,8 @@ The owner supplied five reference images to define the *mood* of demonic areas. 
 - **Demons:** crimson skin, black horns and claws, glowing yellow-orange eyes, hunched aggressive posture, clear and *distinct silhouettes* per enemy type so players can read a horde at a glance.
 - **Readability first:** enemy telegraphs (red ground circles) must remain visible on the dark floor and through player effects; decoration never blocks movement or projectiles unexpectedly.
 - **Performance:** enemy models must stay lightweight (few parts, no Humanoids, no per-model scripts) so hundreds can be on screen; one model per enemy type, built in one replaceable function.
-- **Phase 1 (M4):** placeholder geometry built from Parts in code (`ArenaService`, `EnemyController.buildModel`). Final meshes/VFX in M9.
+- **Phase 1 (M4):** placeholder geometry built from Parts in code (`ArenaService`, `EnemyController.buildModel`).
+- **M9 polish:** animated lava (pulse, flowing streams, bubbles, small eruptions), portal swirl, pulsing crystals and cracks, embers and ash, mixed stone materials, wall spikes and runes. Infernal crystals are now **magenta-crimson** so that pure red stays reserved for enemy attack telegraphs. Boss summons emerge from lava vortices in a ring around the boss. Effects stay lightweight (pooled, client-only) with Low/Medium/High cosmetic quality presets that never hide warnings. Audio architecture exists (categories, settings, hooks); real audio assets are still to be chosen (only original or properly licensed assets).
 
 ---
 
@@ -440,10 +452,10 @@ Do not finalize independently:
 - Critical strike mechanics.
 - Resistance caps.
 - Status effects.
-- Item modifier pools and tiers.
+- Item modifier pools and tiers (tier names T5–T0 decided 2026-12-06; pools and values open).
 - Prefix and suffix rules.
 - Exact rarity and drop rates.
-- Divine item functionality.
+- Divine item functionality (the "Divine" rarity vs. T0 tier naming – see ITEMIZATION_DESIGN.md open questions).
 - Crafting currencies.
 - Inventory layout.
 - Equipment class restrictions.

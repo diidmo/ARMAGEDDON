@@ -27,6 +27,9 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "MovementValidation", spec = require("./MovementValidation.spec") },
 	{ name = "RangedEnemy", spec = require("./RangedEnemy.spec") },
 	{ name = "Boss", spec = require("./Boss.spec") },
+	{ name = "Summon", spec = require("./Summon.spec") },
+	{ name = "Audio", spec = require("./Audio.spec") },
+	{ name = "VisualEffects", spec = require("./VisualEffects.spec") },
 }
 
 local t = TestKit.new()

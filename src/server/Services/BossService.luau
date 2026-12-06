@@ -10,18 +10,22 @@
 	  validated on the server with Util/BossMath (circle / cone geometry, radial directions).
 	  Radial projectiles reuse ProjectileService through EnemyService.FireProjectile.
 	- Phases: EnemyService calls onHealthChanged on every non-lethal health change (damage or the
-	  dev SetHealth); BossBrain enters each phase once and queues its summon. Summons open
-	  portals away from the players (ArenaService.PickSpawnPosition) and spawn after portalTime,
-	  limited by the boss's summon cap and EnemyService.MaxEnemies; they award no XP.
+	  dev SetHealth); BossBrain enters each phase once and queues its summon. M9: a summon
+	  places its enemies in a ring around the boss (BossMath.formationPositions: inside the
+	  arena, away from players, separated; invalid spots relocated, not clamped). Positions are
+	  fixed when the sequence starts. Clients play a lava vortex per position; the enemy spawns
+	  at the end of the buildup (the eruption) and finishes rising in `emergence` seconds.
+	  Limited by the boss's summon cap and EnemyService.MaxEnemies; summons award no XP.
 	- Death: EnemyService removes the boss once (XP once via ProgressionService, with the boss's
-	  experience multiplier); here pending summons/portals are cancelled, boss summons and enemy
+	  experience multiplier); here pending summons/vortices are cancelled, boss summons and enemy
 	  projectiles are cleared and OnDefeated callbacks run (WaveService -> victory).
 	- One active boss at a time (prototype); the data is per boss so multi-boss can follow.
 	- Clients: EnemyEvents messages (via EnemyService.Broadcast)
 	    { "B", id, attackId, x, z, dirX, dirZ, windup, recovery, novaAngle }  windup started
 	    { "X", id, attackId, x, z, dirX, dirZ, novaAngle }                     executed
 	    { "P", id, phase }                                                     phase entered
-	    { "L", id, { x1, z1, x2, z2, ... }, portalTime }                      summon portals
+	    { "L", id, { x1, z1, ... }, buildup, eruption, emergence, fade }       summon vortices
+	    { "C", id }                                                            vortices cancelled
 	  and attributes on ReplicatedStorage.BossState (HUD): Active, BossId, Name, Title, Level,
 	  Health, MaxHealth, Phase, PhaseCount, Thresholds ("0.7,0.3"), XpEligible.
 ]]
@@ -38,7 +42,6 @@ local EnemyScaling = require(ReplicatedStorage.Shared.Util.EnemyScaling)
 local WaveMath = require(ReplicatedStorage.Shared.Util.WaveMath)
 local BossBrain = require(script.Parent.Parent.Combat.BossBrain)
 local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
-local ArenaService = require(script.Parent.ArenaService)
 local CharacterService = require(script.Parent.CharacterService)
 local EnemyService = require(script.Parent.EnemyService)
 local ProjectileService = require(script.Parent.ProjectileService)
@@ -62,12 +65,15 @@ type Active = {
 	token: number,
 }
 
-type PendingPortal = {
-	at: number,
-	token: number,
+type PendingSpawn = {
+	typeId: string,
+	x: number,
+	z: number,
 	level: number,
 	xpEligible: boolean,
-	entries: { { typeId: string, x: number, z: number } },
+	emergeTime: number,
+	faceX: number,
+	faceZ: number,
 }
 
 local BossService = {}
@@ -75,7 +81,7 @@ local BossService = {}
 local rng = Random.new()
 local active: Active? = nil
 local token = 0
-local pendingPortals: { PendingPortal } = {}
+local pendingSpawns: { { at: number, token: number, entry: PendingSpawn } } = {}
 local defeatedCallbacks: { DefeatedCallback } = {}
 local stateObject: Configuration
 
@@ -206,11 +212,7 @@ local function onAttackExecuted(brain: BossBrain.Boss, attackRef: BossBrain.Atta
 end
 
 local function pendingSummonCount(): number
-	local count = 0
-	for _, portal in pendingPortals do
-		count += #portal.entries
-	end
-	return count
+	return #pendingSpawns
 end
 
 local function onSummon(brain: BossBrain.Boss, summonId: string)
@@ -230,23 +232,59 @@ local function onSummon(brain: BossBrain.Boss, summonId: string)
 		print(string.format("[BossService] %s: summon skipped (summon/enemy limit reached)", boss.def.displayName))
 		return
 	end
-	local entries = {}
-	local flat = {}
-	for index = 1, allowance do
-		local x, z = ArenaService.PickSpawnPosition() -- away from the players, inside the arena
-		table.insert(entries, { typeId = order[index], x = x, z = z })
-		table.insert(flat, x)
-		table.insert(flat, z)
-	end
-	table.insert(pendingPortals, {
-		at = os.clock() + group.portalTime,
-		token = boss.token,
-		level = boss.level,
-		xpEligible = group.experience,
-		entries = entries,
+	local formation, vortex = group.formation, group.vortex
+	local players = {}
+	EnemyService.ForEachLivingPlayer(function(_player, px, pz)
+		table.insert(players, { x = px, z = pz })
+	end)
+	local startAngle = if formation.randomOffset then rng:NextNumber() * math.pi * 2 else 0
+	-- Centre fixed at the boss's position NOW; the markers never follow the boss afterwards.
+	local cx, cz = brain.x, brain.z
+	local positions = BossMath.formationPositions(cx, cz, allowance, formation.radius, startAngle, {
+		half = ArenaConfig.Size / 2,
+		edgeMargin = formation.edgeMargin,
+		minSeparation = formation.minSeparation,
+		minPlayerDistance = formation.minPlayerDistance,
+		players = players,
 	})
-	EnemyService.Broadcast({ "L", brain.id, flat, group.portalTime })
-	print(string.format("[BossService] %s summons %s: %d of %d", boss.def.displayName, summonId, allowance, #order))
+	if #positions == 0 then
+		print(string.format("[BossService] %s: summon skipped (no valid positions)", boss.def.displayName))
+		return
+	end
+	local timeline = BossMath.summonTimeline(vortex)
+	local spawnAt = os.clock() + timeline.spawnAt
+	local flat = {}
+	for index, point in positions do
+		table.insert(pendingSpawns, {
+			at = spawnAt,
+			token = boss.token,
+			entry = {
+				typeId = order[index],
+				x = point.x,
+				z = point.z,
+				level = boss.level,
+				xpEligible = group.experience,
+				emergeTime = vortex.emergence,
+				faceX = cx - point.x,
+				faceZ = cz - point.z,
+			},
+		})
+		table.insert(flat, point.x)
+		table.insert(flat, point.z)
+	end
+	EnemyService.Broadcast({ "L", brain.id, flat, vortex.buildup, vortex.eruption, vortex.emergence, vortex.fade })
+	print(
+		string.format(
+			"[BossService] %s summons %s: %d of %d (ring r=%d around %.0f, %.0f)",
+			boss.def.displayName,
+			summonId,
+			#positions,
+			#order,
+			formation.radius,
+			cx,
+			cz
+		)
+	)
 end
 
 local context: BossBrain.Context = {
@@ -282,9 +320,12 @@ local function onBossHealthChanged(id: number, health: number, maxHealth: number
 	stateObject:SetAttribute("Phase", boss.brain.phase)
 end
 
--- Clears everything owned by boss encounters (summons, portals, enemy projectiles).
+-- Clears everything owned by boss encounters (summons, pending vortices, enemy projectiles).
 local function clearOwned()
-	table.clear(pendingPortals)
+	if #pendingSpawns > 0 then
+		EnemyService.Broadcast({ "C", 0 }) -- clients drop vortices still building up
+	end
+	table.clear(pendingSpawns)
 	EnemyService.Clear(SUMMON_TAG, "Cleared")
 	ProjectileService.ClearFaction(TargetRegistry.Factions.Enemies, "Expired")
 end
@@ -316,30 +357,19 @@ local function onEnemyRemoved(id: number, _tag: string, reason: string, _info: E
 end
 
 local function onHeartbeat()
-	if #pendingPortals == 0 then
+	if #pendingSpawns == 0 then
 		return
 	end
-	local now = os.clock()
-	local index = 1
-	while index <= #pendingPortals do
-		local portal = pendingPortals[index]
-		if now >= portal.at then
-			table.remove(pendingPortals, index)
-			local boss = active
-			if boss and boss.token == portal.token then
-				for _, entry in portal.entries do
-					EnemyService.Spawn(
-						entry.typeId,
-						entry.x,
-						entry.z,
-						SUMMON_TAG,
-						{ level = portal.level, xpEligible = portal.xpEligible }
-					)
-				end
-			end
-		else
-			index += 1
-		end
+	local boss = active
+	-- Spawns exactly at the eruption; entries of a dead/reset boss (old token) are dropped.
+	for _, entry in BossMath.takeDueSpawns(pendingSpawns, os.clock(), boss and boss.token) do
+		EnemyService.Spawn(entry.typeId, entry.x, entry.z, SUMMON_TAG, {
+			level = entry.level,
+			xpEligible = entry.xpEligible,
+			emergeTime = entry.emergeTime,
+			faceX = entry.faceX,
+			faceZ = entry.faceZ,
+		})
 	end
 end
 
@@ -489,6 +519,40 @@ function BossService.ForceSummon(): boolean
 		end
 	end
 	return false
+end
+
+--[[
+	Studio: moves the boss next to a wall (DevWallOffset studs from the wall nearest to it, or
+	`corner` = into the nearest corner) so the formation's wall handling can be checked.
+]]
+function BossService.DevMoveNearWall(corner: boolean): boolean
+	local boss = active
+	if not boss then
+		return false
+	end
+	local limit = ArenaConfig.Size / 2 - BossesConfig.DevWallOffset
+	local brain = boss.brain
+	local sx = if brain.x >= 0 then 1 else -1
+	local sz = if brain.z >= 0 then 1 else -1
+	if corner then
+		brain.x, brain.z = sx * limit, sz * limit
+	elseif math.abs(brain.x) >= math.abs(brain.z) then
+		brain.x = sx * limit
+	else
+		brain.z = sz * limit
+	end
+	return true
+end
+
+-- Studio: queues `count` summons back to back (limits still apply).
+function BossService.ForceSummons(count: number): number
+	local queued = 0
+	for _ = 1, count do
+		if BossService.ForceSummon() then
+			queued += 1
+		end
+	end
+	return queued
 end
 
 return BossService

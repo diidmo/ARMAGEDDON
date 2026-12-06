@@ -40,13 +40,10 @@ return table.freeze({
 		Numbers = bold(Enum.Font.BuilderSans),
 	}),
 
-	-- Level-up feedback (M6). Placeholder visuals. SoundId stays empty until a verified,
-	-- licensed asset exists (the controller plays nothing while it is "").
+	-- Level-up feedback (M6). The sound moved to Config/Audio (Sounds.LevelUp) in M9.
 	LevelUp = table.freeze({
 		BannerSeconds = 2.6,
 		AggregateWindow = 0.6, -- level-ups this close together share one banner
-		SoundId = "",
-		SoundVolume = 0.6,
 		BeamColor = Color3.fromRGB(255, 244, 214),
 		BeamHeight = 26,
 		BeamWidth = 3.2,

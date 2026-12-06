@@ -4,6 +4,23 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (M9)
+- Summon Legion redesign: the 6 Lesser Demons + 2 Infernal Imps appear in a radius-18 ring around the boss (random rotation, server-validated positions inside the arena, away from players, separated; wall/corner spots relocated, never stacked), fixed when the sequence starts; a lava vortex per position (buildup 0.8 s → eruption 0.2 s → emergence 0.4 s → fade 0.6 s) with the server spawn exactly at the eruption; pending summons and vortices cancelled on boss death / reset.
+- Arena polish: mixed stone materials, cobblestone border, wall spikes and glowing runes, cracked-lava bed and lava crust, magenta-crimson crystals, more contrast; client animation (lava pulse, flowing streams, bubbles, small eruptions, pulsing cracks/crystals, portal swirl, embers, ash) in `EnvironmentController`.
+- Combat and boss VFX: Holy Bolt core/trail/cast and impact flashes, Flame of Judgment impact flash and capped light, crit pop, death embers and ash, dodge afterimage streak and dust, level-up double ring and golden dust, slam rubble/embers, cleave slash arc, nova buildup rings, stronger phase III pulse, boss death eruptions.
+- Audio architecture: `Config/Audio` (all asset ids empty – none verified), `Util/AudioMath`, `AudioController` (sound groups, pooled one-shots, 3D sounds, concurrency/interval throttling, ambience, normal/boss music crossfade, victory sting).
+- Settings panel (gear button / **O**): Master 80, Music 40, Combat 80, Environment 40, UI 60 %; visual quality Low / Medium / High (cosmetic only).
+- `VfxController` (pooled particle emitters and effect lights), `Config/Effects`, `Config/Quality`, `Util/VisualQuality`.
+- Studio dev commands: Summon Legion Near Wall / In Corner / x3, Boss Phase II / III, Visual Quality Low/Medium/High, Play All Audio Hooks, Play Effects Showcase.
+- Docs: `docs/ITEMIZATION_DESIGN.md` and GAME_DESIGN Runes / T5–T0 tiers (design only, not implemented).
+- Unit tests: Summon, Audio, VisualEffects specs (177 tests total).
+
+### Changed (M9)
+- Projectile visuals, damage numbers, beam markers/strikes and vortex parts are pooled; Flame of Judgment no longer creates a light and an emitter per impact.
+- `EnemyService.Spawn` options `emergeTime` and `faceX/faceZ`; boss summon message `L` now carries vortex timings; new `C` (cancel) message.
+- Level-up sound moved from `Config/HUD` to `Config/Audio`.
+- M8 approved (33/33); M7 dodge-direction test passed.
+
 ### Added (M8)
 - The Gatekeeper, Guardian of the Infernal Gate: first boss (level 10, 2,000 HP, ×10 XP) with an original low-poly obsidian model, horns, crimson cracks and a massive axe.
 - Reusable boss framework: `Config/Bosses`, pure `BossBrain` (scheduler, windup/execute/recovery, phases once each incl. multi-threshold hits, staggered summons cancelled on death), `BossService`, `Util/BossMath`.

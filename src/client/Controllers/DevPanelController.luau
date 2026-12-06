@@ -21,6 +21,14 @@ local C = HUDConfig.Colors
 
 local DevPanelController = {}
 
+-- M9: client-local commands (DevCommands entries with client = true), registered by other
+-- controllers in their Init (e.g. SettingsController: quality presets, AudioController: test).
+local clientHandlers: { [string]: () -> () } = {}
+
+function DevPanelController.SetClientHandler(id: string, handler: () -> ())
+	clientHandlers[id] = handler
+end
+
 local function build(remote: RemoteEvent): ScreenGui
 	local gui = Instance.new("ScreenGui")
 	gui.Name = GUI_NAME
@@ -86,7 +94,16 @@ local function build(remote: RemoteEvent): ScreenGui
 		button.AutoButtonColor = true
 		button.Parent = body
 		button.Activated:Connect(function()
-			remote:FireServer(command.id)
+			if command.client then
+				local handler = clientHandlers[command.id]
+				if handler then
+					handler()
+				else
+					print("[DevPanel] no client handler for " .. command.id)
+				end
+			else
+				remote:FireServer(command.id)
+			end
 		end)
 	end
 

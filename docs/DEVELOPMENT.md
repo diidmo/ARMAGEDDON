@@ -3,11 +3,12 @@
 ## Current status
 
 - **Phase:** 1 – Core Prototype
-- **Milestone:** M8 (The Gatekeeper boss encounter, reusable boss framework) implemented, CI green, **awaiting Studio verification by the project owner**. M9 not started (requires approval).
-- **M0–M3:** approved. **M5:** approved (all 21 manual test categories passed).
-- **M7:** functionally approved (32 of 33 manual test categories passed, no problems reported). **Still unverified:** the full dodge-direction test (M7 criterion 2: WASD screen-relative directions / facing fallback) – repeated in the M8 test steps. Multiplayer M7 behaviour is untested.
-- **M6:** functionally approved. The outstanding XP-eligibility criterion (dummies and Studio stress-test enemies give no XP) **passed in the M7 test run – now verified**.
-- **M4:** functionally approved (17 Studio tests passed). Training dummies were used successfully in the M7 XP-eligibility test. **Still unverified:** multiplayer / late join and quantitative performance benchmarks (M4 criteria 17–18 below). The arena was too dark → small lighting fix in M5; further polish is in the ROADMAP visual-polish backlog.
+- **Milestone:** M9 (Summon Legion redesign, arena polish, combat and boss VFX, audio architecture, visual quality presets, Runes design documentation) implemented, CI green, **awaiting Studio verification by the project owner**. M10 not started (requires approval).
+- **M8:** **approved** – all 33 manual playtest categories passed. Owner change request at approval: replace the corner/portal summon locations with a circular formation around the boss with lava vortices (done in M9).
+- **M7:** **approved** – the outstanding full dodge-direction test (criterion 2) **passed in the M8 test run – now verified**.
+- **M0–M3, M5:** approved. **M6:** approved (XP eligibility verified in the M7 run).
+- **M4:** functionally approved. Training dummies verified in the M7 run.
+- **Still unverified (all milestones):** multiplayer behaviour, late join, and quantitative performance benchmarks (M4 criteria 17–18; full measurements are M10). M9 audio playback is unverified as well – no audio asset ids are assigned yet (see "Audio assets required").
 
 ## Completed work
 
@@ -93,6 +94,20 @@ All boss numbers are **[Preliminary]** prototype values (see BALANCE.md).
 - **Server:** `BossService` (registers the "Boss" brain with EnemyService, executes attacks once on the server, radial projectiles through ProjectileService, phases from health changes, summon portals and spawns with limits, boss HUD state, cleanup on death/reset, dev hooks), `EnemyService` (custom brains, experience multiplier, health-changed callback, `SetHealth`, `FireProjectile`, `Broadcast`, `ForEachLivingPlayer`, relative-level scaling), `WaveService` (wave 10 → BossIntro → Boss → Victory, reset rules, Start/Reset boss encounter), `ProgressionService` (multiplier), `DevService` boss commands.
 - **Client:** Gatekeeper model and boss attack poses in `EnemyController`; `BossController` (red circle/cone/nova-lane telegraphs, slam shockwave + debris, cleave flash, nova burst, phase pulse + "PHASE II/III" notice, summon portals, top-centre boss bar with phase markers and smooth health); `EncounterController` boss introduction and victory banners.
 
+### M9 – Summon redesign, VFX, audio and visual quality (2026-12-06)
+
+All new numbers (formation, vortex timings, volumes, effect sizes, quality presets) are **[Preliminary]**.
+- **Summon Legion redesign:** the Legion (6 Lesser Demons + 2 Infernal Imps) now appears in a **circle of radius 18 around the boss** (configurable, random rotation per summon), centred on the boss when the sequence starts; positions are fixed afterwards and computed by the server (`Util/BossMath.formationPositions`: inside the arena with a 6-stud edge margin, at least 6 studs from living players, at least 4 studs apart; invalid spots are relocated to the nearest valid candidate – other ring radii / nearby angles, then a wider spiral search – never clamped onto one edge point). Clients play a **lava vortex** per position (molten circle opens and swirls 0.8 s → eruption 0.2 s → demon rises 0.4 s → glow and embers fade 0.6 s). The enemy is spawned by the server **exactly at the eruption** (end of the buildup, `BossMath.summonTimeline`) with a new `EnemyService` `emergeTime` option so it finishes rising in 0.4 s; summons face the boss. Pending summons carry the boss token (`BossMath.takeDueSpawns`) and are dropped on boss death / reset; clients get a cancel message and clear vortices. Corner/portal spawning is removed for the Legion only (normal waves unchanged). XP ineligibility, the 24-summon cap, the global enemy cap and cleanup are unchanged.
+- **Arena polish (static, server):** mixed floor materials (Slate / Basalt / Cobblestone), cobblestone border, wall spikes, glowing wall runes, cracked-lava bed under the moat, lava crust plates, crystals shifted to magenta-crimson (red stays reserved for attack telegraphs), contrast 0.12 → 0.16. Dimensions, spawns, collisions and the combat space are unchanged.
+- **Arena animation (client, `EnvironmentController`):** pulsing lava, bright streams flowing along the moat, bubbles and small eruptions, pulsing cracks / runes / summoning circle, pulsing crystals and their existing lights, portal shimmer with a rotating swirl and floor glyph, ambient embers over the moat and slow ash over the arena. One throttled loop (20 Hz), no extra lights, no fluid simulation.
+- **Combat VFX:** pooled projectile visuals and damage numbers; Holy Bolt white-hot core, golden glow/trail, holy sparks, cast and impact flashes (imp fireballs keep the orange-red fire style + embers); Flame of Judgment impact flash, capped lower-brightness light, pooled spark bursts (max 6 per frame), shockwave still at the exact splash radius; crit numbers pop; demon deaths add embers and ash; dodge afterimage streak (1–3) + dust bursts; level-up double ring + golden dust.
+- **Boss VFX:** slam shockwave + rocks + rubble + embers + flash; cleave axe-slash arc sweeping in the attack direction; nova buildup rings contracting into the boss (lanes/gaps stay visible); phase pulse with a much stronger phase III pulse ("PHASE III — THE GATE BURNS", no invulnerability); boss death collapse eruptions, shockwave, scorch and fading embers (cosmetic; victory is the server state and never waits for it).
+- **Audio architecture (`Config/Audio`, `Util/AudioMath`, `AudioController`):** SoundGroups per category (Combat, Environment, UI, Music) with Master 80 / Music 40 / Combat 80 / Environment 40 / UI 60 %; pooled one-shots (24), positional 3D sounds, per-sound concurrency and minimum-interval limits (AoE throttling), ambience loops (lava, portals), normal/boss music with a 2 s crossfade on the encounter state, victory sting, player damage/death hooks, UI click. **All asset ids are empty** (none verified) → the game is silent until ids are filled in; empty ids are skipped without errors.
+- **Settings panel (`SettingsController`):** gear button (top-right) or **O**; volume −/+ per category (10 % steps) and visual quality Low / Medium / High. Session-local (resets on rejoin).
+- **Visual quality (`Config/Quality`, `Util/VisualQuality`, `VfxController`):** cosmetic only – particle counts, trails, afterimages, projectile lights, effect-light cap, environment animation, ambient particles, crit pop size. Telegraphs, FoJ markers, projectiles and other warnings are identical at every level; essential bursts never drop to zero.
+- **Dev panel:** Summon Legion Near Wall / In Corner / x3, Boss Phase II (69%) / Phase III (29%), Visual Quality Low/Medium/High, Play All Audio Hooks, Play Effects Showcase (client-local commands never reach the server). Existing commands unchanged.
+- **Documentation only:** Runes and the T5–T0 item tier system in `GAME_DESIGN.md` and the new `ITEMIZATION_DESIGN.md` (Phase 2+ design, nothing implemented).
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -114,7 +129,11 @@ All boss numbers are **[Preliminary]** prototype values (see BALANCE.md).
 | 2026-12-05 | M7: StyLua, Selene, Lune (+ Dodge, MovementValidation, RangedEnemy specs), `rojo build` | GitHub Actions CI | **Passed** – 133 tests (108 previous + 25 new), 0 lint errors/warnings, place builds (first run: formatting only) |
 | 2026-12-05 | M7 dodge, imps, mixed waves in Studio | Owner | **32 of 33 categories passed – functionally approved**, no problems reported. M6 XP eligibility (dummies, stress-test enemies) passed → verified. **Not fully tested:** dodge direction. |
 | 2026-12-06 | M8: StyLua, Selene, Lune (+ Boss spec), `rojo build` | GitHub Actions CI | **Passed** – 150 tests (133 previous + 17 new), 0 lint errors/warnings, place builds (first run: formatting and one Selene argument-count error, fixed) |
-| 2026-12-06 | M8 boss encounter in Studio | Owner | **Pending** |
+| 2026-12-06 | M8 boss encounter in Studio | Owner | **Passed – all 33 categories. Approved.** Change request: circular summon formation with lava vortices (M9). |
+| 2026-12-06 | M7 outstanding dodge-direction test (repeated in the M8 run) | Owner | **Passed** – M7 criterion 2 verified |
+| 2026-12-06 | M9: StyLua, Selene, Lune (+ Summon, Audio, VisualEffects specs), `rojo build` | GitHub Actions CI | **Passed** – 177 tests (150 previous + 27 new), 0 lint errors/warnings, place builds (first run: formatting and one Selene `manual_table_clone` warning, fixed; tests and build passed on the first run) |
+| 2026-12-06 | M9 in Studio | Owner | **Pending** |
+| – | Audio playback | – | **Not verified** – no audio asset ids assigned |
 
 ## Known issues
 
@@ -152,7 +171,7 @@ All boss numbers are **[Preliminary]** prototype values (see BALANCE.md).
 - M6: high test waves are effectively unkillable with current skills (monster health ×1.10 per level: level 50 ≈ 4,270 HP, level 150 ≈ 59 million HP, capped at 1,000,000,000). Test waves are for checking scaling and XP values, not balance. Wave 150 also keeps the normal count rule (750 enemies, max 60 active).
 - M6: Strength (physical attack damage) and Dexterity (attack speed) show their totals in the panel but no current Archangel skill uses them (both skills are Holy spells) – correct per the design.
 - M6: skill points are stored and shown but cannot be spent yet (no skill tree).
-- M6: the level-up sound hook plays nothing (no verified audio asset; `Config/HUD.LevelUp.SoundId = ""`).
+- M6: the level-up sound plays nothing until `Config/Audio.Sounds.LevelUp.id` is set (moved from `Config/HUD` in M9).
 - M6: dev "Set Level" commands reset allocated attributes (keeps earned = allocated + unspent exact) and do not show the level-up banner when lowering the level.
 - M6: the client also receives the enemy level in spawn messages but does not display it per enemy yet (the encounter panel shows the wave's monster level).
 - M7: movement validation is a **foundation**, not an anti-cheat. It is tuned to avoid false positives: it allows 1.5× walk speed, absorbs 0.75 s lag bursts and only corrects clearly impossible movement (debt beyond 9 studs). Small speed boosts (< 1.5×), vertical movement (flying, the floor is flat and jumping is disabled), noclip through thin walls shorter than the 3-stud tunnel check, and exploits by a modified client that also fakes its network timing are **not** caught. Full hardening is M10.
@@ -161,7 +180,7 @@ All boss numbers are **[Preliminary]** prototype values (see BALANCE.md).
 - M7: imps aim at the player's position at the end of the wind-up (no leading). Projectiles fly straight, no homing; they hit any living player in their path (not only the target).
 - M7: imp projectiles hit at the player's centre with a 1.2-stud body radius on the horizontal plane (flat arena); visual and server hit can differ by a fraction of a stud at the edge.
 - M7: imps can shoot over/through other demons (no line-of-sight check against enemies); arena walls stop projectiles.
-- M7: no dodge or imp sounds yet (audio is M9). No i-frames by design; future modifiers (distance, recovery, charges, duration) exist only as resolver hooks.
+- M7: dodge and imp sound hooks exist since M9 but play nothing until asset ids are set. No i-frames by design; future modifiers (distance, recovery, charges, duration) exist only as resolver hooks.
 - M7: the dodge HUD indicator shows charges only when more than one charge exists (currently never).
 - M7: multiplayer behaviour (other players' dodge visuals, imps choosing between players) has not been tested yet.
 - M8: the boss scales relative to its authored level 10; spawning it below level 10 does not reduce its stats (no down-scaling yet). The arena boss always uses level 10, even after a Studio test wave such as Test Wave 50.
@@ -173,8 +192,83 @@ All boss numbers are **[Preliminary]** prototype values (see BALANCE.md).
 - M8: after Victory the encounter stays completed until Restart Encounter / Reset Boss Encounter, or until every player has died (normal reset rule → back to the start wave).
 - M8: Set Boss HP above the current value heals the boss but never undoes a phase (phases only move forward).
 - M8: one boss at a time (prototype). Multiplayer boss fights, late join during a boss fight (the joining client receives the boss through the normal enemy sync and the HUD through attributes) and boss performance are not tested.
-- M8: no boss sounds or music yet (M9). Boss model and effects are placeholder low-poly parts.
+- M8: boss sound and music hooks exist since M9 but play nothing until asset ids are set. The boss model is placeholder low-poly parts.
+- M9: **audio is silent**: every id in `Config/Audio` is empty because no asset could be verified (availability and permissions). The architecture, settings and hooks are in place; playback has **not** been tested. See "Audio assets required".
+- M9: summon formation positions avoid the arena edge, living players and each other; there are no in-arena obstacles yet, so the optional `isBlocked` world check is not used by the server (unit-tested only). Positions are chosen once – a player who walks onto a vortex afterwards is not pushed away (the eruption deals no damage).
+- M9: if the Legion cannot fit (for example the summon cap is reached), fewer vortices appear; positions that cannot be placed at all are skipped rather than stacked.
+- M9: "Summon Legion Near Wall / In Corner" teleports the boss on the server (dev only); the boss model glides to the new place over the interpolation delay.
+- M9: lava streams, bubbles, embers and ash are client-only and start about one second after the arena loads. Changing the quality preset rebuilds the streams at once.
+- M9: particle effects use only the engine-bundled particle textures (sparkles, fire, smoke); the look is still placeholder-level compared with authored art.
+- M9: settings are session-local (no DataStore in Phase 1) and reset on rejoin.
+- M9: the pooled one-shot limit is 24 simultaneous sounds; further requests are skipped (by design, to bound cost).
+- M9: no FPS or memory measurements were taken for the new effects; Low/Medium/High only reduce cosmetic work, the actual performance gain is unmeasured.
 - Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
+
+## M9 acceptance criteria
+
+1. Summoned enemies appear in a circular formation around the boss (radius 18).
+2. Each Legion summons 6 Lesser Demons and 2 Infernal Imps.
+3. Summon positions near walls and corners are valid (inside the arena, separated, not stacked).
+4. Summon positions stay fixed after the summon sequence begins (they do not follow the boss).
+5. Lava vortices are clearly visible.
+6. The fire eruption is synchronised with the enemy spawn.
+7. Pending summons and vortices are cleaned up on boss death or encounter reset.
+8. Summoned enemies remain XP-ineligible.
+9. The lava is animated (pulse, flowing streams, bubbles, small eruptions).
+10. The arena environment is visually improved (materials, border, spikes, runes, portals, crystals, embers, ash).
+11. Visibility remains good (not too dark; red is reserved for telegraphs).
+12. Holy Bolt has improved visuals (core, trail, cast and impact flash) and is distinct from fireballs.
+13. Flame of Judgment has improved visuals (beam, impact flash, golden shockwave at the exact splash radius).
+14. Multiple simultaneous beams remain readable (FoJ +5 Targets preset).
+15. Enemy hit and death effects are improved (hit flash, embers, ash).
+16. Dodge effects are improved (afterimage streak, dust, trail) with unchanged rules.
+17. Boss attacks have improved readability and impact (slam, cleave slash arc, nova buildup, phase pulse).
+18. Boss death and victory effects work; victory is processed once and is not delayed.
+19. The audio architecture and settings work (panel opens with the gear button or O; volumes change; no errors with empty ids).
+20. Available audio assets play correctly (**cannot be verified until asset ids are assigned**).
+21. Missing audio assets are documented (see below).
+22. Visual quality settings work (Low / Medium / High).
+23. Essential warnings remain readable at every quality level.
+24. No persistent effects remain after resets (boss reset, encounter restart, respawn, quality changes).
+25. Previously approved systems remain functional.
+26. No red script errors.
+27. All automated checks pass.
+28. Phase 2 itemization and rune design documentation is present (`GAME_DESIGN.md`, `ITEMIZATION_DESIGN.md`).
+
+## Audio assets required
+
+Every entry below has an empty `id` in `src/shared/Config/Audio.luau`. To add a sound, pick or upload an audio asset you have permission to use and set `id = "rbxassetid://<number>"`; nothing else changes. Until then the hook is silent (no error).
+
+| Key | Category | Plays when | Positional |
+|---|---|---|---|
+| HolyBoltCast | Combat | Holy Bolt cast (own cast 2D, others 3D) | yes |
+| HolyBoltImpact | Combat | Holy Bolt impact | yes |
+| FoJBuildup | Combat | Flame of Judgment marker appears (per target, throttled) | yes |
+| FoJImpact | Combat | Flame of Judgment beam impact (throttled) | yes |
+| CriticalHit | Combat | non-splash critical hit | no |
+| PlayerDamaged | Combat | local player loses health | no |
+| PlayerDeath | Combat | local player dies | no |
+| Dodge | Combat | dodge | yes |
+| LevelUp | UI | level-up | no (own) / yes (others) |
+| DemonAttack | Combat | Lesser Demon melee wind-up | yes |
+| DemonDeath | Combat | normal enemy killed | yes |
+| ImpFireballCast | Combat | Infernal Imp fireball launched | yes |
+| EnemyProjectileImpact | Combat | enemy projectile impact | yes |
+| BossIntro | Combat | boss introduction starts | no |
+| BossSlam | Combat | Infernal Slam impact | yes |
+| BossCleave | Combat | Crescent Cleave | yes |
+| BossNova | Combat | Infernal Nova burst | yes |
+| SummonVortex | Combat | lava vortex opens (per vortex, throttled) | yes |
+| SummonEruption | Combat | vortex eruption (per vortex, throttled) | yes |
+| PhaseTransition | Combat | boss enters a new phase | no |
+| BossDeath | Combat | boss killed | yes |
+| Victory | Music | Victory state | no |
+| UIClick | UI | settings buttons | no |
+| UIOpen | UI | reserved (not hooked yet) | no |
+| Ambient.Lava | Environment | loop, whole session | no |
+| Ambient.Portals | Environment | loop, whole session | no |
+| Music.Normal | Music | loop outside the boss fight | no |
+| Music.Boss | Music | loop during BossIntro / Boss (2 s crossfade) | no |
 
 ## M8 acceptance criteria
 

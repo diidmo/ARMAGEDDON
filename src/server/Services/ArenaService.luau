@@ -7,7 +7,12 @@
 	summoning circle (player spawn), low walls, a lava moat, glowing infernal crystals, four
 	demonic portals (enemy spawn points) and crimson atmospheric lighting.
 
-	Original low-poly placeholder geometry made of plain Parts; final art replaces it in M9.
+	Original low-poly geometry made of plain Parts and built-in materials. M9 polish: mixed
+	stone materials, a stone border, wall spikes and glowing wall runes, lava crust and a
+	cracked-lava bed in the moat, magenta-crimson crystals (red is reserved for telegraphs) and
+	a little more contrast. Animation (flowing lava, bubbles, pulsing crystals, portal swirl,
+	embers, ash) is client-side in EnvironmentController; it finds parts by the names used
+	here. Dimensions, spawns and collisions are unchanged.
 	Decoration is CanCollide = false so it never blocks movement or projectiles; the floor,
 	walls and pillars are solid.
 ]]
@@ -103,14 +108,34 @@ local function buildFloor(random: Random)
 	for ix = 0, tiles - 1 do
 		for iz = 0, tiles - 1 do
 			local base = if (ix + iz) % 2 == 0 then rgb(colors.Floor) else rgb(colors.FloorAlt)
+			-- M9: a mix of stone materials (same size/height/collision as before).
+			local roll = random:NextNumber()
 			part({
 				name = "FloorTile",
 				size = Vector3.new(tile, thickness, tile),
 				cframe = CFrame.new(start + ix * tile, y - thickness / 2, start + iz * tile),
 				color = vary(base, random, 0.06),
-				material = Enum.Material.Slate,
+				material = if roll < 0.6
+					then Enum.Material.Slate
+					elseif roll < 0.85 then Enum.Material.Basalt
+					else Enum.Material.Cobblestone,
 			})
 		end
+	end
+
+	-- M9: worn stone border along the walls (flush decoration, no collision).
+	local borderWidth = 3
+	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
+		local alongX = side[1] == 0
+		local offset = size / 2 - borderWidth / 2
+		part({
+			name = "FloorBorder",
+			size = if alongX then Vector3.new(size, 0.06, borderWidth) else Vector3.new(borderWidth, 0.06, size),
+			cframe = CFrame.new(side[1] * offset, y + 0.03, side[2] * offset),
+			color = rgb(colors.Border),
+			material = Enum.Material.Cobblestone,
+			collide = false,
+		})
 	end
 
 	-- Summoning circle in the centre (player spawn): dark disc, glowing rim, rune spokes.
@@ -182,6 +207,40 @@ local function buildWalls()
 			material = Enum.Material.Basalt,
 			collide = false,
 		})
+		-- M9: spikes along the top of the wall and glowing rune plates on the inner face.
+		local spacing = ArenaConfig.WallSpikeSpacing
+		local count = math.floor(size / spacing)
+		for i = 0, count do
+			local along = -size / 2 + i * spacing
+			local position = center
+				+ Vector3.new(if alongX then along else 0, height / 2 + 1.4, if alongX then 0 else along)
+			part({
+				name = "WallSpike",
+				size = Vector3.new(0.8, 2.2, 0.8),
+				cframe = CFrame.new(position) * CFrame.Angles(0, math.rad(45), 0),
+				color = rgb(colors.Spike),
+				material = Enum.Material.Basalt,
+				collide = false,
+			})
+		end
+		local runeSpacing = ArenaConfig.WallRuneSpacing
+		local inward = Vector3.new(-side[1], 0, -side[2])
+		for i = 1, math.floor(size / runeSpacing) - 1 do
+			local along = -size / 2 + i * runeSpacing
+			local face = center + inward * (thickness / 2 + 0.06)
+			local position = face
+				+ Vector3.new(if alongX then along else 0, -height / 2 + 2.6, if alongX then 0 else along)
+			part({
+				name = "WallRune",
+				size = Vector3.new(if alongX then 1.6 else 0.1, 1.6, if alongX then 0.1 else 1.6),
+				cframe = CFrame.new(position)
+					* CFrame.Angles(if alongX then 0 else math.rad(45), 0, if alongX then math.rad(45) else 0),
+				color = rgb(colors.Rune),
+				material = Enum.Material.Neon,
+				collide = false,
+				transparency = 0.3,
+			})
+		end
 	end
 
 	-- Corner pillars topped with crystals.
@@ -221,11 +280,45 @@ local function buildWalls()
 			material = Enum.Material.Neon,
 			collide = false,
 		})
+		-- M9: cracked molten bed under a translucent glow layer gives the lava depth.
+		part({
+			name = "LavaBed",
+			size = if alongX then Vector3.new(moatLength, 1, lavaWidth) else Vector3.new(lavaWidth, 1, moatLength),
+			cframe = CFrame.new(side[1] * moatOffset, y - 3.2, side[2] * moatOffset),
+			color = rgb(colors.Lava),
+			material = Enum.Material.CrackedLava,
+			collide = false,
+		})
 		part({
 			name = "Rim",
 			size = if alongX then Vector3.new(rimLength, 6, 20) else Vector3.new(20, 6, rimLength),
 			cframe = CFrame.new(side[1] * rimOffset, y - 3, side[2] * rimOffset),
 			color = rgb(colors.Wall),
+			material = Enum.Material.Basalt,
+			collide = false,
+		})
+	end
+	-- M9: dark crust plates drifting on the lava (static; the glow pulses around them).
+	local crustRandom = Random.new(LAYOUT_SEED + 1)
+	for _ = 1, ArenaConfig.LavaCrustPieces do
+		local side = crustRandom:NextInteger(1, 4)
+		local along = crustRandom:NextNumber(-moatLength / 2 + 4, moatLength / 2 - 4)
+		local across = crustRandom:NextNumber(-lavaWidth / 2 + 2, lavaWidth / 2 - 2)
+		local x, z
+		if side == 1 then
+			x, z = along, -moatOffset + across
+		elseif side == 2 then
+			x, z = along, moatOffset + across
+		elseif side == 3 then
+			x, z = -moatOffset + across, along
+		else
+			x, z = moatOffset + across, along
+		end
+		part({
+			name = "LavaCrust",
+			size = Vector3.new(crustRandom:NextNumber(2, 5), 0.4, crustRandom:NextNumber(1.5, 4)),
+			cframe = CFrame.new(x, y - 1.95, z) * CFrame.Angles(0, crustRandom:NextNumber(0, math.pi), 0),
+			color = rgb(colors.LavaCrust),
 			material = Enum.Material.Basalt,
 			collide = false,
 		})
@@ -433,7 +526,7 @@ local function applyLighting()
 
 	local grading = Instance.new("ColorCorrectionEffect")
 	grading.TintColor = rgb(settings.ColorTint)
-	grading.Contrast = 0.12
+	grading.Contrast = ArenaConfig.Contrast
 	grading.Saturation = 0.05
 	grading.Parent = Lighting
 end

@@ -6,7 +6,9 @@
 	reward are already one event). For ANY player: a white-gold light beam and an expanding
 	golden ring at their character. For the local player: a "LEVEL UP" banner; events within
 	Config/HUD.LevelUp.AggregateWindow of an open banner merge into it (e.g. "+3 levels").
-	Sound hook: plays Config/HUD.LevelUp.SoundId only if one is configured (empty for now).
+	M9: two staggered golden rings, rising golden dust (VfxController, quality-scaled), the
+	light from the capped effect-light pool, and the LevelUp sound through AudioController
+	(Config/Audio; empty id = silent). Banner aggregation is unchanged.
 ]]
 
 local Players = game:GetService("Players")
@@ -16,6 +18,9 @@ local TweenService = game:GetService("TweenService")
 local ExperienceConfig = require(ReplicatedStorage.Shared.Config.Experience)
 local HUDConfig = require(ReplicatedStorage.Shared.Config.HUD)
 local Net = require(ReplicatedStorage.Shared.Net)
+local EffectsConfig = require(ReplicatedStorage.Shared.Config.Effects)
+local AudioController = require(script.Parent.AudioController)
+local VfxController = require(script.Parent.VfxController)
 
 local GUI_NAME = "ArmageddonLevelUp"
 local CFG = HUDConfig.LevelUp
@@ -50,7 +55,7 @@ local function neonPart(name: string, color: Color3, size: Vector3, cframe: CFra
 	return part
 end
 
-local function playEffect(character: Model)
+local function playEffect(character: Model, isLocal: boolean)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
 		return
@@ -73,42 +78,43 @@ local function playEffect(character: Model)
 		Size = Vector3.new(CFG.BeamHeight, CFG.BeamWidth * 0.2, CFG.BeamWidth * 0.2),
 	}):Play()
 
-	-- Flat golden ring expanding on the ground.
-	local ring = neonPart(
-		"LevelUpRing",
-		CFG.RingColor,
-		Vector3.new(0.2, CFG.RingStartDiameter, CFG.RingStartDiameter),
-		CFrame.new(ground + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	)
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Transparency = 0.1
-	TweenService:Create(ring, info, {
-		Transparency = 1,
-		Size = Vector3.new(0.2, CFG.RingEndDiameter, CFG.RingEndDiameter),
-	}):Play()
-
-	local light = Instance.new("PointLight")
-	light.Color = CFG.BeamColor
-	light.Range = 18
-	light.Brightness = 3
-	light.Parent = beam
-	TweenService:Create(light, info, { Brightness = 0 }):Play()
-
-	task.delay(seconds + 0.1, function()
-		beam:Destroy()
-		ring:Destroy()
-	end)
-
-	if CFG.SoundId ~= "" then
-		local sound = Instance.new("Sound")
-		sound.SoundId = CFG.SoundId
-		sound.Volume = CFG.SoundVolume
-		sound.Parent = root
-		sound.Ended:Once(function()
-			sound:Destroy()
+	-- Flat golden rings expanding on the ground, one after the other.
+	local rings: { BasePart } = {}
+	for i = 1, EffectsConfig.LevelUp.rings do
+		local ring = neonPart(
+			"LevelUpRing",
+			CFG.RingColor,
+			Vector3.new(0.2, CFG.RingStartDiameter, CFG.RingStartDiameter),
+			CFrame.new(ground + Vector3.new(0, 0.15 + i * 0.02, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		)
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Transparency = 1
+		table.insert(rings, ring)
+		task.delay((i - 1) * 0.18, function()
+			if ring.Parent then
+				ring.Transparency = 0.1
+				TweenService:Create(ring, info, {
+					Transparency = 1,
+					Size = Vector3.new(
+						0.2,
+						CFG.RingEndDiameter * (1 + (i - 1) * 0.35),
+						CFG.RingEndDiameter * (1 + (i - 1) * 0.35)
+					),
+				}):Play()
+			end
 		end)
-		sound:Play()
 	end
+
+	VfxController.Flash(ground + Vector3.new(0, 4, 0), CFG.BeamColor, 3, 18, seconds)
+	VfxController.Emit("GoldenDust", ground + Vector3.new(0, 0.5, 0), EffectsConfig.LevelUp.dust)
+	AudioController.Play("LevelUp", if isLocal then nil else root.Position)
+
+	task.delay(seconds + 0.5, function()
+		beam:Destroy()
+		for _, ring in rings do
+			ring:Destroy()
+		end
+	end)
 end
 
 local function showBanner(newLevel: number, levelsGained: number)
@@ -216,7 +222,7 @@ function LevelUpController.Start()
 		end
 		local source = Players:GetPlayerByUserId(userId)
 		if source and source.Character then
-			playEffect(source.Character)
+			playEffect(source.Character, source == player)
 		end
 		if source == player then
 			showBanner(newLevel, levelsGained)

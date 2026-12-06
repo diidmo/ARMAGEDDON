@@ -1,0 +1,131 @@
+--!strict
+-- M9 audio: config validity, volume math, concurrency limits, crossfade.
+local Audio = require("../src/shared/Config/Audio")
+local AudioMath = require("../src/shared/Util/AudioMath")
+
+return function(t)
+	local expectEqual, expectTrue = t.expectEqual, t.expectTrue
+
+	t:test("default volumes: Master 80, Music 40, Combat 80, Environment 40, UI 60", function()
+		local v = Audio.DefaultVolumes
+		expectEqual(v.Master, 80)
+		expectEqual(v.Music, 40)
+		expectEqual(v.Combat, 80)
+		expectEqual(v.Environment, 40)
+		expectEqual(v.UI, 60)
+	end)
+
+	t:test("every sound entry is valid; ids are empty or rbxassetid:// (none invented)", function()
+		local categories = {}
+		for _, c in Audio.Categories do
+			categories[c] = true
+			expectTrue(Audio.DefaultVolumes[c] ~= nil, "category has a default volume")
+		end
+		local function validId(id: string): boolean
+			return id == "" or string.match(id, "^rbxassetid://%d+$") ~= nil
+		end
+		for key, e in Audio.Sounds do
+			expectTrue(categories[e.category] == true, key .. " category")
+			expectTrue(e.volume >= 0 and e.volume <= 1, key .. " volume")
+			expectTrue(e.maxConcurrent >= 1, key .. " maxConcurrent")
+			expectTrue(e.minInterval >= 0 and e.duration > 0, key .. " timing")
+			expectTrue(e.pitchVariance >= 0 and e.pitchVariance < 0.5, key .. " pitch")
+			expectTrue(validId(e.id), key .. " id")
+		end
+		for _, group in { Audio.Ambient, Audio.Music } do
+			for key, e in group do
+				expectTrue(categories[e.category] == true and validId(e.id), key)
+			end
+		end
+	end)
+
+	t:test("all required hooks exist", function()
+		for _, key in
+			{
+				"HolyBoltCast",
+				"HolyBoltImpact",
+				"FoJBuildup",
+				"FoJImpact",
+				"CriticalHit",
+				"PlayerDamaged",
+				"PlayerDeath",
+				"Dodge",
+				"LevelUp",
+				"DemonAttack",
+				"DemonDeath",
+				"ImpFireballCast",
+				"EnemyProjectileImpact",
+				"BossIntro",
+				"BossSlam",
+				"BossCleave",
+				"BossNova",
+				"SummonVortex",
+				"SummonEruption",
+				"PhaseTransition",
+				"BossDeath",
+				"Victory",
+				"UIClick",
+			}
+		do
+			expectTrue(Audio.Sounds[key] ~= nil, key)
+		end
+		expectTrue(Audio.Ambient.Lava ~= nil and Audio.Ambient.Portals ~= nil)
+		expectTrue(Audio.Music.Normal ~= nil and Audio.Music.Boss ~= nil)
+	end)
+
+	t:test("volume math: master x category x base, clamped", function()
+		expectTrue(math.abs(AudioMath.effectiveVolume(80, 80, 0.5) - 0.32) < 1e-9)
+		expectEqual(AudioMath.effectiveVolume(0, 100, 1), 0)
+		expectEqual(AudioMath.effectiveVolume(100, 100, 1), 1)
+		expectEqual(AudioMath.effectiveVolume(150, 120, 2), 1, "clamped to 1")
+		expectEqual(AudioMath.effectiveVolume(-20, 50, 1), 0)
+		expectEqual(AudioMath.effectiveVolume(0 / 0, 50, 1), 0, "NaN safe")
+		expectEqual(AudioMath.clampPercent(42.6), 43)
+		expectEqual(AudioMath.step(95, 10), 100)
+		expectEqual(AudioMath.step(5, -10), 0)
+	end)
+
+	t:test("concurrency: at most maxConcurrent at once, freed when finished", function()
+		local limiter = AudioMath.newLimiter()
+		expectTrue(AudioMath.tryPlay(limiter, "Hit", 0, 1, 2, 0))
+		expectTrue(AudioMath.tryPlay(limiter, "Hit", 0, 1, 2, 0))
+		expectEqual(AudioMath.tryPlay(limiter, "Hit", 0, 1, 2, 0), false, "third is throttled")
+		expectEqual(AudioMath.tryPlay(limiter, "Hit", 0.5, 1, 2, 0), false)
+		expectTrue(AudioMath.tryPlay(limiter, "Hit", 1, 1, 2, 0), "slot freed after duration")
+		expectTrue(AudioMath.tryPlay(limiter, "Other", 0, 1, 2, 0), "keys are independent")
+	end)
+
+	t:test("AoE throttling: 30 impacts in one frame play at most maxConcurrent", function()
+		local limiter = AudioMath.newLimiter()
+		local e = Audio.Sounds.FoJImpact
+		local played = 0
+		for _ = 1, 30 do
+			if AudioMath.tryPlay(limiter, "FoJImpact", 10, e.duration, e.maxConcurrent, e.minInterval) then
+				played += 1
+			end
+		end
+		expectEqual(played, 1, "minInterval allows one per frame")
+		expectTrue(played <= e.maxConcurrent)
+	end)
+
+	t:test("minimum interval between starts", function()
+		local limiter = AudioMath.newLimiter()
+		expectTrue(AudioMath.tryPlay(limiter, "K", 0, 0.1, 10, 0.25))
+		expectEqual(AudioMath.tryPlay(limiter, "K", 0.2, 0.1, 10, 0.25), false)
+		expectTrue(AudioMath.tryPlay(limiter, "K", 0.25, 0.1, 10, 0.25))
+	end)
+
+	t:test("crossfade weights", function()
+		local a, b = AudioMath.crossfade(0, 2)
+		expectEqual(a, 1)
+		expectEqual(b, 0)
+		a, b = AudioMath.crossfade(1, 2)
+		expectEqual(a, 0.5)
+		expectEqual(b, 0.5)
+		a, b = AudioMath.crossfade(5, 2)
+		expectEqual(a, 0)
+		expectEqual(b, 1)
+		a, b = AudioMath.crossfade(1, 0)
+		expectEqual(b, 1)
+	end)
+end

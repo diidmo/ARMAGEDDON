@@ -11,13 +11,17 @@ local Controllers = script:WaitForChild("Controllers")
 
 local CONTROLLER_ORDER: { string } = {
 	"InputController",
+	"SettingsController", -- M9: volumes + visual quality panel (gear button / O)
+	"AudioController", -- M9: sound groups, pooled one-shots, ambience, music
+	"VfxController", -- M9: pooled particle bursts and effect lights
+	"EnvironmentController", -- M9: animated lava, portals, crystals, embers
 	"CameraController",
 	"MovementController",
 	"AimController",
 	"HUDController",
 	"EffectsController",
 	"EnemyController",
-	"BossController", -- M8: boss telegraphs, impacts, portals, boss HUD
+	"BossController", -- M8/M9: boss telegraphs, impacts, summon vortices, boss HUD
 	"BeamController",
 	"EncounterController",
 	"SkillController",

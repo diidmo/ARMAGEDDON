@@ -100,6 +100,12 @@ export type SpawnOptions = {
 	experienceMultiplier: number?,
 	onHealthChanged: ((number, number, number) -> ())?,
 	createBrain: ((id: number, x: number, z: number, yaw: number) -> any)?,
+	-- M9: rise from the ground in this many seconds instead of def.spawnTime (boss summons
+	-- emerging from a lava vortex). Normal brains only; the spawning state is otherwise unchanged.
+	emergeTime: number?,
+	-- M9: initial facing as a direction (default: towards the arena centre).
+	faceX: number?,
+	faceZ: number?,
 }
 
 -- Custom brain step: (brain, dt, findTarget(x, z) -> (found, x, z), clamp(x, z) -> (x, z)).
@@ -480,12 +486,19 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string, o
 	x, z = clamp(x, z)
 	local id = TargetRegistry.allocateId()
 	-- Face the arena centre while rising from the ground.
-	local yaw = EnemyBrain.yawFromDirection(-x, -z)
+	local yaw = if options
+			and options.faceX
+			and options.faceZ
+		then EnemyBrain.yawFromDirection(options.faceX, options.faceZ)
+		else EnemyBrain.yawFromDirection(-x, -z)
 	local brain: EnemyBrain.Enemy = if custom
 			and options
 			and options.createBrain
 		then options.createBrain(id, x, z, yaw)
 		else EnemyBrain.new(id, def, x, z, yaw)
+	if not custom and options and options.emergeTime then
+		brain.stateElapsed = math.max(0, def.spawnTime - math.max(0, options.emergeTime))
+	end
 	local centerY = ArenaConfig.FloorY + def.height / 2
 	local scaling = EnemiesConfig.Scaling
 	local level = EnemyScaling.clampLevel(scaling, if options and options.level then options.level else def.level)

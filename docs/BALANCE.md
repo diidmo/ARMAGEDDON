@@ -190,6 +190,7 @@ Snapshot entry = 10 bytes (u32 id, i16 x, i16 z at 1/16 stud, u8 yaw, u8 state) 
 | Size | 200 × 200 studs, floor top at Y = 0, built from 25-stud tiles |
 | Lighting (M5 visibility pass) | ClockTime 17.4 (dusk, was 0.2), Brightness 2.4 (was 1.6), ExposureCompensation 0.3, Ambient 118/72/70, OutdoorAmbient 138/92/88, Atmosphere density 0.22 (was 0.32), tint 255/234/226 |
 | Walls | 6 studs high (low so the isometric camera always sees the player), 6 thick; pillars 16 |
+| M9 polish (decoration, no collision) | crystals 214/40/104 (magenta-crimson; was 255/46/40), contrast 0.16 (was 0.12), wall spikes every 12 studs, wall runes every 25 studs, 18 lava crust plates, cracked-lava bed, cobblestone border 3 studs, floor tiles 60 % Slate / 25 % Basalt / 15 % Cobblestone |
 | Portals (enemy spawns) | (0, −88), (88, 0), (0, 88), (−88, 0), random spread ±10 studs |
 | MinSpawnDistance | 30 studs from every living player (falls back to the farthest portal) |
 | Wave size | 5 + (wave − 1) × 5 → 5, 10, 15 … wave 10 = 50 |
@@ -333,14 +334,74 @@ Attacks (damage is final at level 10; windup → executes once → recovery):
 
 Player hit radius for slam/cleave: 1 stud (`Enemies.Simulation.PlayerHitRadius`). Nova projectile (`Enemies.Projectiles.GatekeeperNova`): speed 30 studs/s, max distance 80 (≈ 2.7 s), radius 0.8, no homing, hits living players once, stopped by walls, enemy projectile cap 200.
 
-Summon Legion: 6 Lesser Demons + 2 Infernal Imps at the boss's monster level (10: demon 94 HP / 8–14, imp 59 HP / 14–20), portals open 0.4 s after the phase change (each further queued summon +1.5 s), enemies emerge after 1.2 s, spawn ≥ 30 studs from players at the arena portals, **no XP**, do not count as wave enemies.
+Summon Legion (M9 redesign): 6 Lesser Demons + 2 Infernal Imps at the boss's monster level (10: demon 94 HP / 8–14, imp 59 HP / 14–20), **no XP**, do not count as wave enemies. Vortices appear 0.4 s after the phase change (each further queued summon +1.5 s).
+
+| Key (`summons.Legion`) | Value |
+|---|---|
+| formation.radius | 18 studs around the boss position at the start of the sequence (fixed afterwards) |
+| formation.randomOffset | true – random ring rotation per summon |
+| formation.minSeparation | 4 studs between summoned enemies |
+| formation.minPlayerDistance | 6 studs from every living player |
+| formation.edgeMargin | 6 studs inside the walls (walkable inset is 2) |
+| relocation | invalid spots → nearest valid candidate (ring radii ×1, 0.8, 1.2, 0.6, 1.4, 0.45, 1.7, 2.1 × angle offsets 0, ±0.3, ±0.6, ±0.9, ±1.2 slot widths; then a spiral search up to 3 × radius); unplaceable spots are skipped |
+| vortex.buildup | 0.8 s (molten circle opens, swirls, brightens) – **the enemy spawns at the end of the buildup** |
+| vortex.eruption | 0.2 s (fire column, sparks, embers; cosmetic, no damage) |
+| vortex.emergence | 0.4 s (the enemy finishes rising: `emergeTime`, instead of its normal spawnTime) |
+| vortex.fade | 0.6 s (glow and embers fade) – total 1.8 s per vortex |
+| `Bosses.DevWallOffset` | 8 studs (Studio "Summon Legion Near Wall / In Corner") |
 
 Encounter: clearing wave 10 (`Arena.Waves.BossAfterWave`) → 3.5 s introduction → boss → victory (encounter completed). Boss XP only for the encounter boss (`Waves.AwardExperience`); dev-spawned bosses follow `Debug.DevEnemiesAwardXp` (false).
 
 ### HUD – `src/shared/Config/HUD.luau` (UI, not balance)
 
 Designed at 1080p, scaled by viewport height (0.6–1.5×); fill smoothing sharpness 10.
-Level-up (M6): banner 2.6 s, level-ups within 0.6 s of an open banner merge, beam 26 studs high, ring 3 → 16 studs over 1.1 s, `SoundId = ""` (no verified audio).
+Level-up (M6): banner 2.6 s, level-ups within 0.6 s of an open banner merge, beam 26 studs high, ring 3 → 16 studs over 1.1 s. The level-up sound moved to `Config/Audio` (M9).
+
+### Audio – `src/shared/Config/Audio.luau` (M9) [Preliminary, not balance]
+
+Default volumes (percent, settings panel −/+ in 10 % steps, session-local): **Master 80, Music 40, Combat 80, Environment 40, UI 60**. Effective volume = Master × Category × entry volume (`Util/AudioMath.effectiveVolume`). Pool: 24 one-shot Sounds; positional roll-off full volume within 10 studs, silent beyond 140. Music crossfade 2 s (normal ↔ boss on BossIntro/Boss). **All asset ids empty** (see DEVELOPMENT.md → Audio assets required).
+
+| Key | Category | Volume | 3D | Max at once | Min interval (s) | Duration (s) | Pitch ± |
+|---|---|---|---|---|---|---|---|
+| HolyBoltCast | Combat | 0.6 | yes | 4 | 0.05 | 0.6 | 0.06 |
+| HolyBoltImpact | Combat | 0.5 | yes | 6 | 0.04 | 0.5 | 0.08 |
+| FoJBuildup | Combat | 0.5 | yes | 4 | 0.08 | 1.2 | 0.05 |
+| FoJImpact | Combat | 0.7 | yes | 4 | 0.06 | 1 | 0.06 |
+| CriticalHit | Combat | 0.6 | no | 3 | 0.08 | 0.5 | 0.05 |
+| PlayerDamaged | Combat | 0.6 | no | 2 | 0.25 | 0.5 | 0.05 |
+| PlayerDeath | Combat | 0.8 | no | 1 | 1 | 3 | 0 |
+| Dodge | Combat | 0.6 | no | 2 | 0.1 | 0.5 | 0.05 |
+| LevelUp | UI | 0.8 | no | 1 | 0.5 | 2.5 | 0 |
+| DemonAttack | Combat | 0.45 | yes | 4 | 0.08 | 0.6 | 0.1 |
+| DemonDeath | Combat | 0.45 | yes | 5 | 0.05 | 0.8 | 0.12 |
+| ImpFireballCast | Combat | 0.45 | yes | 4 | 0.08 | 0.6 | 0.1 |
+| EnemyProjectileImpact | Combat | 0.4 | yes | 4 | 0.06 | 0.5 | 0.1 |
+| BossIntro | Combat | 0.9 | no | 1 | 2 | 4 | 0 |
+| BossSlam | Combat | 0.9 | yes | 1 | 0.3 | 1.5 | 0.04 |
+| BossCleave | Combat | 0.8 | yes | 1 | 0.3 | 1 | 0.05 |
+| BossNova | Combat | 0.8 | yes | 1 | 0.3 | 1.5 | 0 |
+| SummonVortex | Combat | 0.45 | yes | 3 | 0.05 | 1.2 | 0.08 |
+| SummonEruption | Combat | 0.55 | yes | 3 | 0.05 | 1 | 0.08 |
+| PhaseTransition | Combat | 0.9 | no | 1 | 1 | 2.5 | 0 |
+| BossDeath | Combat | 1 | yes | 1 | 2 | 4 | 0 |
+| Victory | Music | 0.9 | no | 1 | 2 | 6 | 0 |
+| UIClick / UIOpen | UI | 0.5 | no | 3 / 2 | 0.05 / 0.1 | 0.3 / 0.4 | 0 |
+
+Loops: Ambient.Lava 0.5, Ambient.Portals 0.35 (Environment); Music.Normal 0.7, Music.Boss 0.8 (Music).
+
+### Visual quality – `src/shared/Config/Quality.luau` (M9) [Preliminary, cosmetic only]
+
+| Preset | Particles × | Trails | Trail length × | Afterimages | Projectile lights | Effect-light cap | Environment × | Ambient particles | Crit pop × |
+|---|---|---|---|---|---|---|---|---|---|
+| Low | 0.35 | off | 0.5 | 1 | off | 4 | 0.35 | off | 0.8 |
+| Medium | 0.7 | on | 0.75 | 2 | off | 10 | 0.7 | on | 1 |
+| High (default) | 1 | on | 1 | 3 | on | 18 | 1 | on | 1.15 |
+
+Essential bursts never scale below 1 particle (`VisualQuality.scaledCount`). Telegraphs, markers and projectiles are identical at every level.
+
+### Visual effects – `src/shared/Config/Effects.luau` (M9) [Preliminary, cosmetic only]
+
+Particle kinds (High-quality burst counts): HolySpark 10, GoldenDust 16, Embers 12, Ash 6, Eruption 14, MoltenSparks 14, Rubble 10, DodgeDust 12; 3 pooled emitters per kind; 18 pooled effect lights. Vortex: radius 2.8, 3 swirl arms, swirl 7 rad/s accelerating ×3.5, column 9 studs. Holy Bolt: core 0.55 × glow, trail 0.16 s, cast flash 2.2, impact flash 4.5. Flame of Judgment: light brightness 3 (was 6), flash 3, max 6 spark bursts per frame. Death: dissolve 0.5 s, 6 ash, 8 embers. Boss: slam 10 rocks + 22 embers, cleave arc 14 segments, nova 3 buildup rings, phase pulse 46 (phase III 70), death 5 eruptions over 2.2 s. Level-up: 2 rings, 24 dust. Environment: 20 Hz updates, lava pulse 0.9 rad/s, 10 streams per moat side at 6 studs/s, 10 bubbles every 0.35 s, small eruption every ~2.5 s, embers 6/s per moat side, ash 2/s (all × the preset's environment / particle factor).
 
 ### Debug – `src/shared/Config/Debug.luau`
 

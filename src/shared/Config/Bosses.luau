@@ -49,12 +49,31 @@ export type BossPhase = {
 	increasedMoveSpeed: number,
 }
 
+-- M9: summons appear in a ring around the boss (positions fixed when the sequence starts).
+export type SummonFormation = {
+	radius: number, -- base ring radius around the boss (studs)
+	randomOffset: boolean, -- random rotation of the ring per summon
+	minSeparation: number, -- studs between summoned enemies
+	minPlayerDistance: number, -- never closer than this to a living player
+	edgeMargin: number, -- studs inside the arena walls
+}
+
+-- M9: lava vortex timeline per position. The enemy spawns at the END of buildup (the
+-- eruption), already part-risen so it finishes emerging in `emergence` seconds.
+export type SummonVortex = {
+	buildup: number,
+	eruption: number,
+	emergence: number,
+	fade: number,
+}
+
 export type SummonGroup = {
 	enemies: { { id: string, count: number } },
-	delay: number, -- seconds after the phase change before the portals open
-	portalTime: number, -- seconds the portals are visible before the enemies emerge
+	delay: number, -- seconds after the phase change before the vortices appear
 	stagger: number, -- extra delay for each further summon queued at the same time
 	experience: boolean, -- summons award XP (false in the prototype: no farming)
+	formation: SummonFormation,
+	vortex: SummonVortex,
 }
 
 export type BossDefinition = {
@@ -164,9 +183,16 @@ local Gatekeeper: BossDefinition = {
 		Legion = {
 			enemies = { { id = "LesserDemon", count = 6 }, { id = "InfernalImp", count = 2 } },
 			delay = 0.4,
-			portalTime = 1.2,
 			stagger = 1.5,
 			experience = false,
+			formation = {
+				radius = 18,
+				randomOffset = true,
+				minSeparation = 4,
+				minPlayerDistance = 6,
+				edgeMargin = 6,
+			},
+			vortex = { buildup = 0.8, eruption = 0.2, emergence = 0.4, fade = 0.6 },
 		},
 	},
 }
@@ -176,4 +202,5 @@ return table.freeze({
 	-- Studio dev and encounter settings.
 	SummonTag = "BossSummon",
 	SpawnDistanceFromCenter = 55, -- boss spawns near the portal farthest from the players
+	DevWallOffset = 8, -- Studio "Summon Legion Near Wall": boss moved this far from a wall
 })
