@@ -261,6 +261,7 @@ Requirements for Phase 2+ inventory, crafting and trading (see ITEMIZATION_DESIG
 8. **Persistence failure handling.** Session locking (one server owns a profile), retries with backoff, no gameplay mutation acknowledged before the transaction is queued; `BindToClose` flush.
 9. **Safe retry and recovery.** Transactions are idempotent by id: a retried or replayed transaction is detected and ignored; incomplete trades roll back on load.
 10. **Trade / SSF separation.** Items carry their mode; SSF characters can never receive traded or Trade-mode items (checked in the transaction service, not only in UI).
+11. **Wings (Celestial Ascension) are not items.** A separate server-side wing service stores tier and enchantment level per character and account-bound material balances per account. Enchant/ascend requests are intents with an idempotent request id; the server validates eligibility and costs, rolls with a server-side RNG and applies costs and outcome atomically. Wings can never be removed, traded or destroyed; tier never decreases. Details: WING_PROGRESSION_DESIGN.md §10.
 
 ## 6. Performance
 

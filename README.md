@@ -14,6 +14,7 @@ A celestial dark-fantasy Roblox ARPG inspired by Hero Siege and Path of Exile. A
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Current status, test record, known issues |
 | [docs/BALANCE.md](docs/BALANCE.md) | Formulas and balancing values |
 | [docs/ITEMIZATION_DESIGN.md](docs/ITEMIZATION_DESIGN.md) | Planned items, uniques and runes (T5–T0) – design only |
+| [docs/WING_PROGRESSION_DESIGN.md](docs/WING_PROGRESSION_DESIGN.md) | Celestial Ascension – permanent wing progression – design only |
 | [CHANGELOG.md](CHANGELOG.md) | Significant changes |
 | [CLAUDE.md](CLAUDE.md) | Instructions for Claude sessions |
 

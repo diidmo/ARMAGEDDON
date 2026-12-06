@@ -108,3 +108,13 @@ Higher tiers may require a minimum area / monster level (draft: T3 from level 40
 - Whether the item rarity "Divine" (GAME_DESIGN §12) stays as a separate rarity, merges into T0 uniques, or is renamed to avoid confusion with T0 Divine Runes.
 - Affix tier naming so it does not clash with T5–T0.
 - Trade and SSF rules for T0 items.
+
+## 9. Wings – Celestial Ascension (separate system) [Approved 2026-12-06]
+
+Wings are **not** part of ordinary itemization. Full design: [WING_PROGRESSION_DESIGN.md](WING_PROGRESSION_DESIGN.md). This decision supersedes every earlier proposal involving randomly dropped wing equipment, wing affixes, tradable wings and enchantment transfers.
+
+- Every character has a permanent pair of wings in its own equipment-panel slot; wings are not inventory items.
+- Wings never drop, cannot be traded, sold, discarded, destroyed or replaced by random equipment, and have no random affixes. They are excluded from item generation, inventory, crafting, unique drop pools and the drop weights in §6.
+- Progression: tiers T5 Awakened → T4 Guardian → T3 Seraphic → T2 Exalted → T1 Celestial → T0 **Divine Wings**, each +0 to +9, upgraded with gold and account-bound materials. Stats come only from tier and enchantment level.
+- The T5–T0 scale mirrors uniques and runes; as with runes, only **T0** is called **Divine**.
+- The unique/rune hierarchy in §2–§6 is unchanged.

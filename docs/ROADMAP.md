@@ -37,6 +37,8 @@ Goal: prove that movement, combat and enemy interactions feel good, with one cla
 - The detailed itemization design is finalized with the owner first; implementation starts only with the **P2.1 implementation specification**.
 - Basis: the approved `docs/ITEMIZATION_DESIGN.md` (T5–T0 unique and rune hierarchy; only T0 runes are called Divine Runes), preserved unchanged.
 - Prerequisites and security requirements: `docs/PHASE1_REPORT.md` §10 and `TECHNICAL_DESIGN.md` §5 (future economy security).
+- **P2.1** – ordinary itemization foundations (specification pending). Must stay compatible with the separate permanent Wings slot (WING_PROGRESSION_DESIGN.md §11); does **not** implement wing progression.
+- **Celestial Ascension** – permanent wing progression (tiers T5 Awakened → T0 Divine Wings, +0 to +9, account-bound materials, atomic server-side upgrades) as **its own Phase 2 milestone**; number and order set in the Phase 2 plan. Design: `docs/WING_PROGRESSION_DESIGN.md` (approved 2026-12-06, values preliminary). Not started.
 - The phase list below predates this decision; its item/loot/character-system scope will be reconciled with the P2.1 specification.
 
 ## Deferred to Alpha (outstanding, not performed)

@@ -321,6 +321,8 @@ Corrupted is an item **state**, not necessarily a rarity. Normal, rare and uniqu
 ### Slots [Preliminary]
 Helmet, body armor, gloves, boots, main-hand weapon, off-hand weapon or shield, amulet, ring 1, ring 2, belt. More only if meaningful.
 
+**Wings** have their own permanent equipment-panel slot but are **not** an item slot: random equipment can never occupy or replace it (see *Wings – Celestial Ascension* below).
+
 ### Item design
 Support base types, item levels, required levels, attribute requirements, randomized modifiers, modifier tiers, implicit/explicit/unique modifiers, quality, corruption. **[Open]** prefix/suffix system.
 
@@ -337,6 +339,18 @@ Uniques and runes share one tier scale, from common to legendary: **T5, T4, T3, 
 **Example uniques (illustrative numbers):**
 - *Armageddon's Edge* (Two-Handed Sword): 320–480 physical damage; 35% increased attack speed; 120% increased physical damage; enemies you kill explode for 10% of their max life as Holy damage.
 - *Heaven's Wrath* (Celestial Staff): 180–360 lightning damage; 30% increased cast speed; +3 to lightning skills; lightning skills chain five additional times.
+
+### Wings – Celestial Ascension [Approved 2026-12-06; all values Preliminary]
+
+Supersedes every earlier proposal of randomly dropped wing equipment, wing affixes, tradable wings and enchantment transfers. Full design: [WING_PROGRESSION_DESIGN.md](WING_PROGRESSION_DESIGN.md).
+- Every character starts with a **permanent pair of basic angel wings**, shown in a dedicated equipment-panel slot. Wings are a character progression system, **not inventory items**.
+- Wings never drop from monsters and cannot be traded, sold, discarded, destroyed or replaced by random equipment. No random affixes.
+- **Tiers:** T5 Awakened, T4 Guardian, T3 Seraphic, T2 Exalted, T1 Celestial, T0 **Divine Wings**; each with enchantment levels **+0 to +9**. T0 Divine Wings +9 is the maximum.
+- **Enchanting** costs gold and dedicated **account-bound** materials, uses RNG and gets progressively harder; early upgrades are accessible to new players, the top requires substantial endgame investment. Failures may consume gold and materials but **never destroy the wings**. Downgrades, success rates, protection and costs are [Open].
+- **Ascension:** +9 unlocks ascension to the next tier with additional resource and progression requirements; success is permanent. **No regression:** next tier +0 ≥ previous tier +9 in core stats.
+- **Materials:** account-bound, earned only through gameplay (normal and elite monsters, bosses, Deep Abyss, advanced endgame challenges); top-tier materials genuinely rare. Never sold for Robux.
+- **Stats** come only from tier and enchantment level; room for future chosen specializations (never random affixes).
+- **Visuals:** distinct look per tier; enchanting milestones add glow and animated energy; imported meshes, textures, rigs and animations supported. Cosmetic wing skins may come later and never add power.
 
 ### Loot requirements [Approved]
 Rarity colors; clear ground labels; distinct rare-drop sounds; exciting VFX for valuable drops; detailed tooltips; item comparison; configurable drop tables; future customizable loot filter; server-generated item IDs; secure ownership and persistence.
@@ -414,9 +428,9 @@ The owner supplied five reference images to define the *mood* of demonic areas. 
 
 ## 18. Monetization [Approved principles]
 
-Cosmetics and non-pay-to-win quality of life: wings, halos, armor appearances, weapon skins, alternative spell effects, auras, portal effects, titles, cosmetic pets.
+Cosmetics and non-pay-to-win quality of life: cosmetic wing skins (appearance only – wing progression, materials and upgrade success are never sold), halos, armor appearances, weapon skins, alternative spell effects, auras, portal effects, titles, cosmetic pets.
 
-Never sell: damage upgrades, exclusive powerful equipment, attribute points, skill points, exclusive combat abilities. Must comply with Roblox policies. Not a priority in early development. **[Open]** final products.
+Never sell: wing upgrade materials, guaranteed upgrade success or any wing progression, damage upgrades, exclusive powerful equipment, attribute points, skill points, exclusive combat abilities. Must comply with Roblox policies. Not a priority in early development. **[Open]** final products.
 
 ---
 
@@ -456,6 +470,7 @@ Do not finalize independently:
 - Prefix and suffix rules.
 - Exact rarity and drop rates.
 - Divine item functionality (the "Divine" rarity vs. T0 tier naming – see ITEMIZATION_DESIGN.md open questions).
+- Celestial Ascension numbers: wing stats, success rates, costs, downgrade/protection rules, material names and sources (WING_PROGRESSION_DESIGN.md §12).
 - Crafting currencies.
 - Inventory layout.
 - Equipment class restrictions.

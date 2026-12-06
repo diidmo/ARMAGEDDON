@@ -4,6 +4,10 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Docs (Wing progression redesign – Celestial Ascension)
+- New `docs/WING_PROGRESSION_DESIGN.md`: permanent, non-tradable wings with their own slot; tiers T5 Awakened → T0 Divine Wings, +0 to +9; RNG enchanting with gold and account-bound materials that never destroys wings; permanent ascension with a no-regression rule; no Robux sales of progression. Supersedes earlier random-drop / affix / tradable wing proposals. Values preliminary; not implemented.
+- GAME_DESIGN (§12 slots and wings, §18 monetization, §20 open), ITEMIZATION_DESIGN §9, TECHNICAL_DESIGN §5 requirement 11, ROADMAP (Celestial Ascension as its own Phase 2 milestone), README docs table.
+
 ### Changed (Phase 1 approval)
 - Phase 1 approved for continued development after the player's light M10 playtest. Benchmarks, memory profiling, multiplayer validation and production security testing are postponed to the Alpha stage and documented as outstanding. Phase 2 (Items & Build Diversity) in preparation; no implementation yet.
 
