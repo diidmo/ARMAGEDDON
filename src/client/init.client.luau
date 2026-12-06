@@ -29,6 +29,7 @@ local CONTROLLER_ORDER: { string } = {
 	"CharacterPanelController", -- C: character sheet and attribute allocation (M6)
 	"LevelUpController", -- level-up banner, beam and ring (M6)
 	"DevPanelController", -- inert outside Studio
+	"AudioMixerController", -- M9.1: Studio-only Audio Mixer (dev panel)
 }
 
 type Controller = {

@@ -357,37 +357,56 @@ Encounter: clearing wave 10 (`Arena.Waves.BossAfterWave`) → 3.5 s introduction
 Designed at 1080p, scaled by viewport height (0.6–1.5×); fill smoothing sharpness 10.
 Level-up (M6): banner 2.6 s, level-ups within 0.6 s of an open banner merge, beam 26 studs high, ring 3 → 16 studs over 1.1 s. The level-up sound moved to `Config/Audio` (M9).
 
-### Audio – `src/shared/Config/Audio.luau` (M9) [Preliminary, not balance]
+### Audio – `src/shared/Config/Audio.luau` (M9, mix revised in M9.1) [Preliminary, not a verified mix]
 
-Default volumes (percent, settings panel −/+ in 10 % steps, session-local): **Master 80, Music 40, Combat 80, Environment 40, UI 60**. Effective volume = Master × Category × entry volume (`Util/AudioMath.effectiveVolume`). Pool: 24 one-shot Sounds; positional roll-off full volume within 10 studs, silent beyond 140. Music crossfade 2 s (normal ↔ boss on BossIntro/Boss). Asset ids: all 28 set from the owner's list (see DEVELOPMENT.md → Audio assets). A pooled one-shot is reserved for max(duration, real asset length ≤ 8 s); the `duration` column below stays the concurrency/throttle window.
+Default player volumes (percent, settings panel −/+ in 10 % steps, session-local): **Master 80, Music 40, Combat 80, Environment 40, UI 60**.
 
-| Key | Category | Volume | 3D | Max at once | Min interval (s) | Duration (s) | Pitch ± |
-|---|---|---|---|---|---|---|---|
-| HolyBoltCast | Combat | 0.6 | yes | 4 | 0.05 | 0.6 | 0.06 |
-| HolyBoltImpact | Combat | 0.5 | yes | 6 | 0.04 | 0.5 | 0.08 |
-| FoJBuildup | Combat | 0.5 | yes | 4 | 0.08 | 1.2 | 0.05 |
-| FoJImpact | Combat | 0.7 | yes | 4 | 0.06 | 1 | 0.06 |
-| CriticalHit | Combat | 0.6 | no | 3 | 0.08 | 0.5 | 0.05 |
-| PlayerDamaged | Combat | 0.6 | no | 2 | 0.25 | 0.5 | 0.05 |
-| PlayerDeath | Combat | 0.8 | no | 1 | 1 | 3 | 0 |
-| Dodge | Combat | 0.6 | no | 2 | 0.1 | 0.5 | 0.05 |
-| LevelUp | UI | 0.8 | no | 1 | 0.5 | 2.5 | 0 |
-| DemonAttack | Combat | 0.45 | yes | 4 | 0.08 | 0.6 | 0.1 |
-| DemonDeath | Combat | 0.45 | yes | 5 | 0.05 | 0.8 | 0.12 |
-| ImpFireballCast | Combat | 0.45 | yes | 4 | 0.08 | 0.6 | 0.1 |
-| EnemyProjectileImpact | Combat | 0.4 | yes | 4 | 0.06 | 0.5 | 0.1 |
-| BossIntro | Combat | 0.9 | no | 1 | 2 | 4 | 0 |
-| BossSlam | Combat | 0.9 | yes | 1 | 0.3 | 1.5 | 0.04 |
-| BossCleave | Combat | 0.8 | yes | 1 | 0.3 | 1 | 0.05 |
-| BossNova | Combat | 0.8 | yes | 1 | 0.3 | 1.5 | 0 |
-| SummonVortex | Combat | 0.45 | yes | 3 | 0.05 | 1.2 | 0.08 |
-| SummonEruption | Combat | 0.55 | yes | 3 | 0.05 | 1 | 0.08 |
-| PhaseTransition | Combat | 0.9 | no | 1 | 1 | 2.5 | 0 |
-| BossDeath | Combat | 1 | yes | 1 | 2 | 4 | 0 |
-| Victory | Music | 0.9 | no | 1 | 2 | 6 | 0 |
-| UIClick / UIOpen | UI | 0.5 | no | 3 / 2 | 0.05 / 0.1 | 0.3 / 0.4 | 0 |
+**Effective volume = Master% × Category% × base volume × ducking multiplier** (`Util/AudioMath.effectiveVolume`). Positional sounds are additionally attenuated by distance from the listener, which sits at the local character (M9.1). Base volumes are the owner's preliminary starting list (M9.1) – **not measured or listened to**; adjust with the Studio Audio Mixer and copy "Print Mix Config" values back here and into `Config/Audio`.
 
-Loops: Ambient.Lava 0.5, Ambient.Portals 0.35 (Environment); Music.Normal 0.7, Music.Boss 0.8 (Music).
+Pool: 24 one-shot Sounds, reclaimed when the sound stops (at most 8 s). Priority slot caps: Low 8, Normal 18, High/Critical 24; a full pool lets a sound interrupt a strictly lower-priority sound (lowest priority first, then oldest). Music crossfade 2 s. Victory sting starts 1.2 s after BossDeath (client only). `Max`/`interval`/`window` = per-sound throttle (max starts within the window, minimum seconds between starts).
+
+| Key | Category | Base | Priority | 3D (rolloff) | Max | Interval (s) | Window (s) | Pitch ± |
+|---|---|---|---|---|---|---|---|---|
+| HolyBoltCast | Combat | 0.35 | Normal | Skill | 4 | 0.05 | 0.6 | 0.06 |
+| HolyBoltImpact | Combat | 0.45 | Normal | Skill | 5 | 0.05 | 0.5 | 0.08 |
+| FoJBuildup | Combat | 0.55 | Normal | Skill | 3 | 0.08 | 1.0 | 0.05 |
+| FoJImpact | Combat | 0.85 | High | Skill | 3 | 0.07 | 0.8 | 0.06 |
+| CriticalHit | Combat | 0.60 | Normal | 2D | 2 | 0.10 | 0.5 | 0.05 |
+| PlayerDamaged | Combat | 0.65 | High | 2D | 1 | 0.25 | 0.5 | 0.05 |
+| PlayerDeath | Combat | 0.80 | Critical | 2D | 1 | 1 | 3 | 0 |
+| Dodge | Combat | 0.40 | Normal | 2D | 2 | 0.10 | 0.5 | 0.05 |
+| LevelUp | UI | 0.75 | High | 2D | 1 | 0.5 | 2.5 | 0 |
+| DemonAttack | Combat | 0.30 | Low | Enemy | 3 | 0.10 | 0.6 | 0.10 |
+| DemonDeath | Combat | 0.25 | Low | Enemy | 3 | 0.08 | 0.8 | 0.12 |
+| ImpFireballCast | Combat | 0.40 | Normal | Enemy | 3 | 0.10 | 0.6 | 0.10 |
+| EnemyProjectileImpact | Combat | 0.45 | Normal | Enemy | 3 | 0.08 | 0.5 | 0.10 |
+| BossIntro | Combat | 0.75 | Critical | 2D | 1 | 2 | 4 | 0 |
+| BossSlam | Combat | 0.80 | High | Boss | 1 | 0.3 | 1.5 | 0.04 |
+| BossCleave | Combat | 0.80 | High | Boss | 1 | 0.3 | 1.0 | 0.05 |
+| BossNova | Combat | 0.80 | High | Boss | 1 | 0.3 | 1.5 | 0 |
+| SummonVortex | Combat | 0.35 | Normal | Boss | 2 | 0.08 | 1.2 | 0.08 |
+| SummonEruption | Combat | 0.50 | Normal | Boss | 2 | 0.08 | 1.0 | 0.08 |
+| PhaseTransition | Combat | 0.80 | High | 2D | 1 | 1 | 2.5 | 0 |
+| BossDeath | Combat | 0.90 | Critical | 2D | 1 | 2 | 4 | 0 |
+| Victory | Music | 0.95 | Critical | 2D | 1 | 2 | 6 | 0 |
+| UIClick | UI | 0.20 | Normal | 2D | 3 | 0.05 | 0.3 | 0 |
+| UIOpen | UI | 0.22 | Normal | 2D | 2 | 0.10 | 0.4 | 0 |
+
+Loops: Music.Normal 0.25, Music.Boss 0.30 (Music); Ambient.Lava 0.12, Ambient.Portals 0.10 (Environment).
+
+RollOff profiles (studs from the listener at the character; full volume within min, silent beyond max, inverse-tapered): **Skill 40 → 200**, **Enemy 15 → 120**, **Boss 90 → 320**.
+
+Ducking (multipliers while the sound plays; overlapping requests use the lowest, never compound; cleared on encounter reset; player settings untouched):
+
+| Trigger | Music | Ambience | Low one-shots | Fade-in (s) | Hold (s) | Restore (s) |
+|---|---|---|---|---|---|---|
+| Victory | 0.25 | 0.4 | 0.4 | 0.15 | 5 (≤ sound length) | 0.8 |
+| BossDeath | 0.4 | 0.5 | 0.4 | 0.15 | 2.5 | 0.8 |
+| PlayerDeath | 0.5 | 0.6 | 0.5 | 0.15 | 2 | 0.8 |
+| BossIntro | 0.5 | 0.7 | 0.7 | 0.15 | 2.5 | 0.8 |
+| PhaseTransition | 0.6 | 0.8 | 0.6 | 0.1 | 1.2 | 0.6 |
+
+Studio Audio Mixer step: 0.05. Diagnostics log: last 200 requests.
 
 ### Visual quality – `src/shared/Config/Quality.luau` (M9) [Preliminary, cosmetic only]
 

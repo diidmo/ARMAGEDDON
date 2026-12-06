@@ -3,12 +3,13 @@
 ## Current status
 
 - **Phase:** 1 – Core Prototype
-- **Milestone:** M9 (Summon Legion redesign, arena polish, combat and boss VFX, audio architecture, visual quality presets, Runes design documentation) implemented, CI green, **awaiting Studio verification by the project owner**. M10 not started (requires approval).
+- **Milestone:** **M9.1 – Audio fix and mixing** implemented, CI green, **awaiting the owner's Studio retest**. M10 not started (requires approval).
+- **M9:** **visuals approved**; **audio partially approved** – 21 of 24 audio categories passed, all 28 assets load, no red errors. Failed: Flame of Judgment audio, Infernal Imp audio, Boss Death + Victory audio (poorly mixed / partly missing) → fixed in M9.1, **pending retest**.
 - **M8:** **approved** – all 33 manual playtest categories passed. Owner change request at approval: replace the corner/portal summon locations with a circular formation around the boss with lava vortices (done in M9).
 - **M7:** **approved** – the outstanding full dodge-direction test (criterion 2) **passed in the M8 test run – now verified**.
 - **M0–M3, M5:** approved. **M6:** approved (XP eligibility verified in the M7 run).
 - **M4:** functionally approved. Training dummies verified in the M7 run.
-- **Still unverified (all milestones):** multiplayer behaviour, late join, and quantitative performance benchmarks (M4 criteria 17–18; full measurements are M10). M9 audio playback is unverified as well – the owner supplied all 28 asset ids after M9, but nobody has heard them in Studio yet (see "Audio assets").
+- **Still unverified (all milestones):** multiplayer behaviour, late join, and quantitative performance benchmarks (M4 criteria 17–18; full measurements are M10). The M9.1 mix (base volumes, priorities, ducking, rolloff) has **not been listened to** – the values are preliminary starting points, not a verified balanced mix.
 
 ## Completed work
 
@@ -109,6 +110,27 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 - **Dev panel:** Summon Legion Near Wall / In Corner / x3, Boss Phase II (69%) / Phase III (29%), Visual Quality Low/Medium/High, Play All Audio Hooks, Play Effects Showcase (client-local commands never reach the server). Existing commands unchanged.
 - **Documentation only:** Runes and the T5–T0 item tier system in `GAME_DESIGN.md` and the new `ITEMIZATION_DESIGN.md` (Phase 2+ design, nothing implemented).
 
+### M9.1 – Audio fix and mixing (2026-12-06)
+
+Owner playtest of M9 audio: 21/24 passed; FoJ, Imp and Boss Death / Victory audio poorly mixed or missing. All values below are **[Preliminary]**; nothing was listened to by Claude.
+
+**Root causes found (code analysis, not a listening test):**
+1. **Listener too far away.** Roblox's default listener is the camera, which sits 70–110 studs from the character (isometric camera). Positional sounds used `RollOffMinDistance` 10, so every positional sound (FoJ buildup/impact, imp fireball cast/impact, boss attacks, the old positional BossDeath) played at roughly 10–15 % of its volume. Not-positional sounds (crit, level-up) were unaffected – which matches the 21 passed / 3 failed pattern.
+2. **Pool starvation.** One-shots kept their pooled Sound for the asset's real length (up to 8 s) while the per-sound throttle window was much shorter; frequent sounds (Holy Bolt impacts, demon attacks/deaths) filled all 24 slots first-come-first-served, and later sounds (FoJ, imp, BossDeath, Victory) were **silently skipped**.
+3. **Victory buried.** Victory started in the same frame as BossDeath, during the 2 s music crossfade back to normal music, in the Music category (default 40 %) with no ducking. Note: a boss spawned with "Spawn Gatekeeper" never reaches the Victory state (Victory is set only in a real encounter) – test Victory with **Start Boss Encounter**.
+- The FoJ buildup (`BeamCast`, per marker) and impact (`BeamImpact`) hooks were already independent and synchronised with the skill events; they were inaudible because of causes 1 and 2.
+
+**Fixes / architecture changes:**
+- **Listener at the character:** `AudioController` places the listener at the local character every frame (`SoundService:SetListener(CFrame)`), oriented like the camera so left/right still match the screen. **RollOff profiles** (`Config/Audio.RollOff`): Skill full volume ≤ 40 studs (fades to 200), Enemy ≤ 15 (fades to 120, distant enemies quieter), Boss ≤ 90 (fades to 320, audible across the arena). Spatial audio is kept.
+- **Per-asset base volume** (`volume` in `Config/Audio.Sounds` / loops). Effective volume = **Master% × Category% × base × ducking** (`AudioMath.effectiveVolume`). Player settings (Master/Music/Combat/Environment/UI) unchanged.
+- **Priorities** Critical / High / Normal / Low per sound. Pool slot choice (`AudioMath.chooseSlot`): Low may hold at most 8 of the 24 slots, Normal 18; when the pool is full, a sound interrupts a **strictly lower-priority** sound (lowest priority first, then the oldest) – Low can never interrupt High/Critical. Slots are freed as soon as the sound stops playing. Per-sound throttles kept. No Sounds created per play.
+- **BossDeath / PlayerDeath / Victory / BossIntro / PhaseTransition are 2D** (always clearly audible).
+- **Ducking** (`Config/Audio.Ducking`, `AudioMath` ducker): Victory lowers music to 25 %, ambience 40 %, Low one-shots 40 %, fade-in 0.15 s, restore 0.8 s; BossDeath, PlayerDeath, BossIntro and PhaseTransition have milder rules. Overlapping ducks use the lowest multiplier (never compound); finished ducks are removed; the encounter reset clears all ducking. Player settings are never modified; mute (0 %) always wins.
+- **BossDeath → Victory separation:** the Victory sting starts 1.2 s after BossDeath (`VictoryAfterBossDeath`, client-side only – the server's victory is not delayed; works in either message order). A sting still waiting when the encounter resets is cancelled.
+- **Studio Audio Mixer** (dev panel → "Audio Mixer"): all 28 assets with id, loaded status, category, base volume −/+ (0.05), effective volume, playback status, Play / Stop / Solo; Stop All Previews, Mute Music / Ambience (temporary), Clear Solo, Reset Mix Defaults, Print Mix Config. Session-local; not built outside Studio.
+- **Studio audio debug** (dev panel): "Audio Debug: Toggle Live Log" (rate-limited live lines: sound, source script, started / rejection reason, effective volume) and "Audio Debug: Print Recent + Counters" (last events incl. interrupted / completed, plus counters). Reasons: MissingAsset, NotLoaded, Muted, RateLimited, ConcurrencyLimited, InvalidPosition, PoolUnavailable, EncounterCleanup. Bounded log (200 events).
+- No asset ids, combat mechanics, progression, skills or boss balance changed.
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -133,9 +155,10 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 | 2026-12-06 | M8 boss encounter in Studio | Owner | **Passed – all 33 categories. Approved.** Change request: circular summon formation with lava vortices (M9). |
 | 2026-12-06 | M7 outstanding dodge-direction test (repeated in the M8 run) | Owner | **Passed** – M7 criterion 2 verified |
 | 2026-12-06 | M9: StyLua, Selene, Lune (+ Summon, Audio, VisualEffects specs), `rojo build` | GitHub Actions CI | **Passed** – 177 tests (150 previous + 27 new), 0 lint errors/warnings, place builds (first run: formatting and one Selene `manual_table_clone` warning, fixed; tests and build passed on the first run) |
-| 2026-12-06 | M9 in Studio | Owner | **Pending** |
 | 2026-12-06 | M9 audio ids (28 owner-supplied assets): StyLua, Selene, Lune, `rojo build` | GitHub Actions CI | **Passed** – 179 tests (177 + 2 new audio-id tests), 0 lint warnings, place builds (first run) |
-| – | Audio playback in Studio | Owner | **Pending** – check the `[Audio] assets loaded` line and listen to every hook |
+| 2026-12-06 | M9 in Studio (visuals + audio) | Owner | **Visuals approved. Audio 21/24 passed** – all 28 assets load, no red errors; failed: Flame of Judgment audio, Infernal Imp audio, Boss Death + Victory audio (fixed in M9.1) |
+| 2026-12-06 | M9.1: StyLua, Selene, Lune (+ AudioMix spec), `rojo build` | GitHub Actions CI | **Passed** – 201 tests (179 previous + 22 new AudioMix tests), 0 lint errors/warnings, place builds (earlier runs: formatting, one unused variable, and one wrong test expectation – eviction now picks the lowest priority first, then the oldest) |
+| 2026-12-06 | M9.1 audio retest in Studio (3 failed categories + mixer) | Owner | **Pending** |
 
 ## Known issues
 
@@ -196,7 +219,6 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 - M8: one boss at a time (prototype). Multiplayer boss fights, late join during a boss fight (the joining client receives the boss through the normal enemy sync and the HUD through attributes) and boss performance are not tested.
 - M8: boss sound and music hooks exist since M9 but play nothing until asset ids are set. The boss model is placeholder low-poly parts.
 - M9: audio asset ids are set (owner-supplied) but their permissions and playback are **not verified** by Claude; the startup `[Audio] assets loaded` line in Output names any asset that fails. See "Audio assets".
-- M9: the Victory sting plays while the music crossfades back to the normal track (no ducking). A one-shot keeps its pooled Sound for its real length up to 8 s (`MaxOneShotSeconds`); a longer one-shot may be cut off if all 24 pooled Sounds are busy.
 - M9: ambience loops (lava, portals) play as 2D background loops at a constant level (not positional).
 - M9: summon formation positions avoid the arena edge, living players and each other; there are no in-arena obstacles yet, so the optional `isBlocked` world check is not used by the server (unit-tested only). Positions are chosen once – a player who walks onto a vortex afterwards is not pushed away (the eruption deals no damage).
 - M9: if the Legion cannot fit (for example the summon cap is reached), fewer vortices appear; positions that cannot be placed at all are skipped rather than stacked.
@@ -204,9 +226,28 @@ All new numbers (formation, vortex timings, volumes, effect sizes, quality prese
 - M9: lava streams, bubbles, embers and ash are client-only and start about one second after the arena loads. Changing the quality preset rebuilds the streams at once.
 - M9: particle effects use only the engine-bundled particle textures (sparkles, fire, smoke); the look is still placeholder-level compared with authored art.
 - M9: settings are session-local (no DataStore in Phase 1) and reset on rejoin.
-- M9: the pooled one-shot limit is 24 simultaneous sounds; further requests are skipped (by design, to bound cost).
+- M9.1: the pool holds 24 simultaneous one-shots; when it is full, a sound with no lower-priority sound to interrupt is skipped (`PoolUnavailable` in the audio debug log). One-shots longer than 8 s (`MaxOneShotSeconds`) are cut off.
+- M9.1: base volumes, priorities, rolloff distances and duck amounts are **preliminary starting values, not a listened-to or balanced mix**. Use the Studio Audio Mixer, then copy "Print Mix Config" values into `Config/Audio`.
+- M9.1: Victory requires a real encounter (Start Boss Encounter or wave 10); a boss spawned with "Spawn Gatekeeper" has no Victory state, so no Victory sound.
+- M9.1: the listener follows the local character; sounds near the camera but far from the character (rare in this camera setup) are quieter than before.
+- M9.1: Audio Mixer changes are session-local and are lost when the play session stops.
 - M9: no FPS or memory measurements were taken for the new effects; Low/Medium/High only reduce cosmetic work, the actual performance gain is unmeasured.
 - Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
+
+## M9.1 acceptance criteria
+
+1. Flame of Judgment buildup and impact are clearly audible and in sync with the markers and beams.
+2. Infernal Imp fireball cast and enemy projectile impact are audible (nearby clear, distant quieter).
+3. Boss Death is clearly audible; Victory follows about 1.2 s later and is clearly audible over the music (music ducked).
+4. Victory is not delayed on the server (banner / state as before).
+5. Repeated demon attack / death sounds never block important sounds (no missing FoJ / boss / Victory sounds in big fights).
+6. Music and ambience dip during Victory / Boss Death and restore smoothly; ducking never stays stuck after an encounter reset.
+7. The player's volume settings are unchanged by ducking; Master 0 % mutes everything.
+8. Own skill sounds are clearly audible at the default camera distance; boss attacks are audible across the arena.
+9. The Audio Mixer (Studio dev panel) lists all 28 assets, previews / stops each one (loops included), changes base volumes immediately, Mute / Solo / Reset / Print work.
+10. The audio debug log shows started / rejected requests with reasons and counters, without flooding Output.
+11. Previously approved audio categories (21) still pass; no red script errors.
+12. All automated checks pass.
 
 ## M9 acceptance criteria
 
@@ -245,6 +286,8 @@ All 28 ids were supplied by the project owner (2026-12-06) and are set in `src/s
 
 **Permissions:** Claude could not check the assets (the Roblox asset API is not reachable from the cloud container, and use permission depends on the experience). At start the client preloads every id and prints **one line** in Output: `[Audio] assets loaded: 28/28`, or a warning naming the keys that FAILED (asset missing, moderated, private / not permitted for this experience, or not an audio asset). Fix failed ones on the Creator Dashboard (make the audio available to the experience / its owner) or replace the id. Playback is **not verified until the owner's Studio test**.
 
+Base volume and priority: see `docs/BALANCE.md` (Audio) – M9.1.
+
 | Key | Category | Plays when | Positional | Asset id |
 |---|---|---|---|---|
 | HolyBoltCast | Combat | Holy Bolt cast (own cast 2D, others 3D) | yes | rbxassetid://71623248843389 |
@@ -254,7 +297,7 @@ All 28 ids were supplied by the project owner (2026-12-06) and are set in `src/s
 | CriticalHit | Combat | non-splash critical hit | no | rbxassetid://107471783480019 |
 | PlayerDamaged | Combat | local player loses health | no | rbxassetid://94435453990026 |
 | PlayerDeath | Combat | local player dies | no | rbxassetid://110394326463870 |
-| Dodge | Combat | dodge | yes | rbxassetid://97647253887059 |
+| Dodge | Combat | dodge | no | rbxassetid://97647253887059 |
 | LevelUp | UI | level-up | no (own) / yes (others) | rbxassetid://130653821946662 |
 | DemonAttack | Combat | Lesser Demon melee wind-up | yes | rbxassetid://73181762974319 |
 | DemonDeath | Combat | normal enemy killed | yes | rbxassetid://133627538080017 |
@@ -267,7 +310,7 @@ All 28 ids were supplied by the project owner (2026-12-06) and are set in `src/s
 | SummonVortex | Combat | lava vortex opens (per vortex, throttled) | yes | rbxassetid://94683813796701 |
 | SummonEruption | Combat | vortex eruption (per vortex, throttled) | yes | rbxassetid://125068296318482 |
 | PhaseTransition | Combat | boss enters a new phase | no | rbxassetid://139511011382749 |
-| BossDeath | Combat | boss killed | yes | rbxassetid://109884000949474 |
+| BossDeath | Combat | boss killed (Victory sting 1.2 s later) | no | rbxassetid://109884000949474 |
 | Victory | Music | Victory state | no | rbxassetid://74359600879553 |
 | UIClick | UI | settings buttons, closing a panel | no | rbxassetid://89365102114350 |
 | UIOpen | UI | settings panel (O / gear) or character panel (C) opens | no | rbxassetid://81126629557415 |
