@@ -200,15 +200,38 @@ local IMP_SPECS: { PartSpec } = {
 local GATEKEEPER_SPECS: { PartSpec } = {
 	{ size = Vector3.new(1, 1, 1), offset = CFrame.new(0, 5.5, 0), color = OBSIDIAN, root = true },
 	-- Torso, skirt, cape
-	{ size = Vector3.new(4.2, 3.3, 2.6), offset = CFrame.new(0, 6.1, 0) * CFrame.Angles(-0.08, 0, 0), color = OBSIDIAN },
+	{
+		size = Vector3.new(4.2, 3.3, 2.6),
+		offset = CFrame.new(0, 6.1, 0) * CFrame.Angles(-0.08, 0, 0),
+		color = OBSIDIAN,
+	},
 	{ size = Vector3.new(3.2, 1.2, 2.8), offset = CFrame.new(0, 7.4, -0.15), color = OBSIDIAN_LIGHT },
 	{ size = Vector3.new(3.7, 1.3, 2.5), offset = CFrame.new(0, 4, 0), color = OBSIDIAN_LIGHT },
 	{ size = Vector3.new(3.8, 0.2, 2.6), offset = CFrame.new(0, 4.6, 0), color = CRACK, neon = true },
-	{ size = Vector3.new(3.4, 4.6, 0.35), offset = CFrame.new(0, 4.6, 1.45) * CFrame.Angles(0.12, 0, 0), color = OBSIDIAN },
+	{
+		size = Vector3.new(3.4, 4.6, 0.35),
+		offset = CFrame.new(0, 4.6, 1.45) * CFrame.Angles(0.12, 0, 0),
+		color = OBSIDIAN,
+	},
 	-- Glowing cracks on the chest plate
-	{ size = Vector3.new(0.2, 2.2, 0.06), offset = CFrame.new(0.5, 6.1, -1.36) * CFrame.Angles(0, 0, 0.35), color = CRACK, neon = true },
-	{ size = Vector3.new(1.3, 0.16, 0.06), offset = CFrame.new(-0.4, 6.7, -1.36) * CFrame.Angles(0, 0, -0.25), color = CRACK, neon = true },
-	{ size = Vector3.new(0.16, 1.1, 0.06), offset = CFrame.new(-0.9, 5.5, -1.36) * CFrame.Angles(0, 0, -0.5), color = CRACK, neon = true },
+	{
+		size = Vector3.new(0.2, 2.2, 0.06),
+		offset = CFrame.new(0.5, 6.1, -1.36) * CFrame.Angles(0, 0, 0.35),
+		color = CRACK,
+		neon = true,
+	},
+	{
+		size = Vector3.new(1.3, 0.16, 0.06),
+		offset = CFrame.new(-0.4, 6.7, -1.36) * CFrame.Angles(0, 0, -0.25),
+		color = CRACK,
+		neon = true,
+	},
+	{
+		size = Vector3.new(0.16, 1.1, 0.06),
+		offset = CFrame.new(-0.9, 5.5, -1.36) * CFrame.Angles(0, 0, -0.5),
+		color = CRACK,
+		neon = true,
+	},
 	-- Legs, knee plates, feet, leg cracks
 	{ size = Vector3.new(1.5, 3.6, 1.6), offset = CFrame.new(-0.95, 1.8, 0.1), color = OBSIDIAN },
 	{ size = Vector3.new(1.5, 3.6, 1.6), offset = CFrame.new(0.95, 1.8, 0.1), color = OBSIDIAN },
@@ -216,26 +239,82 @@ local GATEKEEPER_SPECS: { PartSpec } = {
 	{ size = Vector3.new(1.6, 1, 0.5), offset = CFrame.new(0.95, 2.4, -0.75), color = OBSIDIAN_LIGHT },
 	{ size = Vector3.new(1.7, 0.7, 2.3), offset = CFrame.new(-0.95, 0.35, -0.25), color = OBSIDIAN_LIGHT },
 	{ size = Vector3.new(1.7, 0.7, 2.3), offset = CFrame.new(0.95, 0.35, -0.25), color = OBSIDIAN_LIGHT },
-	{ size = Vector3.new(0.14, 1.6, 0.06), offset = CFrame.new(-0.8, 1.3, -0.84) * CFrame.Angles(0, 0, 0.3), color = CRACK, neon = true },
-	{ size = Vector3.new(0.14, 1.6, 0.06), offset = CFrame.new(1.05, 1.3, -0.84) * CFrame.Angles(0, 0, -0.3), color = CRACK, neon = true },
+	{
+		size = Vector3.new(0.14, 1.6, 0.06),
+		offset = CFrame.new(-0.8, 1.3, -0.84) * CFrame.Angles(0, 0, 0.3),
+		color = CRACK,
+		neon = true,
+	},
+	{
+		size = Vector3.new(0.14, 1.6, 0.06),
+		offset = CFrame.new(1.05, 1.3, -0.84) * CFrame.Angles(0, 0, -0.3),
+		color = CRACK,
+		neon = true,
+	},
 	-- Helmet, visor slit, eyes
 	{ size = Vector3.new(1.9, 2, 1.9), offset = CFrame.new(0, 8.7, -0.15), color = OBSIDIAN },
-	{ size = Vector3.new(1.3, 0.5, 0.3), offset = CFrame.new(0, 9.5, -1.15) * CFrame.Angles(-0.3, 0, 0), color = OBSIDIAN_LIGHT },
+	{
+		size = Vector3.new(1.3, 0.5, 0.3),
+		offset = CFrame.new(0, 9.5, -1.15) * CFrame.Angles(-0.3, 0, 0),
+		color = OBSIDIAN_LIGHT,
+	},
 	{ size = Vector3.new(0.2, 1, 0.08), offset = CFrame.new(0, 8.25, -1.13), color = CRACK, neon = true },
 	{ size = Vector3.new(0.46, 0.2, 0.1), offset = CFrame.new(-0.42, 8.85, -1.13), color = GK_EYE, neon = true },
 	{ size = Vector3.new(0.46, 0.2, 0.1), offset = CFrame.new(0.42, 8.85, -1.13), color = GK_EYE, neon = true },
 	-- Large curved horns (two segments each)
-	{ size = Vector3.new(0.55, 2.1, 0.55), offset = CFrame.new(-1.15, 10.1, 0) * CFrame.Angles(-0.25, 0, 0.55), color = GK_HORN },
-	{ size = Vector3.new(0.55, 2.1, 0.55), offset = CFrame.new(1.15, 10.1, 0) * CFrame.Angles(-0.25, 0, -0.55), color = GK_HORN },
-	{ size = Vector3.new(0.36, 1.6, 0.36), offset = CFrame.new(-1.85, 11.6, 0.3) * CFrame.Angles(-0.55, 0, 0.05), color = GK_HORN },
-	{ size = Vector3.new(0.36, 1.6, 0.36), offset = CFrame.new(1.85, 11.6, 0.3) * CFrame.Angles(-0.55, 0, -0.05), color = GK_HORN },
+	{
+		size = Vector3.new(0.55, 2.1, 0.55),
+		offset = CFrame.new(-1.15, 10.1, 0) * CFrame.Angles(-0.25, 0, 0.55),
+		color = GK_HORN,
+	},
+	{
+		size = Vector3.new(0.55, 2.1, 0.55),
+		offset = CFrame.new(1.15, 10.1, 0) * CFrame.Angles(-0.25, 0, -0.55),
+		color = GK_HORN,
+	},
+	{
+		size = Vector3.new(0.36, 1.6, 0.36),
+		offset = CFrame.new(-1.85, 11.6, 0.3) * CFrame.Angles(-0.55, 0, 0.05),
+		color = GK_HORN,
+	},
+	{
+		size = Vector3.new(0.36, 1.6, 0.36),
+		offset = CFrame.new(1.85, 11.6, 0.3) * CFrame.Angles(-0.55, 0, -0.05),
+		color = GK_HORN,
+	},
 	-- Spiked pauldrons
-	{ size = Vector3.new(2, 1.4, 2.5), offset = CFrame.new(-2.75, 7.45, 0) * CFrame.Angles(0, 0, 0.3), color = OBSIDIAN_LIGHT },
-	{ size = Vector3.new(2, 1.4, 2.5), offset = CFrame.new(2.75, 7.45, 0) * CFrame.Angles(0, 0, -0.3), color = OBSIDIAN_LIGHT },
-	{ size = Vector3.new(0.4, 1.5, 0.4), offset = CFrame.new(-3.2, 8.4, 0) * CFrame.Angles(0, 0, 0.6), color = GK_HORN },
-	{ size = Vector3.new(0.4, 1.5, 0.4), offset = CFrame.new(3.2, 8.4, 0) * CFrame.Angles(0, 0, -0.6), color = GK_HORN },
-	{ size = Vector3.new(1.9, 0.14, 0.06), offset = CFrame.new(-2.75, 7.3, -1.27) * CFrame.Angles(0, 0, 0.3), color = CRACK, neon = true },
-	{ size = Vector3.new(1.9, 0.14, 0.06), offset = CFrame.new(2.75, 7.3, -1.27) * CFrame.Angles(0, 0, -0.3), color = CRACK, neon = true },
+	{
+		size = Vector3.new(2, 1.4, 2.5),
+		offset = CFrame.new(-2.75, 7.45, 0) * CFrame.Angles(0, 0, 0.3),
+		color = OBSIDIAN_LIGHT,
+	},
+	{
+		size = Vector3.new(2, 1.4, 2.5),
+		offset = CFrame.new(2.75, 7.45, 0) * CFrame.Angles(0, 0, -0.3),
+		color = OBSIDIAN_LIGHT,
+	},
+	{
+		size = Vector3.new(0.4, 1.5, 0.4),
+		offset = CFrame.new(-3.2, 8.4, 0) * CFrame.Angles(0, 0, 0.6),
+		color = GK_HORN,
+	},
+	{
+		size = Vector3.new(0.4, 1.5, 0.4),
+		offset = CFrame.new(3.2, 8.4, 0) * CFrame.Angles(0, 0, -0.6),
+		color = GK_HORN,
+	},
+	{
+		size = Vector3.new(1.9, 0.14, 0.06),
+		offset = CFrame.new(-2.75, 7.3, -1.27) * CFrame.Angles(0, 0, 0.3),
+		color = CRACK,
+		neon = true,
+	},
+	{
+		size = Vector3.new(1.9, 0.14, 0.06),
+		offset = CFrame.new(2.75, 7.3, -1.27) * CFrame.Angles(0, 0, -0.3),
+		color = CRACK,
+		neon = true,
+	},
 	-- Arms: upper arm, gauntlet with a crack
 	{ size = Vector3.new(1.2, 2.6, 1.2), offset = CFrame.new(0, -1.3, 0), color = OBSIDIAN, arm = -1 },
 	{ size = Vector3.new(1.45, 1.9, 1.45), offset = CFrame.new(0, -3.3, -0.1), color = OBSIDIAN_LIGHT, arm = -1 },
@@ -248,7 +327,13 @@ local GATEKEEPER_SPECS: { PartSpec } = {
 	{ size = Vector3.new(0.5, 0.5, 0.5), offset = CFrame.new(-1.2, -4.3, 1.15), color = OBSIDIAN_LIGHT, arm = 1 },
 	{ size = Vector3.new(0.34, 2.8, 2.3), offset = CFrame.new(-1.2, -5.4, -5.2), color = OBSIDIAN, arm = 1 },
 	{ size = Vector3.new(0.36, 1.5, 1.2), offset = CFrame.new(-1.2, -3.6, -5.5), color = OBSIDIAN, arm = 1 },
-	{ size = Vector3.new(0.38, 3.2, 0.22), offset = CFrame.new(-1.2, -5.2, -6.4) * CFrame.Angles(0.15, 0, 0), color = CRACK, neon = true, arm = 1 },
+	{
+		size = Vector3.new(0.38, 3.2, 0.22),
+		offset = CFrame.new(-1.2, -5.2, -6.4) * CFrame.Angles(0.15, 0, 0),
+		color = CRACK,
+		neon = true,
+		arm = 1,
+	},
 	{ size = Vector3.new(0.38, 0.16, 1.6), offset = CFrame.new(-1.2, -5.3, -5.1), color = CRACK, neon = true, arm = 1 },
 	-- Infernal Nova charge orb above the head (hidden unless charging)
 	{
@@ -953,9 +1038,7 @@ local function onRenderStepped()
 			lean, armAngle, lift, charge = pose(enemy, now)
 			twist = 0
 		end
-		local base = CFrame.new(x, FLOOR_Y + lift, z)
-			* CFrame.Angles(0, yaw + twist, 0)
-			* CFrame.Angles(lean, 0, 0)
+		local base = CFrame.new(x, FLOOR_Y + lift, z) * CFrame.Angles(0, yaw + twist, 0) * CFrame.Angles(lean, 0, 0)
 		appendModel(enemy.visual, base, armAngle, charge)
 		local light = enemy.visual.chargeLight
 		if light and light.Enabled ~= (charge ~= nil) then

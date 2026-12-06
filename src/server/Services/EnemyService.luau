@@ -103,7 +103,12 @@ export type SpawnOptions = {
 }
 
 -- Custom brain step: (brain, dt, findTarget(x, z) -> (found, x, z), clamp(x, z) -> (x, z)).
-export type CustomStep = (any, number, (number, number) -> (boolean, number, number), (number, number) -> (number, number)) -> ()
+export type CustomStep = (
+	any,
+	number,
+	(number, number) -> (boolean, number, number),
+	(number, number) -> (number, number)
+) -> ()
 
 local EnemyService = {}
 
@@ -476,7 +481,9 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string, o
 	local id = TargetRegistry.allocateId()
 	-- Face the arena centre while rising from the ground.
 	local yaw = EnemyBrain.yawFromDirection(-x, -z)
-	local brain: EnemyBrain.Enemy = if custom and options and options.createBrain
+	local brain: EnemyBrain.Enemy = if custom
+			and options
+			and options.createBrain
 		then options.createBrain(id, x, z, yaw)
 		else EnemyBrain.new(id, def, x, z, yaw)
 	local centerY = ArenaConfig.FloorY + def.height / 2
@@ -530,9 +537,7 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string, o
 		damageMax = damageMax,
 		level = level,
 		xpEligible = if options and options.xpEligible ~= nil then options.xpEligible else false,
-		experienceMultiplier = if options and options.experienceMultiplier
-			then options.experienceMultiplier
-			else 1,
+		experienceMultiplier = if options and options.experienceMultiplier then options.experienceMultiplier else 1,
 		onHealthChanged = if options then options.onHealthChanged else nil,
 		custom = custom,
 		killer = nil,
@@ -637,7 +642,13 @@ end
 	Fires an enemy projectile (Config/Enemies.Projectiles[projectileId]) for a living enemy:
 	faction "Enemies", pre-rolled damage, same hit rules as Infernal Imp fireballs.
 ]]
-function EnemyService.FireProjectile(sourceId: number, projectileId: string, origin: Vector3, direction: Vector3, damage: number): number?
+function EnemyService.FireProjectile(
+	sourceId: number,
+	projectileId: string,
+	origin: Vector3,
+	direction: Vector3,
+	damage: number
+): number?
 	local index = indexOf[sourceId]
 	local record = index and list[index]
 	local spec = EnemiesConfig.Projectiles[projectileId]

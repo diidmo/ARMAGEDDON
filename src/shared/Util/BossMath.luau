@@ -11,7 +11,14 @@ local BossMath = {}
 export type Direction = { x: number, z: number }
 
 -- True if a player circle (px, pz, playerRadius) overlaps the circle (cx, cz, radius).
-function BossMath.insideCircle(cx: number, cz: number, radius: number, px: number, pz: number, playerRadius: number): boolean
+function BossMath.insideCircle(
+	cx: number,
+	cz: number,
+	radius: number,
+	px: number,
+	pz: number,
+	playerRadius: number
+): boolean
 	local dx, dz = px - cx, pz - cz
 	local reach = radius + playerRadius
 	return dx * dx + dz * dz <= reach * reach
@@ -76,7 +83,12 @@ end
 
 -- How many of `requested` summons may spawn: limited by the boss's summon cap and the global
 -- enemy capacity (EnemyService MaxEnemies). Never negative.
-function BossMath.summonAllowance(requested: number, activeSummons: number, maxSummons: number, capacity: number): number
+function BossMath.summonAllowance(
+	requested: number,
+	activeSummons: number,
+	maxSummons: number,
+	capacity: number
+): number
 	return math.max(0, math.min(requested, maxSummons - activeSummons, capacity))
 end
 

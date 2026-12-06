@@ -147,7 +147,8 @@ end
 
 local function fadeAndDestroy(part: BasePart, seconds: number, goal: { [string]: any })
 	goal.Transparency = 1
-	local tween = TweenService:Create(part, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal)
+	local tween =
+		TweenService:Create(part, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal)
 	tween.Completed:Once(function()
 		part:Destroy()
 	end)
@@ -226,7 +227,8 @@ local function showWindup(message: { any })
 		for _, index in { 1, #points } do
 			local edge = points[index] - origin
 			local line = newPart(Vector3.new(0.3, 0.06, edge.Magnitude), TELEGRAPH, 0.2)
-			line.CFrame = CFrame.lookAt(origin + edge / 2 + Vector3.new(0, 0.02, 0), points[index] + Vector3.new(0, 0.02, 0))
+			line.CFrame =
+				CFrame.lookAt(origin + edge / 2 + Vector3.new(0, 0.02, 0), points[index] + Vector3.new(0, 0.02, 0))
 			table.insert(parts, line)
 		end
 		addTelegraph(bossId, parts, nil, radius, windup)
@@ -256,8 +258,11 @@ local function slamImpact(x: number, z: number, radius: number)
 		local rock = newPart(Vector3.new(0.9, 0.7, 0.8), ROCK, 0)
 		rock.Material = Enum.Material.Slate
 		rock.CFrame = CFrame.new(x + math.cos(angle) * 2, FLOOR_Y + 0.5, z + math.sin(angle) * 2)
-		local target = CFrame.new(x + math.cos(angle) * radius * 0.6, FLOOR_Y + 3 + (i % 3), z + math.sin(angle) * radius * 0.6)
-			* CFrame.Angles(i, i * 2, 0)
+		local target = CFrame.new(
+			x + math.cos(angle) * radius * 0.6,
+			FLOOR_Y + 3 + (i % 3),
+			z + math.sin(angle) * radius * 0.6
+		) * CFrame.Angles(i, i * 2, 0)
 		fadeAndDestroy(rock, 0.55, { CFrame = target })
 	end
 end
@@ -266,7 +271,15 @@ local function cleaveImpact(x: number, z: number, dirX: number, dirZ: number, ra
 	local origin = Vector3.new(x, FLOOR_Y + 0.15, z)
 	local points = conePoints(x, z, dirX, dirZ, radius, angle)
 	for i = 1, #points - 1 do
-		for _, wedge in triangle(origin, points[i] + Vector3.new(0, 0.05, 0), points[i + 1] + Vector3.new(0, 0.05, 0), Color3.fromRGB(255, 160, 90), 0.2) do
+		for _, wedge in
+			triangle(
+				origin,
+				points[i] + Vector3.new(0, 0.05, 0),
+				points[i + 1] + Vector3.new(0, 0.05, 0),
+				Color3.fromRGB(255, 160, 90),
+				0.2
+			)
+		do
 			fadeAndDestroy(wedge, 0.3, {})
 		end
 	end

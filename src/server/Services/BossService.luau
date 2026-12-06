@@ -80,7 +80,7 @@ local defeatedCallbacks: { DefeatedCallback } = {}
 local stateObject: Configuration
 
 -- Set for the duration of each boss step (EnemyService passes its own helpers).
-local currentFind: (number, number) -> (boolean, number, number) = function()
+local currentFind: (number, number) -> (boolean, number, number) = function(_x: number, _z: number)
 	return false, 0, 0
 end
 local currentClamp: (number, number) -> (number, number) = function(x, z)
@@ -246,9 +246,7 @@ local function onSummon(brain: BossBrain.Boss, summonId: string)
 		entries = entries,
 	})
 	EnemyService.Broadcast({ "L", brain.id, flat, group.portalTime })
-	print(
-		string.format("[BossService] %s summons %s: %d of %d", boss.def.displayName, summonId, allowance, #order)
-	)
+	print(string.format("[BossService] %s summons %s: %d of %d", boss.def.displayName, summonId, allowance, #order))
 end
 
 local context: BossBrain.Context = {

@@ -87,9 +87,7 @@ local function publish()
 	local bossDef = EnemiesConfig.Definitions[WAVES.BossId]
 	stateObject:SetAttribute(
 		"MonsterLevel",
-		if BOSS_STATES[state] and bossDef
-			then bossDef.level
-			else monsterLevelFor(math.max(wave, startWaveOffset + 1))
+		if BOSS_STATES[state] and bossDef then bossDef.level else monsterLevelFor(math.max(wave, startWaveOffset + 1))
 	)
 	stateObject:SetAttribute("BossId", WAVES.BossId)
 	stateObject:SetAttribute("BossXpEligible", bossXpEligible)
