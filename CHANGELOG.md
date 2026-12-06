@@ -4,6 +4,20 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (P2.1 – Item Foundation)
+- Item data: 40 bases, 22 equipment types, 12 categories with prefix/suffix capacities, 35 affix families / 170 tiers (T5–T1; T0 reserved), stat definitions (six damage types incl. Holy and Chaos, Poison as an ailment, no Energy Shield / Physical Resistance, resistance cap 75 %), one unique fixture (Dawnbreaker).
+- Pure item logic (`Shared/Items`): database validation, seeded RNG, instance ids, weighted generation, local calculation, requirements, validation, versioned serialization with migrations (no reroll on load), tooltip view, names, batch statistics, slot rules, stat aggregation sources.
+- `ItemService` (server-only generation API) and Studio-only `ItemDevService` + Item Inspector.
+- UI design system (`Config/UITheme`, `Util/UIMath`, `Client/UI/UIKit`).
+- 63 new tests (300 total).
+- `docs/ART_DIRECTION.md`; ITEMIZATION_DESIGN §10 (P2.1) and §11 (proposed wing defaults, not approved).
+
+### Changed (P2.1)
+- Developer panel rewritten as an 8-tab developer dashboard with search, argument commands (dropdowns / number inputs), tooltips and feedback; fixed-value dev commands merged into argument commands, validated on the server.
+- Settings rewritten: five categories, volume sliders with %, quality, camera distance, wheel zoom, damage/splash number toggles, read-only controls, Reset to Defaults.
+- Audio Mixer moved into the dashboard's Audio Mixer tab.
+- GAME_DESIGN: damage types (Shadow → Chaos), defences, rarities (Divine not implemented, still open), slots. ROADMAP: Phase 2 = P2.1–P2.9 + Art Pass A1 (supersedes old Phase 2/3 entries).
+
 ### Docs (Wing progression redesign – Celestial Ascension)
 - New `docs/WING_PROGRESSION_DESIGN.md`: permanent, non-tradable wings with their own slot; tiers T5 Awakened → T0 Divine Wings, +0 to +9; RNG enchanting with gold and account-bound materials that never destroys wings; permanent ascension with a no-regression rule; no Robux sales of progression. Supersedes earlier random-drop / affix / tradable wing proposals. Values preliminary; not implemented.
 - GAME_DESIGN (§12 slots and wings, §18 monetization, §20 open), ITEMIZATION_DESIGN §9, TECHNICAL_DESIGN §5 requirement 11, ROADMAP (Celestial Ascension as its own Phase 2 milestone), README docs table.

@@ -32,14 +32,25 @@ Goal: prove that movement, combat and enemy interactions feel good, with one cla
 - Full arena redesign only after core gameplay is settled (M4 got a small configurable lighting fix only).
 - M9 covered: animated lava (pulse, streams, bubbles, eruptions), improved materials, animated portals, pulsing cracks, embers and ash, ambience hooks (lava, portals – asset ids still empty). Still open: authored art, real audio assets, wind ambience.
 
-## Phase 2 – Items & Build Diversity (in preparation – not started)
+## Phase 2 – Items & Build Diversity (started 2026-12-06)
 
-- The detailed itemization design is finalized with the owner first; implementation starts only with the **P2.1 implementation specification**.
-- Basis: the approved `docs/ITEMIZATION_DESIGN.md` (T5–T0 unique and rune hierarchy; only T0 runes are called Divine Runes), preserved unchanged.
-- Prerequisites and security requirements: `docs/PHASE1_REPORT.md` §10 and `TECHNICAL_DESIGN.md` §5 (future economy security).
-- **P2.1** – ordinary itemization foundations (specification pending). Must stay compatible with the separate permanent Wings slot (WING_PROGRESSION_DESIGN.md §11); does **not** implement wing progression.
-- **Celestial Ascension** – permanent wing progression (tiers T5 Awakened → T0 Divine Wings, +0 to +9, account-bound materials, atomic server-side upgrades) as **its own Phase 2 milestone**; number and order set in the Phase 2 plan. Design: `docs/WING_PROGRESSION_DESIGN.md` (approved 2026-12-06, values preliminary). Not started.
-- The phase list below predates this decision; its item/loot/character-system scope will be reconciled with the P2.1 specification.
+This milestone list (from the P2.1 specification §25) **supersedes** the older Phase 2/3 entries under "Later phases". Basis: `docs/ITEMIZATION_DESIGN.md` (T5–T0 unique/rune hierarchy preserved; §10 = P2.1), `docs/WING_PROGRESSION_DESIGN.md`, security requirements `TECHNICAL_DESIGN.md` §5 and `PHASE1_REPORT.md` §10. Stop after each milestone for owner approval.
+
+| # | Milestone | Status | Scope / acceptance criteria |
+|---|---|---|---|
+| P2.1 | Item Foundation | 🟡 Implemented – awaiting owner testing | Item definitions, 40 bases, instances with server ids, rarities Normal/Magic/Rare/Unique, item level 1–255, requirements, quality 0–20 %, implicits, prefixes/suffixes with category capacities, affix tiers T5–T1 (T0 reserved), modifier groups and tags, weighted generation, local stat calculation, validation, versioned serialization (no reroll on load), stat aggregation sources, Studio-only Item Inspector; UI design system, redesigned developer dashboard (8 tabs) and settings (5 categories). Full list: DEVELOPMENT.md → P2.1 acceptance criteria. |
+| P2.2 | Inventory & Equipment | Not started | Server-authoritative inventory, equipping into the 10 slots (+ Wings panel placeholder), item stats feeding the character, tooltips/comparison. |
+| P2.3 | Loot Generation & Filters | Not started | Drops from enemies/bosses, area-level item levels, loot labels, loot filters. |
+| P2.4 | Crafting | Not started | Crafting currencies and atomic crafting (economy requirements §5). |
+| P2.5 | Unique Items | Not started | Unique pool with tiers T5–T0, unique mechanics, drop weights. |
+| P2.6 | Runes | Not started | Rune sockets on skills, T5 Lesser … T0 Divine Runes. |
+| P2.7 | Passive & Skill Trees | Not started | Passive tree and class skill trees as modifier sources. |
+| P2.8 | Celestial Ascension | Not started | Permanent wing progression (WING_PROGRESSION_DESIGN.md; proposed defaults in ITEMIZATION_DESIGN §11). |
+| P2.9 | Build Integration | Not started | All sources (items, runes, passives, wings) through StatAggregator into combat; build balancing pass. |
+
+### Art Pass A1 (separate milestone, not started)
+
+Independent of the P2 numbering; scheduled by the owner. Arena architecture, organic rock meshes, floor textures, directional flowing lava and lava waterfalls, detailed enemies, equipment models, item icons, wing models and animations. Workflow and rules: `docs/ART_DIRECTION.md`.
 
 ## Deferred to Alpha (outstanding, not performed)
 
@@ -48,10 +59,9 @@ Goal: prove that movement, combat and enemy interactions feel good, with one cla
 - Multiplayer validation (2 and 4 players, late join, leaving mid-combat) – DEVELOPMENT.md → Multiplayer test plan.
 - Production security testing (movement abuse, malformed remotes, rate-limit abuse in a published place).
 
-## Later phases (from GDD, not started)
+## Later phases (from GDD, not started; numbering kept from the original list)
 
-- **Phase 2 – Character Systems:** (itemization and rune design drafted in docs/ITEMIZATION_DESIGN.md, not implemented) class selection, attribute allocation and derived stats (prototype done in M6), skill points/allocation, active skill system, cooldowns, mana costs, initial class abilities.
-- **Phase 3 – Loot and Equipment:** base items, rarity, affixes, generation, drops, inventory, equipment, tooltips, equipment stats.
+- ~~Phase 2 – Character Systems~~ and ~~Phase 3 – Loot and Equipment~~ (original GDD list): **superseded** by the Phase 2 milestone list P2.1–P2.9 above. Class selection, more active skills and initial class abilities not covered there will be scheduled with the owner.
 - **Phase 4 – Combat Expansion:** more abilities, crits, resistances, defenses, status effects, projectile behaviors, minions, elites, boss mechanics.
 - **Phase 5 – Campaign:** Celestial Sanctuary, zones, four acts, bosses, rewards, endgame unlock.
 - **Phase 6 – The Abyss:** procedural nodes, map, instances, depth scaling, persistence, encounter types, bosses, failure/retry, rewards.

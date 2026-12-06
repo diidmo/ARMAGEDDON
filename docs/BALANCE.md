@@ -447,6 +447,114 @@ Essential bursts never scale below 1 particle (`VisualQuality.scaledCount`). Tel
 
 Particle kinds (High-quality burst counts): HolySpark 10, GoldenDust 16, Embers 12, Ash 6, Eruption 14, MoltenSparks 14, Rubble 10, DodgeDust 12; 3 pooled emitters per kind; 18 pooled effect lights. Vortex: radius 2.8, 3 swirl arms, swirl 7 rad/s accelerating ×3.5, column 9 studs. Holy Bolt: core 0.55 × glow, trail 0.16 s, cast flash 2.2, impact flash 4.5. Flame of Judgment: light brightness 3 (was 6), flash 3, max 6 spark bursts per frame. Death: dissolve 0.5 s, 6 ash, 8 embers. Boss: slam 10 rocks + 22 embers, cleave arc 14 segments, nova 3 buildup rings, phase pulse 46 (phase III 70), death 5 eruptions over 2.2 s. Level-up: 2 rings, 24 dust. Environment: 20 Hz updates, lava pulse 0.9 rad/s, 10 streams per moat side at 6 studs/s, 10 bubbles every 0.35 s, small eruption every ~2.5 s, embers 6/s per moat side, ash 2/s (all × the preset's environment / particle factor).
 
+### Items – `src/shared/Config/Items/*` (P2.1) [Preliminary, first-pass values, untested in play]
+
+Items have **no gameplay effect yet** (no equipping); these numbers only shape generation and tooltips. Rules and formulas: ITEMIZATION_DESIGN §10.
+
+**General (`Items.luau`)**
+
+| Value | Setting |
+|---|---|
+| Item level | 1–255 |
+| Quality | 0–20 % (quality targets: weapons physical damage; armour pieces and shields armour + evasion) |
+| Rarity weights | Normal 60 / Magic 30 / Rare 10 (`increasedRarity` scales Magic and Rare) |
+| Magic | max 1 prefix + 1 suffix; 50 % chance of two affixes |
+| Rare affix count weights | 3: 40, 4: 35, 5: 15, 6: 7, 7: 2, 8: 1 (capped by capacity, minimum 3) |
+| Affix tiers | T5–T1 (T0 reserved for uniques/runes) |
+| Requirement factor | level requirement = max(base level, floor(highest affix tier ilvl × 0.6)) |
+| Resistance cap | 75 % (hard maximum 90 %) – `Stats.luau` |
+| Batch limit (Inspector) | 1,000 items, 1 s cooldown |
+| Rarity colours | Normal 200,200,200 · Magic 110,140,255 · Rare 240,210,90 · Unique 214,130,54 |
+
+Capacities per category: ITEMIZATION_DESIGN §10.3.
+
+**Bases (`Bases.luau`) – 40 bases.** Weapons: physical damage min–max @ attacks per second (base crit 5 % unless noted in the file). Armour: base armour / evasion.
+
+| Base | Type | Level | Values |
+|---|---|---|---|
+| Rusted Sword | Sword | 1 | 4–9 @ 1.45 |
+| Iron Hatchet | Axe | 4 | 6–12 @ 1.3 |
+| Infernal Cleaver | Axe | 58 | 30–62 @ 1.25 |
+| Templar Mace | Mace | 45 | 26–42 @ 1.3 |
+| Glass Shank | Dagger | 3 | 3–12 @ 1.5 |
+| Obsidian Fang | Dagger | 64 | 14–56 @ 1.5 |
+| Bone Claw | Claw | 5 | 4–10 @ 1.6 |
+| Hellhound Talon | Claw | 52 | 18–40 @ 1.6 |
+| Ashwood Wand | Wand | 2 | 3–6 @ 1.4 |
+| Seraphic Wand | Wand | 70 | 12–22 @ 1.4 |
+| Acolyte Sceptre | Sceptre | 6 | 6–10 @ 1.25 |
+| Archon Sceptre | Sceptre | 95 | 38–62 @ 1.25 |
+| Worn Greatsword | Greatsword | 4 | 10–22 @ 1.3 |
+| Celestial Greatsword | Greatsword | 85 | 70–130 @ 1.35 |
+| Reaver Greataxe | Greataxe | 30 | 32–60 @ 1.2 |
+| Stone Maul | Warhammer | 8 | 14–28 @ 1.1 |
+| Abyssal Warhammer | Warhammer | 140 | 110–190 @ 1.1 (implicit 15–20 % increased local physical damage) |
+| Pilgrim Staff | Staff | 1 | 6–14 @ 1.2 |
+| Staff of the Seraphim | Staff | 110 | 40–80 @ 1.2 |
+| Short Bow | Bow | 1 | 4–12 @ 1.5 |
+| Sunfire Longbow | Bow | 66 | 28–80 @ 1.4 |
+| Wooden Buckler | Shield | 1 | block 20 %, armour 12, evasion 8 |
+| Seraphic Aegis | Shield | 90 | armour 220 |
+| Votive Focus / Halo Focus | Focus | 3 / 75 | implicits only |
+| Hide Quiver | Quiver | 2 | implicits only |
+| Leather Cap / Crusader Helm | Helmet | 1 / 48 | evasion 15 / armour 160 |
+| Novice Robe / Seraph Plate / Abyssal Carapace | Body Armour | 1 / 68 / 160 | evasion 10 / armour 480 / armour 520 + evasion 520 |
+| Cloth Wraps / Templar Gauntlets | Gloves | 1 / 55 | evasion 8 / armour 110 |
+| Pilgrim Sandals / Infernal Greaves | Boots | 1 / 62 | evasion 10 / armour 90 + evasion 90 |
+| Rope Belt / Gatekeeper's Chain | Belt | 1 / 70 | implicits only |
+| Bone Amulet | Amulet | 1 | implicits only |
+| Iron Ring / Ruby Ring | Ring | 1 / 12 | implicits only |
+
+Implicits, attribute requirements, minimum item levels and drop weights: see the file.
+
+**Affixes (`Affixes.luau`) – 35 families, 170 tiers.** Format `T<tier> (min item level): roll range`. Percentages are fractions in the file (0.15 = 15 %). Added damage is `min range / max range`.
+
+| Family | Kind | T5 | T4 | T3 | T2 | T1 |
+|---|---|---|---|---|---|---|
+| LocalAddedPhysical | Prefix | (1) 1–2 to 3–5 | (13) 3–5 to 6–9 | (33) 6–9 to 11–16 | (68) 10–14 to 18–25 | (125) 15–20 to 27–36 |
+| LocalPhysicalPct | Prefix | (1) 15–24 % | (12) 25–39 % | (30) 40–64 % | (65) 65–99 % | (135) 100–139 % |
+| LocalPhysicalAccuracy | Prefix | (1) 15–19 % + 16–20 | (20) 20–24 % + 21–46 | (40) 25–34 % + 47–72 | (75) 35–44 % + 73–97 | – |
+| LocalAddedFire | Prefix | (2) 1–2 to 3–4 | (14) 3–5 to 7–10 | (32) 6–9 to 13–18 | (62) 10–14 to 20–28 | (110) 16–22 to 32–42 |
+| LocalAddedCold | Prefix | (2) 1–2 to 3–4 | (14) 3–4 to 6–9 | (32) 5–8 to 11–16 | (62) 9–12 to 18–25 | (110) 14–19 to 28–38 |
+| LocalAddedLightning | Prefix | (2) 1 to 4–6 | (14) 1–2 to 10–14 | (32) 1–3 to 20–28 | (62) 2–4 to 32–44 | (110) 3–6 to 50–64 |
+| LocalAddedHoly | Prefix | (5) 1–2 to 3–4 | (18) 3–5 to 6–9 | (38) 5–8 to 11–16 | (70) 9–13 to 18–26 | (120) 14–20 to 28–40 |
+| LocalAddedChaos | Prefix | (20) 2–4 to 6–9 | (45) 5–8 to 11–16 | (80) 9–13 to 18–26 | (140) 14–20 to 28–40 | – |
+| SpellDamagePct | Prefix | (1) 10–19 % | (15) 20–34 % | (35) 35–54 % | (70) 55.0–79 % | (140) 80–109.0 % |
+| AddedPhysicalAttacks | Prefix | (3) 1 to 2–3 | (18) 2–3 to 4–5 | (40) 3–4 to 6–8 | (78) 5–6 to 9–11 | (130) 7–8 to 12–15 |
+| MaxLife | Prefix | (1) 10–19 | (18) 20–34 | (40) 35–54 | (75) 55–79 | (150) 80–99 |
+| MaxMana | Prefix | (1) 10–19 | (15) 20–34 | (36) 35–49 | (70) 50–64 | (120) 65–79 |
+| LocalArmourFlat | Prefix | (1) 8–20 | (16) 21–45 | (36) 46–90 | (72) 91–150 | (130) 151–220 |
+| LocalArmourPct | Prefix | (3) 15–26 % | (18) 27–42 % | (38) 43–64 % | (72) 65–91 % | (135) 92–110.0 % |
+| LocalEvasionFlat | Prefix | (1) 8–20 | (16) 21–45 | (36) 46–90 | (72) 91–150 | (130) 151–220 |
+| LocalEvasionPct | Prefix | (3) 15–26 % | (18) 27–42 % | (38) 43–64 % | (72) 65–91 % | (135) 92–110.0 % |
+| MovementSpeed | Prefix | (1) 10 % | (15) 15 % | (40) 20 % | (85) 25 % | (160) 30 % |
+| LocalAttackSpeed | Suffix | (1) 5–7.0 % | (15) 8–10 % | (35) 11–13 % | (70) 14.0–16 % | (120) 17–20 % |
+| CastSpeed | Suffix | (2) 5–8 % | (16) 9–12 % | (36) 13–16 % | (72) 17–20 % | (125) 21–26 % |
+| LocalCritChance | Suffix | (1) 10–14.0 % | (18) 15–19 % | (38) 20–24 % | (74) 25–29.0 % | (128) 30–38 % |
+| GlobalCritChance | Suffix | (5) 10–19 % | (20) 20–29.0 % | (42) 30–39 % | (80) 40–49 % | (140) 50–60 % |
+| CritMultiplier | Suffix | (8) 0.1–0.14 | (22) 0.15–0.19 | (45) 0.2–0.24 | (82) 0.25–0.29 | (150) 0.3–0.38 |
+| LifeRegen | Suffix | (1) 1–2 | (18) 2.1–4 | (38) 4.1–7 | (72) 7.1–11 | (130) 11.1–16 |
+| ManaRegen | Suffix | (2) 10–19 % | (18) 20–29.0 % | (38) 30–44 % | (72) 45–59 % | (125) 60–75 % |
+| Strength | Suffix | (1) 8–12 | (11) 13–17 | (30) 18–22 | (60) 23–27 | (110) 28–35 |
+| Dexterity | Suffix | (1) 8–12 | (11) 13–17 | (30) 18–22 | (60) 23–27 | (110) 28–35 |
+| Intelligence | Suffix | (1) 8–12 | (11) 13–17 | (30) 18–22 | (60) 23–27 | (110) 28–35 |
+| AllAttributes | Suffix | (1) 1–4 | (20) 5–8 | (44) 9–12 | (80) 13–16 | (145) 17–20 |
+| FireResistance | Suffix | (1) 6–11 | (12) 12–17 | (30) 18–23 | (55) 24–29 | (90) 30–35 |
+| ColdResistance | Suffix | (1) 6–11 | (12) 12–17 | (30) 18–23 | (55) 24–29 | (90) 30–35 |
+| LightningResistance | Suffix | (1) 6–11 | (12) 12–17 | (30) 18–23 | (55) 24–29 | (90) 30–35 |
+| HolyResistance | Suffix | (10) 5–9 | (28) 10–15 | (50) 16–21 | (85) 22–27 | (140) 28–33 |
+| ChaosResistance | Suffix | (16) 5–10 | (36) 11–15 | (60) 16–20 | (100) 21–25 | (165) 26–30 |
+| LifeOnHit | Suffix | (8) 2–3 | (24) 4–6 | (50) 7–10 | (90) 11–14 | – |
+| LocalBlock | Suffix | (5) 1–2 | (30) 3–4 | (70) 5–6 | – | – |
+
+Resistances, block and life regeneration are flat points (resistance 30 = +30 %). Tier weights (T5 most common → T1 rarest, e.g. 1000/800/500/200/50 for most families), modifier groups, tags and allowed categories: see the file.
+
+**Unique fixture (`Uniques.luau`):** Dawnbreaker (T5, Rusted Sword, min item level 1): 40–60 % increased local physical damage, adds 2–4 to 6–9 holy damage, 3–5 life on hit.
+
+### Settings – `src/shared/Config/Settings.luau` and `UITheme.luau` (P2.1, UI – not balance)
+
+Camera distance default 70 studs (slider 40–110, step 1); wheel zoom on; damage numbers on; splash numbers on; volume slider step 1 %. Volume defaults stay in `Config/Audio.DefaultVolumes`, quality default in `Config/Quality`. Settings are session-only (not saved). UI scale: reference height 1080, clamped 0.7–1.25.
+
 ### Debug – `src/shared/Config/Debug.luau`
 
 AimMarker: Enabled = true, StudioOnly = true, Diameter = 2, red-orange neon.
