@@ -24,6 +24,10 @@
 	  Infernal Nova raises the arms and gathers a fire orb above the head. Boss messages
 	  (B/X/P/L) are forwarded to BossController (telegraphs, impacts, portals, HUD). The boss has
 	  no floating health bar (the boss HUD shows it).
+	- M9: deaths add pooled ash + ember bursts (VfxController) at the start and midway through
+	  the collapse; a killed boss forwards { "K", id, x, z } to BossController (death
+	  eruption) – purely cosmetic, victory is driven by the server state. Summon vortex
+	  messages L / C are forwarded too. Audio hooks: DemonAttack (melee telegraph), DemonDeath.
 	To replace a placeholder model later, change its MODELS entry only.
 ]]
 
@@ -38,6 +42,8 @@ local CastMath = require(ReplicatedStorage.Shared.Util.CastMath)
 local EnemySnapshot = require(ReplicatedStorage.Shared.Util.EnemySnapshot)
 local SpatialGrid = require(ReplicatedStorage.Shared.Util.SpatialGrid)
 local EffectsController = require(script.Parent.EffectsController)
+local AudioController = require(script.Parent.AudioController)
+local VfxController = require(script.Parent.VfxController)
 
 local R = EnemiesConfig.Rendering
 local STATES = EnemySnapshot.States
@@ -411,7 +417,7 @@ type ClientEnemy = {
 	bossRecovery: number,
 }
 
-type Dying = { visual: Visual, startedAt: number, base: CFrame }
+type Dying = { visual: Visual, startedAt: number, base: CFrame, ashed: boolean, height: number }
 
 type Telegraph = {
 	outer: BasePart,
@@ -737,11 +743,24 @@ local function removeEnemy(id: number, reason: string, now: number)
 	visual.healthGui.Enabled = false
 	if reason == "Killed" then
 		setFlash(visual, false)
-		deathBurst(Vector3.new(enemy.x, FLOOR_Y + enemy.def.height * 0.5, enemy.z))
+		local center = Vector3.new(enemy.x, FLOOR_Y + enemy.def.height * 0.5, enemy.z)
+		local isBoss = enemy.def.attackKind == "Boss"
+		if not isBoss then
+			deathBurst(center)
+			VfxController.Emit("Embers", center, 8)
+			AudioController.Play("DemonDeath", center)
+		else
+			local handler = bossHandler
+			if handler then
+				handler({ "K", id, enemy.x, enemy.z })
+			end
+		end
 		table.insert(dying, {
 			visual = visual,
 			startedAt = now,
 			base = CFrame.new(enemy.x, FLOOR_Y, enemy.z) * CFrame.Angles(0, enemy.yaw, 0),
+			ashed = isBoss, -- the boss death effect is BossController's
+			height = enemy.def.height,
 		})
 	else
 		releaseVisual(visual)
@@ -779,7 +798,10 @@ local function onEnemyEvents(batch: unknown)
 				setState(enemy, STATES.Windup, now)
 			end
 			showTelegraph(message[3], message[4], message[5], message[6])
-		elseif kind == "B" or kind == "X" or kind == "P" or kind == "L" then
+			if type(message[3]) == "number" and type(message[4]) == "number" then
+				AudioController.Play("DemonAttack", Vector3.new(message[3], FLOOR_Y + 2, message[4]))
+			end
+		elseif kind == "B" or kind == "X" or kind == "P" or kind == "L" or kind == "C" then
 			-- M8 boss messages: pose here, telegraphs/effects/portals in BossController.
 			if kind == "B" then
 				local enemy = enemies[message[2]]
@@ -1056,6 +1078,10 @@ local function onRenderStepped()
 			dying[index] = dying[#dying]
 			dying[#dying] = nil
 		else
+			if not entry.ashed and t >= 0.45 then
+				entry.ashed = true -- the body crumbles into ash while it sinks
+				VfxController.Emit("Ash", entry.base.Position + Vector3.new(0, entry.height * 0.3, 0))
+			end
 			local eased = smooth(t)
 			local base = entry.base
 				* CFrame.new(0, -eased * (modelDef.sinkDepth or 3.5), 0)

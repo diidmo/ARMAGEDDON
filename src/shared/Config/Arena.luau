@@ -28,16 +28,28 @@ return table.freeze({
 	MinSpawnDistance = 30, -- never spawn closer than this to a living player
 
 	Crystals = 14, -- glowing infernal crystal clusters along the edges
+	-- M9 static polish (decoration only: CanCollide/CanQuery false, outside the combat space)
+	WallSpikeSpacing = 12, -- studs between spikes on top of the walls
+	WallRuneSpacing = 25, -- glowing rune plates on the inner wall faces
+	LavaCrustPieces = 18, -- dark crust plates floating in the moat
+	Contrast = 0.16, -- ColorCorrection contrast (was 0.12)
 
 	Colors = table.freeze({
 		Floor = { 52, 46, 48 },
 		FloorAlt = { 40, 35, 38 },
 		Wall = { 30, 26, 29 },
 		Trim = { 82, 22, 24 },
-		Crystal = { 255, 46, 40 },
+		-- M9: crystals shifted from pure red to magenta-crimson so red attack telegraphs stay
+		-- the only saturated red on the floor.
+		Crystal = { 214, 40, 104 },
 		Portal = { 255, 70, 30 },
 		Lava = { 255, 84, 20 },
 		Circle = { 120, 26, 24 },
+		-- M9 arena polish
+		LavaCrust = { 46, 22, 18 },
+		Border = { 66, 58, 58 },
+		Rune = { 255, 150, 60 },
+		Spike = { 22, 18, 20 },
 	}),
 
 	-- M5 visibility pass (owner feedback: M4 arena too dark). Dusk light instead of night,

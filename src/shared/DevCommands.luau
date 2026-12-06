@@ -3,9 +3,11 @@
 	Studio-only developer test commands (ids and button labels).
 	The server only creates the DevCommand remote when RunService:IsStudio() is true,
 	so these can never be triggered in a published game.
+	M9: commands with `client = true` run only on the client (DevPanelController: audio test,
+	visual quality presets) and are never sent to the server.
 ]]
 
-export type DevCommand = { id: string, label: string }
+export type DevCommand = { id: string, label: string, client: boolean? }
 
 local commands: { DevCommand } = {
 	{ id = "Damage10", label = "Damage 10" },
@@ -50,6 +52,17 @@ local commands: { DevCommand } = {
 	{ id = "ForceCleave", label = "Force Crescent Cleave" },
 	{ id = "ForceNova", label = "Force Infernal Nova" },
 	{ id = "ForceSummon", label = "Force Summon Legion" },
+	-- M9 summon / effects tests
+	{ id = "SummonNearWall", label = "Summon Legion Near Wall" },
+	{ id = "SummonInCorner", label = "Summon Legion In Corner" },
+	{ id = "SummonRepeat3", label = "Summon Legion x3" },
+	{ id = "BossPhase2", label = "Boss Phase II (HP 69%)" },
+	{ id = "BossPhase3", label = "Boss Phase III (HP 29%)" },
+	{ id = "QualityLow", label = "Visual Quality: Low", client = true },
+	{ id = "QualityMedium", label = "Visual Quality: Medium", client = true },
+	{ id = "QualityHigh", label = "Visual Quality: High", client = true },
+	{ id = "AudioTest", label = "Play All Audio Hooks", client = true },
+	{ id = "VfxTest", label = "Play Effects Showcase", client = true },
 	{ id = "FoJBase", label = "FoJ: Base (clear mods)" },
 	{ id = "FoJTargets2", label = "FoJ: +2 Targets" },
 	{ id = "FoJTargets5", label = "FoJ: +5 Targets" },

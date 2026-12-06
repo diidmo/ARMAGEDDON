@@ -17,7 +17,14 @@
 	  fireball) use an orange-red fire style, are never stopped by demon models, and end where
 	  the server says (hit on a player, wall, or range).
 	Also: cast flash, impact burst, critical-hit burst and floating damage numbers.
-	Placeholder visuals only (final VFX in M9).
+
+	- M9: projectile visuals and damage numbers are POOLED (parts, lights, trails, billboards
+	  are reused, never created per shot once the pool is warm). Holy Bolt = white-hot core,
+	  golden glow, golden trail, holy sparks and a golden cast/impact flash; the imp fireball
+	  keeps the orange-red fire style with embers, so the two never look alike.
+	  Projectile lights and trails follow the visual quality preset (cosmetic only). Crits pop
+	  (scale-in) in gold with "!". Audio hooks: HolyBoltCast, HolyBoltImpact, ImpFireballCast,
+	  EnemyProjectileImpact, CriticalHit (AudioController throttles repeats).
 ]]
 
 local Players = game:GetService("Players")
@@ -29,6 +36,10 @@ local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
 local EnemiesConfig = require(ReplicatedStorage.Shared.Config.Enemies)
 local SkillsConfig = require(ReplicatedStorage.Shared.Config.Skills)
 local Net = require(ReplicatedStorage.Shared.Net)
+local EffectsConfig = require(ReplicatedStorage.Shared.Config.Effects)
+local AudioController = require(script.Parent.AudioController)
+local SettingsController = require(script.Parent.SettingsController)
+local VfxController = require(script.Parent.VfxController)
 
 local FOLDER_NAME = "ClientEffects"
 local CORE_COLOR = Color3.fromRGB(255, 248, 225)
@@ -37,11 +48,17 @@ local CRIT_COLOR = Color3.fromRGB(255, 214, 60)
 local FIRE_CORE = Color3.fromRGB(255, 196, 96)
 local FIRE_GLOW = Color3.fromRGB(255, 72, 18)
 local MAX_DAMAGE_NUMBERS = 60
+local MAX_POOLED_VISUALS = 48 -- per style
+local PARKED = CFrame.new(0, -500, 0)
+local HOLY = EffectsConfig.HolyBolt
 local TOMBSTONE_SECONDS = 5
 
 local EffectsController = {}
 
+type Bundle = { core: BasePart, glow: BasePart, light: PointLight, trail: Trail, hostile: boolean }
+
 type Visual = {
+	bundle: Bundle,
 	core: BasePart,
 	glow: BasePart,
 	origin: Vector3,
@@ -66,6 +83,8 @@ type DamageNumber = {
 	label: TextLabel,
 	age: number,
 	lifetime: number,
+	baseSize: number,
+	pop: number, -- crit scale-in strength (0 = none)
 }
 
 local player = Players.LocalPlayer
@@ -78,6 +97,8 @@ local visuals: { Visual } = {}
 local byServerId: { [number]: Visual } = {}
 local predictedBySeq: { [number]: Visual } = {}
 local damageNumbers: { DamageNumber } = {}
+local damageNumberPool: { DamageNumber } = {}
+local bundlePool: { [boolean]: { Bundle } } = { [true] = {}, [false] = {} }
 local lastSweep = 0
 -- Optional cosmetic hit test against client-rendered enemies (set by EnemyController).
 type TargetProbe = (Vector3, Vector3, number) -> number?
@@ -144,23 +165,17 @@ end
 
 -- Projectile visuals ---------------------------------------------------------------------------
 
-local function createVisual(
-	origin: Vector3,
-	direction: Vector3,
-	speed: number,
-	maxDistance: number,
-	radius: number,
-	hostile: boolean?
-): Visual
+local function buildBundle(hostile: boolean): Bundle
 	local coreColor = if hostile then FIRE_CORE else CORE_COLOR
 	local glowColor = if hostile then FIRE_GLOW else GLOW_COLOR
-	local core = effectPart(Enum.PartType.Ball, Vector3.one * (if hostile then 1 else 0.8), coreColor, 0)
+	local core = effectPart(Enum.PartType.Ball, Vector3.one * (if hostile then 1 else 1.8 * HOLY.coreScale), coreColor, 0)
 	local glow = effectPart(Enum.PartType.Ball, Vector3.one * (if hostile then 2.2 else 1.8), glowColor, 0.55)
 
 	local light = Instance.new("PointLight")
 	light.Color = glowColor
 	light.Range = 10
 	light.Brightness = 2
+	light.Shadows = false
 	light.Parent = core
 
 	local top = Instance.new("Attachment")
@@ -172,26 +187,63 @@ local function createVisual(
 	local trail = Instance.new("Trail")
 	trail.Attachment0 = top
 	trail.Attachment1 = bottom
-	trail.Lifetime = 0.16
 	trail.FaceCamera = true
 	trail.LightEmission = 1
-	trail.Color = ColorSequence.new(coreColor, glowColor)
-	if hostile then
-		trail.Lifetime = 0.25
-	end
+	trail.Color = if hostile
+		then ColorSequence.new(FIRE_CORE, FIRE_GLOW)
+		else ColorSequence.new(CORE_COLOR, Color3.fromRGB(255, 214, 120))
 	trail.Transparency = NumberSequence.new(0.1, 1)
 	trail.WidthScale = NumberSequence.new(1, 0.1)
 	trail.Parent = core
-
-	local cframe = CFrame.lookAt(origin, origin + direction)
-	core.CFrame = cframe
-	glow.CFrame = cframe
+	core.CFrame = PARKED
+	glow.CFrame = PARKED
 	core.Parent = folder
 	glow.Parent = folder
+	return { core = core, glow = glow, light = light, trail = trail, hostile = hostile }
+end
+
+local function acquireBundle(hostile: boolean): Bundle
+	local bundle = table.remove(bundlePool[hostile]) or buildBundle(hostile)
+	local preset = SettingsController.GetPreset()
+	bundle.light.Enabled = preset.projectileLights
+	bundle.trail.Lifetime = (if hostile then 0.25 else HOLY.trailLifetime) * preset.trailLength
+	bundle.trail.Enabled = false
+	bundle.trail:Clear()
+	return bundle
+end
+
+local function releaseBundle(bundle: Bundle)
+	bundle.trail.Enabled = false
+	bundle.light.Enabled = false
+	bundle.core.CFrame = PARKED
+	bundle.glow.CFrame = PARKED
+	local pool = bundlePool[bundle.hostile]
+	if #pool < MAX_POOLED_VISUALS then
+		table.insert(pool, bundle)
+	else
+		bundle.core:Destroy()
+		bundle.glow:Destroy()
+	end
+end
+
+local function createVisual(
+	origin: Vector3,
+	direction: Vector3,
+	speed: number,
+	maxDistance: number,
+	radius: number,
+	hostile: boolean?
+): Visual
+	local bundle = acquireBundle(hostile == true)
+	local cframe = CFrame.lookAt(origin, origin + direction)
+	bundle.core.CFrame = cframe
+	bundle.glow.CFrame = cframe
+	bundle.trail.Enabled = SettingsController.GetPreset().trails
 
 	local visual: Visual = {
-		core = core,
-		glow = glow,
+		bundle = bundle,
+		core = bundle.core,
+		glow = bundle.glow,
 		origin = origin,
 		direction = direction,
 		speed = speed,
@@ -211,6 +263,21 @@ local function createVisual(
 	return visual
 end
 
+-- Impact look per style (essential flash + quality-scaled sparks) and its sound.
+local function impactEffect(position: Vector3, hostile: boolean)
+	if hostile then
+		burst(position, FIRE_GLOW, 0.8, 3.6, 0.25)
+		VfxController.Emit("Embers", position, 8)
+		AudioController.Play("EnemyProjectileImpact", position)
+	else
+		burst(position, CORE_COLOR, 0.5, HOLY.impactFlashSize * 0.6, 0.12)
+		burst(position, GLOW_COLOR, 0.8, HOLY.impactFlashSize, 0.24)
+		VfxController.Emit("HolySpark", position)
+		VfxController.Flash(position, GLOW_COLOR, 1.6, 10, 0.18)
+		AudioController.Play("HolyBoltImpact", position)
+	end
+end
+
 -- Ends a visual: destroys its parts, optionally plays an impact. Map entries are cleaned
 -- by the caller / tombstone sweep.
 local function finishVisual(visual: Visual, impactAt: Vector3?)
@@ -219,10 +286,9 @@ local function finishVisual(visual: Visual, impactAt: Vector3?)
 	end
 	visual.finished = true
 	if impactAt then
-		burst(impactAt, if visual.hostile then FIRE_GLOW else GLOW_COLOR, 0.6, 3.2, 0.22)
+		impactEffect(impactAt, visual.hostile)
 	end
-	visual.core:Destroy()
-	visual.glow:Destroy()
+	releaseBundle(visual.bundle)
 end
 
 local function forget(visual: Visual)
@@ -321,41 +387,54 @@ end
 local function removeDamageNumber(index: number)
 	local number = damageNumbers[index]
 	table.remove(damageNumbers, index)
-	number.anchor:Destroy()
+	number.gui.Enabled = false
+	table.insert(damageNumberPool, number)
 end
 
-local function showDamageNumber(position: Vector3, amount: number, isCrit: boolean, isSplash: boolean)
-	if #damageNumbers >= MAX_DAMAGE_NUMBERS then
-		removeDamageNumber(1)
+local function acquireDamageNumber(): DamageNumber
+	local pooled = table.remove(damageNumberPool)
+	if pooled then
+		pooled.gui.Enabled = true
+		return pooled
 	end
 	local anchor = Instance.new("Attachment")
-	anchor.WorldPosition = position + Vector3.new((math.random() - 0.5) * 1.5, 1.5, 0)
 	anchor.Parent = workspace.Terrain
-
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(140, 48)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 	gui.MaxDistance = 200
 	gui.Parent = anchor
-
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.BuilderSansExtraBold
-	label.TextSize = (if isCrit then 34 else 24) * (if isSplash then 0.75 else 1)
-	label.TextColor3 = if isCrit then CRIT_COLOR else Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.2
-	label.Text = if isCrit then string.format("%d!", amount) else tostring(amount)
 	label.Parent = gui
+	return { anchor = anchor, gui = gui, label = label, age = 0, lifetime = 1, baseSize = 24, pop = 0 }
+end
 
-	table.insert(damageNumbers, {
-		anchor = anchor,
-		gui = gui,
-		label = label,
-		age = 0,
-		lifetime = if isCrit then 1.1 else 0.8,
-	})
+local function showDamageNumber(position: Vector3, amount: number, isCrit: boolean, isSplash: boolean)
+	if #damageNumbers >= MAX_DAMAGE_NUMBERS then
+		removeDamageNumber(1)
+	end
+	local number = acquireDamageNumber()
+	number.anchor.WorldPosition = position + Vector3.new((math.random() - 0.5) * 1.5, 1.5, 0)
+	number.gui.StudsOffsetWorldSpace = Vector3.zero
+	local scale = SettingsController.GetPreset().damageNumberScale
+	number.baseSize = (if isCrit then 34 * scale else 24) * (if isSplash then 0.75 else 1)
+	number.pop = if isCrit then 0.6 else 0
+	number.label.TextSize = number.baseSize
+	number.label.TextColor3 = if isCrit then CRIT_COLOR else Color3.new(1, 1, 1)
+	number.label.TextStrokeColor3 = if isCrit then Color3.fromRGB(90, 30, 0) else Color3.new(0, 0, 0)
+	number.label.TextTransparency = 0
+	number.label.TextStrokeTransparency = 0.2
+	-- The amount shown is exactly the server's applied damage (rounded for display only).
+	local shown = math.floor(amount + 0.5)
+	number.label.Text = if isCrit then string.format("%d!", shown) else tostring(shown)
+	number.age = 0
+	number.lifetime = if isCrit then 1.1 else 0.8
+	table.insert(damageNumbers, number)
 end
 
 local function stepDamageNumbers(dt: number)
@@ -367,6 +446,10 @@ local function stepDamageNumbers(dt: number)
 			removeDamageNumber(index)
 		else
 			number.gui.StudsOffsetWorldSpace = Vector3.new(0, t * 3, 0)
+			if number.pop > 0 then
+				local popT = math.clamp(number.age / 0.15, 0, 1)
+				number.label.TextSize = number.baseSize * (1 + number.pop * (1 - popT))
+			end
 			local fade = math.max(0, (t - 0.6) / 0.4)
 			number.label.TextTransparency = fade
 			number.label.TextStrokeTransparency = 0.2 + fade * 0.8
@@ -403,6 +486,13 @@ local function onProjectileSpawned(
 		elseif skill and skill.projectile then skill.projectile.radius
 		else 0
 	local visual = createVisual(origin, direction, speed, maxDistance, radius, enemyProjectile ~= nil)
+	if enemyProjectile then
+		if skillId ~= "GatekeeperNova" then
+			AudioController.Play("ImpFireballCast", origin)
+		end
+	else
+		AudioController.Play("HolyBoltCast", origin)
+	end
 	visual.confirmed = true
 	visual.serverId = id
 	byServerId[id] = visual
@@ -412,7 +502,7 @@ local function onProjectileEnded(id: number, position: Vector3, reason: string)
 	local visual = byServerId[id]
 	if not visual then
 		if reason ~= "Expired" then
-			burst(position, GLOW_COLOR, 0.6, 3.2, 0.22)
+			impactEffect(position, false)
 		end
 		return
 	end
@@ -444,6 +534,7 @@ local function onDamageDealt(batch: unknown)
 			if isCrit and not isSplash then
 				burst(position, CRIT_COLOR, 1, 5, 0.3)
 				ring(position, CRIT_COLOR, 7, 0.35)
+				AudioController.Play("CriticalHit")
 			end
 		end
 	end
@@ -460,7 +551,11 @@ function EffectsController.SpawnPredicted(
 	maxDistance: number,
 	radius: number
 )
-	burst(origin + direction * 1.5, CORE_COLOR, 0.5, 2.4, 0.14) -- cast flash
+	local flashAt = origin + direction * 1.5
+	burst(flashAt, CORE_COLOR, 0.5, HOLY.castFlashSize, 0.14) -- cast flash
+	ring(flashAt, GLOW_COLOR, HOLY.castFlashSize * 1.6, 0.2)
+	VfxController.Emit("HolySpark", flashAt, 6)
+	AudioController.Play("HolyBoltCast")
 	local visual = createVisual(origin, direction, speed, maxDistance, radius)
 	visual.castSeq = castSeq
 	predictedBySeq[castSeq] = visual

@@ -16,6 +16,9 @@
 	  predicted locally between press and answer.
 	- Visuals: white-gold trail, translucent afterimage, golden particle burst; other players'
 	  dashes are shown from DodgePerformed. No screen shake. No invulnerability.
+	- M9: a streak of 1–3 afterimages along the dash (visual quality preset), pooled dust
+	  bursts at the start and end (VfxController), trail length from the preset, Dodge sound.
+	  Dodge rules are unchanged.
 ]]
 
 local Players = game:GetService("Players")
@@ -31,6 +34,9 @@ local DodgeMath = require(ReplicatedStorage.Shared.Util.DodgeMath)
 local HUDController = require(script.Parent.HUDController)
 local InputController = require(script.Parent.InputController)
 local MovementController = require(script.Parent.MovementController)
+local AudioController = require(script.Parent.AudioController)
+local SettingsController = require(script.Parent.SettingsController)
+local VfxController = require(script.Parent.VfxController)
 
 local RENDER_STEP_NAME = "ArmageddonDodge"
 local RENDER_PRIORITY = Enum.RenderPriority.Input.Value + 2 -- after MovementController
@@ -110,29 +116,7 @@ end
 -- Visuals --------------------------------------------------------------------------------------
 
 local function particleBurst(position: Vector3)
-	local anchor = Instance.new("Part")
-	anchor.Anchored = true
-	anchor.CanCollide = false
-	anchor.CanQuery = false
-	anchor.CanTouch = false
-	anchor.Transparency = 1
-	anchor.Size = Vector3.one * 0.2
-	anchor.CFrame = CFrame.new(position)
-	anchor.Parent = effectsFolder
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Color = ColorSequence.new(TRAIL_COLOR, GOLD)
-	emitter.LightEmission = 1
-	emitter.Size = NumberSequence.new(0.35, 0)
-	emitter.Transparency = NumberSequence.new(0.1, 1)
-	emitter.Lifetime = NumberRange.new(0.25, 0.45)
-	emitter.Speed = NumberRange.new(5, 10)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Rate = 0
-	emitter.Parent = anchor
-	emitter:Emit(14)
-	task.delay(0.8, function()
-		anchor:Destroy()
-	end)
+	VfxController.Emit("DodgeDust", position - Vector3.new(0, 2, 0))
 end
 
 -- Translucent white-gold copy of the character's visible parts at its current pose.
@@ -182,7 +166,7 @@ local function attachTrail(root: BasePart, seconds: number)
 	local trail = Instance.new("Trail")
 	trail.Attachment0 = top
 	trail.Attachment1 = bottom
-	trail.Lifetime = 0.22
+	trail.Lifetime = 0.22 * math.max(0.5, SettingsController.GetPreset().trailLength)
 	trail.LightEmission = 1
 	trail.FaceCamera = true
 	trail.Color = ColorSequence.new(TRAIL_COLOR, GOLD)
@@ -198,10 +182,29 @@ local function attachTrail(root: BasePart, seconds: number)
 	end)
 end
 
-local function playVisuals(character: Model, root: BasePart, duration: number)
+-- Afterimages: the first at the start, the rest spread along the dash (quality preset count).
+local function afterimageStreak(character: Model, duration: number)
 	afterimage(character)
+	local count = math.max(1, SettingsController.GetPreset().afterimages)
+	for i = 2, count do
+		task.delay(duration * (i - 1) / count, function()
+			if character.Parent then
+				afterimage(character)
+			end
+		end)
+	end
+end
+
+local function playVisuals(character: Model, root: BasePart, duration: number)
+	afterimageStreak(character, duration)
 	particleBurst(root.Position)
 	attachTrail(root, duration + 0.05)
+	AudioController.Play("Dodge", root.Position)
+	task.delay(duration, function()
+		if root.Parent then
+			particleBurst(root.Position)
+		end
+	end)
 end
 
 -- Dash movement --------------------------------------------------------------------------------
@@ -317,9 +320,10 @@ local function onDodgePerformed(userId: number, start: Vector3, _finish: Vector3
 	local character = other and other.Character
 	local root = getRoot(character)
 	if character and root and typeof(start) == "Vector3" then
-		afterimage(character)
+		local seconds = if type(duration) == "number" then duration else 0.15
+		afterimageStreak(character, seconds)
 		particleBurst(start)
-		attachTrail(root, (if type(duration) == "number" then duration else 0.15) + 0.1)
+		attachTrail(root, seconds + 0.1)
 	end
 end
 
