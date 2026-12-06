@@ -55,6 +55,7 @@ Folders in `src/` with an `init.*.luau` become the script itself; other files be
 | BossService, BossBrain, BossController | M8 ✅ | Boss framework, The Gatekeeper, telegraphs, boss HUD |
 | SettingsController, AudioController, VfxController, EnvironmentController | M9 | Volumes/quality panel; audio architecture; pooled particles and lights; arena animation |
 | AudioMixerController | M9.1 | Studio-only Audio Mixer (dev panel); never built outside Studio |
+| PerfService, BenchmarkService, PerfController | M10 | Studio-only profiler sampling, benchmarks + lifecycle test, performance panel / report |
 
 ### Camera, movement and aim (M1)
 - Render-step order each frame: movement input (`Input + 1`) → Roblox default camera (`Camera`) → CameraController (`Camera + 1`, overrides) → AimController (`Camera + 2`, uses this frame's camera).
@@ -150,7 +151,7 @@ Server order: PlayerDataService → CharacterService → **ArenaService** → Pr
 
 **Base vs resolved parameters.** `Config/Dodge.Base` is never modified; `DodgeMath.resolve(config, modifiers)` produces the runtime values (clamped by `Limits`). Future dodge modifiers plug in there.
 
-**Movement validation foundation.** The client still owns its character physics (Roblox network ownership). `MovementService` samples every root at 10 Hz and runs `MovementMath.check` (budget with debt, see BALANCE.md), an out-of-bounds test and a wall raycast for large jumps. Violations teleport the root back to the last valid position (Studio warns in Output). Approved movement: dodge grants, respawn/new character and `MovementService.Teleport` (grace period and position reset). **Limitations:** no vertical checks, tolerance allows up to 1.5× walk speed, a client can still manipulate its own timing; not an anti-cheat. Full hardening (M10): per-player statistics, stricter thresholds, network-ownership options.
+**Movement validation foundation.** The client still owns its character physics (Roblox network ownership). `MovementService` samples every root at 10 Hz and runs `MovementMath.check` (budget with debt, see BALANCE.md), an out-of-bounds test and a wall raycast for large jumps. Violations teleport the root back to the last valid position (Studio warns in Output). Approved movement: dodge grants, respawn/new character and `MovementService.Teleport` (grace period and position reset). **Limitations:** tolerance allows up to 1.5× walk speed, a client can still manipulate its own timing; not an anti-cheat. M10 added the vertical and non-finite checks (see §3 M10).
 
 **Players as combat targets.** `CharacterService` registers each living character in `TargetRegistry` (faction `Players`, radius 1.2, height 5.5, `applyDamage` → `CharacterService.ApplyDamage`), updated every Heartbeat and unregistered on death, respawn and leave.
 
@@ -186,6 +187,30 @@ Server order: PlayerDataService → CharacterService → **ArenaService** → Pr
 
 **Rules.** Quality presets never change telegraph geometry, timings or hit logic; essential bursts stay ≥ 1 particle. Effects are destroyed or returned to pools on completion; vortices/telegraphs clear when `BossState.Active` turns false; the boss-death effect is a bounded set of delayed bursts and tweens and never gates victory (victory is the server's `EncounterState`). No new RemoteEvents in M9; client-only dev commands (`DevCommands` entries with `client = true`) never reach the server.
 
+### Performance, security and multiplayer validation (M10)
+
+**Baseline review (code inspection; no Studio measurements taken by Claude).**
+
+| Area | Finding | Action |
+|---|---|---|
+| Enemy simulation | One fixed 20 Hz loop, no per-enemy loops/threads, max 3 catch-up ticks per frame; removal swap is safe while iterating backwards. | Kept. Tick time, max, p95/p99 and measured tick rate added (Studio). |
+| Spatial queries / separation | Uniform grid (8-stud cells); separation queries neighbours within a small radius → roughly O(n·k), not O(n²), as long as enemies do not pile into one cell. Worst case (all 400 in a few cells) degrades towards O(n²). | Query time measured separately (`queryMs`); confirm with the 400-enemy benchmark before optimizing. |
+| TargetRegistry | Grid-backed, unregister on death/clear/leave, ids never reused. | Kept; covered by a lifecycle unit test. |
+| Projectile simulation | Central loop, swept collision. **Bug:** a hit callback that removes other projectiles (Holy Bolt kills the boss → boss cleanup clears enemy projectiles) corrupted the swap-remove loop (skipped/doubled projectiles, possible nil index error). | **Fixed** with `Util/LiveList` (mark during the step, compact afterwards, end once). The raycast filter is still rebuilt each frame while projectiles exist (small allocation; noted as debt). |
+| Skill resolution | Resolved per cast and per Holy Bolt hit (`GetStats` clones a small table per hit). | Kept (cheap); revisit if Phase 2 modifiers grow large. |
+| FoJ targets / splash | Uniform selection from a grid query; splash capped at 60 targets per beam, 20 beams per cast. | Kept. Damage numbers from huge AoE frames are now bounded (below). |
+| Damage numbers | One batch per frame but unbounded: a +5-target / +300 % area cast could put hundreds of entries in one reliable event. | **Bounded:** at most 80 per frame, queue of 400, overflow dropped (cosmetic, counted). |
+| Enemy replication | Reliable lifecycle events batched once per frame; unreliable buffer snapshots of changed enemies + 1 s keyframes, ≤ 806-byte packets, sequence-checked (late/reordered packets ignored). | Kept; traffic counters added. |
+| Client rendering | Enemy models pooled (capped), interpolation per frame, projectile visuals and damage numbers pooled, telegraphs pooled; transient bursts are created and destroyed (tweens). | Kept; counts exposed to the profiler. Transient-burst churn is a candidate for pooling if benchmarks show GC spikes. |
+| VFX / audio / environment | Pooled lights and emitters (quality-scaled), pooled audio voices (24), environment loop throttled to 20 Hz. | Kept. |
+| Boss attacks and summons | Token-guarded pending summons, cleared on death/reset. | Kept; exercised by the lifecycle test. |
+| HUD | Attribute-driven updates. | Not changed. |
+| Instance/connection lifetimes | Per-player state and limiter buckets removed on leave; DevService command timestamps were not (Studio only). | DevService cleanup added. |
+
+**Profiler and benchmarks (Studio only).** `PerfService` (server) publishes one JSON sample per second on `ReplicatedStorage.DevPerf` (only created in Studio). `PerfController` (client) shows it with client numbers in the Performance Panel and prints reports. `BenchmarkService` runs deterministic scenarios (Config/Benchmark) with warm-up and 30/60 s windows, and the lifecycle test. Benchmarks pause waves, make the benchmark player invulnerable (`CharacterService.SetInvulnerable`, Studio only) and auto-cast through `CombatService.DevCast` (the normal validation path with castSeq 0). Benchmark enemies are tag `Bench`, never XP-eligible.
+
+**Movement validation additions.** Non-finite root positions are corrected at once. Vertical rule (`MovementMath.checkVertical`): jumping is disabled, so a root more than 9 studs above the floor for 5 checks in a row (0.5 s) or more than 12 studs below it is corrected; corrections are clamped to grounded height. Respawns, dodges and `Teleport` reset the counters. **Roblox limitation:** each client owns its character's physics; the server only sees replicated results and corrects after the fact. Speed hacks within 1.5× walk speed, small teleports within the slack, and timing manipulation remain possible. Exploit-proof movement would need server-side character simulation (out of scope).
+
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.
 
@@ -209,13 +234,54 @@ All balancing values live in `src/shared/Config/` modules (created as milestones
 
 The server is authoritative. Never trust client-provided damage, XP, currency, item stats, item generation, loot ownership, cooldown completion, attribute/skill allocation, trade results or encounter completion. Validate ability usage, cooldowns, resources, range, targets, item ownership, inventory transactions, progression, remote frequency and encounter state. Inventory/trade transactions must be designed against duplication.
 
+### Remote audit (M10, code review)
+
+Every client → server remote. Order of checks = cheapest first; malformed requests return before any lookup or allocation. No remote lets the client decide damage, crits, XP, attribute totals, skill points, enemy health/death, boss victory or authoritative cooldowns.
+
+| Remote | Rate limit | Validation | Notes |
+|---|---|---|---|
+| `CastRequest(skillId, aimPoint, castSeq)` | 6 burst, 6/s per player | castSeq whole, finite, increasing, < 2³¹ (replays dropped) → skillId string ≤ 32 chars and known → class owns skill → aimPoint `Vector3` with finite components (projectile skills only) → character alive with root → resolved server-side parameters → aim distance/height range → reuse interval (cast time / cooldown, server clock) → mana → beam targets chosen by the server | Damage and crits rolled on hit / impact on the server. Single arena: every player is a member of the one encounter. |
+| `DodgeRequest(seq, dirX, dirZ)` | per-player bucket | seq increasing → alive + root → direction finite, non-zero (normalized on the server) → not dashing → charges/cooldown | Distance and collision computed by the server. |
+| `AllocateAttribute(attributeId, amount)` | 10 burst, 10/s | attributeId string ≤ 32 chars → known attribute → amount whole, ≥ 1, ≤ 1000 and ≤ unspent points | Atomic; result sent to the caller. |
+| `EnemySyncRequest()` | 1 per 2 s | no arguments read | Full sync to the requester only. |
+| `DevCommand(id)` (Studio only) | 0.1 s per player | id string in a whitelist | The remote is created only when `RunService:IsStudio()`; handlers never exist in production. |
+
+Arguments of the wrong type or with NaN/infinite values never raise server errors (type checks come first). Unit tests: `tests/Security.spec.luau`.
+
+### Future economy security requirements (architecture only – not implemented)
+
+Requirements for Phase 2+ inventory, crafting and trading (see ITEMIZATION_DESIGN.md for the item hierarchy):
+1. **Server-authoritative inventory.** Item state lives only on the server; clients send intents (equip slot X, craft recipe Y on item Z), never item data.
+2. **Unique item instance ids.** Every item instance gets a server-generated, never-reused id (e.g. GUID plus a creation counter); ids are the only way clients reference items.
+3. **Atomic crafting.** A craft validates inputs (ownership, quantities, recipe, item state), then removes inputs and creates outputs in one in-memory transaction; failure leaves everything unchanged.
+4. **Transaction validation.** Every inventory mutation goes through one service that checks ownership, existence, stack limits, slot rules and mode (Trade/SSF), and logs a transaction record (id, player, before/after).
+5. **Trading integrity.** Two-phase trade: both offers locked, both confirmed, re-validated, then swapped atomically; any change or disconnect cancels. No item may be in two trades or in a trade and a craft at once.
+6. **Ownership validation.** Each item records its owner and location (inventory, stash, trade escrow); every operation checks both.
+7. **Duplication prevention.** Never copy item records; moves change the location field. Persistence writes include the transaction id so a replayed save cannot resurrect items.
+8. **Persistence failure handling.** Session locking (one server owns a profile), retries with backoff, no gameplay mutation acknowledged before the transaction is queued; `BindToClose` flush.
+9. **Safe retry and recovery.** Transactions are idempotent by id: a retried or replayed transaction is detected and ignored; incomplete trades roll back on load.
+10. **Trade / SSF separation.** Items carry their mode; SSF characters can never receive traded or Trade-mode items (checked in the transaction service, not only in UI).
+
 ## 6. Performance
 
 - One central update loop for enemies (fixed tick ~20 Hz), no per-enemy loops, no server Humanoids on enemies.
 - Spatial grid for hit queries; batched damage numbers; client-only cosmetic effects; object pooling; distance culling; limited particles; cleanup of connections.
-- Test at 25, 50, 100 enemies; optional developer-only stress at 200 and 300.
-- **Engineering targets (not guaranteed limits):** enemy simulation < 2 ms per server frame and < 30 KB/s enemy network traffic per client at 100 enemies; 60 FPS on a mid-range PC.
+- Test at 50, 100, 200 and 400 enemies with the Studio benchmarks (M10, Config/Benchmark).
+- **Engineering targets (preliminary, not verified, not hardware guarantees):** 60+ FPS at 50 and 100 enemies on suitable desktop hardware, aim for 60 FPS at 200, playable at the 400 cap; 20 Hz enemy simulation preserved; enemy simulation below 5 ms per tick in representative encounters; no sustained memory growth across repeated encounter cycles; no unbounded Instances, connections, sounds or effects. Stable frame times (p95/p99) matter more than peak FPS.
 - Avoid premature optimization: measure first.
+
+**Network budget (ESTIMATES from packet formats – not measured; the profiler measures snapshot payload bytes and message counts in Studio).**
+
+| Channel | Size (estimate) | Frequency | Estimate per client |
+|---|---|---|---|
+| EnemySnapshot (unreliable) | 6-byte header + 10 bytes per changed enemy, ≤ 80 per packet | 15 Hz; idle enemies 1×/s (keyframe) | moving: 50 → ~7.5 KB/s, 100 → ~15 KB/s, 200 → ~30 KB/s, 400 → ~60 KB/s; idle 400 → ~4 KB/s |
+| EnemyEvents (reliable, batched per frame) | spawn record ~60–80 B, despawn/health ~15–25 B | on change | bursts at wave start (e.g. 50 spawns ≈ 4 KB once) |
+| DamageDealt (reliable, batched) | ~35–45 B per entry | ≤ 80 entries per frame (M10 cap) | typical tens of entries/s; worst case saturating the cap ≈ 3.5 KB per frame |
+| ProjectileSpawned / Ended (reliable) | ~70 B / ~25 B | per projectile | bounded by projectile caps (600 total, 200 enemy) |
+| BeamCast / BeamImpact | ~40 B per beam | per cast / impact | small |
+| Attributes (player stats, encounter, boss) | per changed value | on change | small |
+
+Roblox adds per-packet overhead that is not included above.
 
 ## 7. Coding conventions
 

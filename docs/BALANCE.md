@@ -140,6 +140,8 @@ Studio-only test presets (`Config/Debug.SkillModifierTests`, not progression): B
 | BeamStagger | 0.06 s | delay between successive beams of one cast |
 | SplashOverlapBetweenBeams | true | splash of one beam may hit enemies hit by other beams of the same cast (prototype rule) |
 | NoTargetRetryDelay | 0.35 s | client retry delay after a "no targets"/refused cast |
+| MaxSkillIdLength | 32 | M10: longer skill ids are rejected before any lookup (technical) |
+| DamageFeedbackMaxPerBatch / DamageFeedbackQueueCapacity | 80 / 400 | M10: damage numbers per frame / waiting; overflow dropped (cosmetic only, technical) |
 
 ### Training dummies – `Config/Debug.TrainingDummies` (Studio only, not balance)
 
@@ -275,6 +277,29 @@ Budget model, sampled every 0.1 s. The budget refills at WalkSpeed × 1.5 = **30
 | Out of bounds | beyond arena half-size + 4 studs → corrected |
 | Wall tunnelling | displacement > 3 studs in one sample is raycast against walls |
 | Spawn / respawn / server teleport | 1.5 s grace, last position reset |
+| Non-finite position (M10) | corrected immediately |
+| Flying (M10) | root > FloorY + 9 studs for 5 checks in a row (0.5 s) → corrected (jumping is disabled) |
+| Fell through the floor (M10) | root < FloorY − 12 studs → corrected |
+
+Attribute allocation: `Config/Attributes.MaxAttributeIdLength` = 32 (M10, technical).
+
+### Benchmarks – `src/shared/Config/Benchmark.luau` (M10, Studio only) [technical, not balance]
+
+| Key | Value | Meaning |
+|---|---|---|
+| Counts | 50 / 100 / 200 / 400 | enemy counts (400 = current MaxEnemies) |
+| Types | Demons / Imps / Mixed | Mixed = MixedImpFraction 1/3 imps |
+| Combat | None / FoJTargets5 / FoJArea300 | Studio FoJ test presets (Config/Debug) |
+| Windows | 30 / 60 s | measurement window |
+| WarmupSeconds | 5 s | discarded before measuring |
+| Seed | 20261206 | deterministic positions |
+| MonsterLevel | 1 | bench enemies; never XP-eligible |
+| SpawnMargin / ClearRadius | 8 / 25 studs | from the walkable edge / around the centre |
+| RefillInterval | 1 s | killed bench enemies respawn (constant load) |
+| AutoCastInterval | 1 s | automatic Flame of Judgment when Combat ≠ None |
+| SummonInterval | 6 s | Boss Summons scenario |
+| Lifecycle | 6 cycles (1 warm-up), 60 enemies, 6 s combat, 10 s boss, 4 s settle | growth verdict: increase > max(2, 5 %) on every step after warm-up = "Growing" |
+| PublishInterval / FrameSamples / PanelRefresh | 1 s / 600 frames / 0.5 s | profiler sampling |
 
 ### Infernal Imp – `Config/Enemies.Definitions.InfernalImp` (M7) [Preliminary]
 
