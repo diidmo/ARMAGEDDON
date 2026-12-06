@@ -4,6 +4,20 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Fixed (M10)
+- Projectile loop corruption when a hit ended the boss encounter (Holy Bolt kills the Gatekeeper while Infernal Nova projectiles fly): removals during the step are now deferred (`Util/LiveList`); every projectile ends exactly once, none is skipped or processed twice.
+
+### Added (M10)
+- Studio Performance Panel and Performance Report (client + server, measured vs engine values, frame-time percentiles, pool and memory counters).
+- Studio benchmarks (Demons / Imps / Mixed × 50 / 100 / 200 / 400, FoJ +5 targets, large AoE, boss summons, 30 / 60 s windows, warm-up, deterministic layout, no XP) and the lifecycle cleanup test.
+- Remote id length checks (`Util/RemoteGuard`); vertical and non-finite movement validation.
+- Security, Lifecycle and Performance unit tests (237 total).
+- Phase 1 completion report, remote audit, network budget estimates, future economy security requirements, multiplayer test plan.
+
+### Changed (M10)
+- Damage numbers are capped at 80 per frame (queue 400, overflow dropped and counted); damage itself is unchanged.
+- M9 and M9.1 recorded as functionally approved.
+
 ### Fixed (M9.1 audio)
 - Positional sounds (Flame of Judgment, imp fireballs, boss attacks) were ~10–15 % volume because the listener was the camera 70–110 studs away: the listener now follows the local character (camera-oriented) with Skill / Enemy / Boss rolloff profiles.
 - Important sounds were silently dropped when frequent sounds filled the 24-slot pool: priority-based slots (Critical / High / Normal / Low), Low capped at 8 slots, eviction of the lowest / oldest lower-priority sound, slots freed when the sound stops.

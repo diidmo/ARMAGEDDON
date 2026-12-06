@@ -5,27 +5,39 @@
 
 	Batch entry: { targetId, position: Vector3, amount, isCrit, damageType, isSplash }
 	Cosmetic only: damage has already been applied on the server.
+
+	M10: the queue is bounded (Util/BoundedQueue, Config/Combat): at most
+	DamageFeedbackMaxPerBatch entries per frame, the rest follow on the next frames, and beyond
+	DamageFeedbackQueueCapacity waiting entries new numbers are dropped (counted for the
+	profiler). Huge AoE frames can therefore never produce unbounded reliable traffic that
+	would delay essential events (spawns, deaths, boss state).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
 local Net = require(ReplicatedStorage.Shared.Net)
+local BoundedQueue = require(ReplicatedStorage.Shared.Util.BoundedQueue)
 
 local DamageFeedback = {}
 
-local queue: { any } = {}
+local queue = BoundedQueue.new(CombatConfig.DamageFeedbackQueueCapacity)
 local remote: RemoteEvent? = nil
+
+-- Studio profiler counters (cumulative; the profiler turns them into rates).
+local counters = { entries = 0, batches = 0 }
 
 function DamageFeedback.Init()
 	remote = Net.event("DamageDealt")
 	RunService.Heartbeat:Connect(function()
 		local event = remote
-		if #queue == 0 or not event then
+		if not event or BoundedQueue.size(queue) == 0 then
 			return
 		end
-		local batch = queue
-		queue = {}
+		local batch = BoundedQueue.take(queue, CombatConfig.DamageFeedbackMaxPerBatch)
+		counters.entries += #batch
+		counters.batches += 1
 		event:FireAllClients(batch)
 	end)
 end
@@ -38,7 +50,12 @@ function DamageFeedback.Push(
 	damageType: string,
 	isSplash: boolean
 )
-	table.insert(queue, { targetId, position, amount, isCrit, damageType, isSplash })
+	BoundedQueue.push(queue, { targetId, position, amount, isCrit, damageType, isSplash })
+end
+
+-- Cumulative counters: entries sent, batches sent, entries dropped, entries waiting.
+function DamageFeedback.GetCounters(): (number, number, number, number)
+	return counters.entries, counters.batches, queue.dropped, BoundedQueue.size(queue)
 end
 
 return DamageFeedback

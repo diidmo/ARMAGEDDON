@@ -15,6 +15,11 @@
 	  friendly fire; player bolts never hit players). Enemy projectiles are capped separately
 	  (Combat.MaxEnemyProjectiles) and removed by ClearFaction() on encounter resets.
 	  A launched projectile keeps flying if its source enemy dies.
+	- M10: the active list is a Util/LiveList. A hit callback may remove OTHER projectiles
+	  (e.g. a Holy Bolt kills the boss → boss cleanup clears every enemy projectile); removals
+	  during the step are only marked and compacted after the loop, so no projectile is skipped,
+	  processed twice or indexed after removal. Each projectile ends (event + counters) once.
+	  Step time is measured for the Studio profiler.
 ]]
 
 local Players = game:GetService("Players")
@@ -25,6 +30,7 @@ local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
 local Net = require(ReplicatedStorage.Shared.Net)
 local CastMath = require(ReplicatedStorage.Shared.Util.CastMath)
 local FactionRules = require(ReplicatedStorage.Shared.Util.FactionRules)
+local LiveList = require(ReplicatedStorage.Shared.Util.LiveList)
 local TargetRegistry = require(script.Parent.Parent.Combat.TargetRegistry)
 
 -- Folders whose parts never block projectiles (targets are hit through TargetRegistry instead).
@@ -48,6 +54,7 @@ export type Projectile = {
 	hitTargets: { [number]: boolean },
 	expiresAt: number,
 	onHit: (Projectile, TargetRegistry.Target, Vector3) -> (),
+	alive: boolean, -- LiveList flag (false once ended)
 }
 
 export type SpawnParams = {
@@ -68,7 +75,7 @@ export type SpawnParams = {
 
 local ProjectileService = {}
 
-local active: { Projectile } = {}
+local active = LiveList.new() :: LiveList.List<Projectile>
 local countByOwner: { [Player]: number } = {}
 local countByFaction: { [string]: number } = {}
 local lastId = 0
@@ -78,6 +85,10 @@ raycastParams.RespectCanCollide = true -- non-collidable decoration does not blo
 
 local spawnedEvent: RemoteEvent
 local endedEvent: RemoteEvent
+
+-- Studio profiler (averaged over ~1 s).
+local stats = { stepMs = 0, stepMsMax = 0, spawnsPerSecond = 0, endsPerSecond = 0 }
+local window = { time = 0, steps = 0, max = 0, spawns = 0, ends = 0, startedAt = os.clock() }
 
 local function refreshRaycastFilter()
 	local ignore: { Instance } = {}
@@ -95,12 +106,12 @@ local function refreshRaycastFilter()
 	raycastParams.FilterDescendantsInstances = ignore
 end
 
--- Removes active[index] (swap-remove; safe while iterating backwards).
-local function removeAt(index: number, position: Vector3, reason: string)
-	local projectile = active[index]
-	active[index] = active[#active]
-	active[#active] = nil
-
+-- Ends a projectile once (safe during the step loop and from hit callbacks).
+local function finish(projectile: Projectile, position: Vector3, reason: string)
+	if not LiveList.kill(active, projectile) then
+		return -- already ended
+	end
+	window.ends += 1
 	local owner = projectile.owner
 	if owner and countByOwner[owner] then
 		countByOwner[owner] = math.max(0, countByOwner[owner] - 1)
@@ -138,14 +149,21 @@ local function findTargetHit(projectile: Projectile, p0: Vector3, p1: Vector3): 
 end
 
 local function step(dt: number)
-	if #active == 0 then
+	local items = active.items
+	if #items == 0 then
 		return
 	end
+	local started = os.clock()
 	refreshRaycastFilter()
-	local now = os.clock()
+	local now = started
 
-	for index = #active, 1, -1 do
-		local projectile = active[index]
+	LiveList.beginIteration(active)
+	-- Projectiles spawned during this step (appended) are first moved next frame.
+	for index = 1, #items do
+		local projectile = items[index]
+		if not projectile.alive then
+			continue
+		end
 		local stepDistance = math.min(projectile.speed * dt, projectile.maxDistance - projectile.traveled)
 		local p0 = projectile.position
 		local p1 = p0 + projectile.direction * stepDistance
@@ -168,16 +186,19 @@ local function step(dt: number)
 			if not ok then
 				warn("[ProjectileService] onHit error: " .. tostring(err))
 			end
+			if not projectile.alive then
+				continue -- removed by the hit callback (e.g. encounter cleanup)
+			end
 			if projectile.pierceLeft > 0 then
 				projectile.pierceLeft -= 1
 				projectile.position = p1
 				projectile.traveled += stepDistance
 			else
-				removeAt(index, hitPosition, "Hit")
+				finish(projectile, hitPosition, "Hit")
 				continue
 			end
 		elseif worldHit then
-			removeAt(index, worldHit.Position, "Blocked")
+			finish(projectile, worldHit.Position, "Blocked")
 			continue
 		else
 			projectile.position = p1
@@ -185,9 +206,29 @@ local function step(dt: number)
 		end
 
 		if projectile.traveled >= projectile.maxDistance - 1e-6 or now >= projectile.expiresAt then
-			removeAt(index, projectile.position, "Expired")
+			finish(projectile, projectile.position, "Expired")
 		end
 	end
+	LiveList.endIteration(active)
+
+	local elapsed = os.clock() - started
+	window.time += elapsed
+	window.steps += 1
+	window.max = math.max(window.max, elapsed)
+end
+
+local function updateStats()
+	local now = os.clock()
+	local span = now - window.startedAt
+	if span < 1 then
+		return
+	end
+	stats.stepMs = if window.steps > 0 then window.time / window.steps * 1000 else 0
+	stats.stepMsMax = window.max * 1000
+	stats.spawnsPerSecond = window.spawns / span
+	stats.endsPerSecond = window.ends / span
+	window.time, window.steps, window.max, window.spawns, window.ends = 0, 0, 0, 0, 0
+	window.startedAt = now
 end
 
 function ProjectileService.Init()
@@ -196,11 +237,14 @@ function ProjectileService.Init()
 end
 
 function ProjectileService.Start()
-	RunService.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(function(dt)
+		step(dt)
+		updateStats()
+	end)
 	Players.PlayerRemoving:Connect(function(player)
-		for index = #active, 1, -1 do
-			if active[index].owner == player then
-				removeAt(index, active[index].position, "Expired")
+		for _, projectile in table.clone(active.items) do
+			if projectile.owner == player then
+				finish(projectile, projectile.position, "Expired")
 			end
 		end
 		countByOwner[player] = nil
@@ -210,7 +254,7 @@ end
 -- Creates a projectile. Returns its id, or nil if a limit was reached.
 function ProjectileService.Spawn(params: SpawnParams): number?
 	local owner = params.owner
-	if #active >= CombatConfig.MaxProjectilesTotal then
+	if active.aliveCount >= CombatConfig.MaxProjectilesTotal then
 		return nil
 	end
 	if owner and (countByOwner[owner] or 0) >= CombatConfig.MaxProjectilesPerPlayer then
@@ -242,8 +286,10 @@ function ProjectileService.Spawn(params: SpawnParams): number?
 		hitTargets = {},
 		expiresAt = os.clock() + params.maxDistance / params.speed + CombatConfig.ProjectileLifetimeGrace,
 		onHit = params.onHit,
+		alive = true,
 	}
-	table.insert(active, projectile)
+	LiveList.add(active, projectile)
+	window.spawns += 1
 	if owner then
 		countByOwner[owner] = (countByOwner[owner] or 0) + 1
 	end
@@ -266,15 +312,20 @@ function ProjectileService.GetActiveCount(faction: string?): number
 	if faction then
 		return countByFaction[faction] or 0
 	end
-	return #active
+	return active.aliveCount
+end
+
+-- Studio profiler: step timing (ms, averaged over ~1 s) and spawn/end rates.
+function ProjectileService.GetStats(): { stepMs: number, stepMsMax: number, spawnsPerSecond: number, endsPerSecond: number }
+	return stats
 end
 
 -- Removes every projectile of a faction (e.g. enemy projectiles on an encounter reset).
 function ProjectileService.ClearFaction(faction: string, reason: string?)
-	for index = #active, 1, -1 do
-		local projectile = active[index]
-		if projectile.ownerFaction == faction then
-			removeAt(index, projectile.position, reason or "Expired")
+	-- Iterate a copy: outside the step loop finish() compacts the live array immediately.
+	for _, projectile in table.clone(active.items) do
+		if projectile.alive and projectile.ownerFaction == faction then
+			finish(projectile, projectile.position, reason or "Expired")
 		end
 	end
 end

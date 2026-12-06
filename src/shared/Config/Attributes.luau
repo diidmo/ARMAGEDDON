@@ -29,6 +29,7 @@ local Attributes = {
 
 	-- Allocation requests (server validation).
 	MaxPointsPerRequest = 1000,
+	MaxAttributeIdLength = 32, -- M10: longer attribute ids are rejected unread
 	AllocationRequestBurst = 10,
 	AllocationRequestsPerSecond = 10,
 }

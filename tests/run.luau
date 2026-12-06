@@ -31,6 +31,9 @@ local SPECS: { { name: string, spec: (any) -> () } } = {
 	{ name = "Audio", spec = require("./Audio.spec") },
 	{ name = "AudioMix", spec = require("./AudioMix.spec") },
 	{ name = "VisualEffects", spec = require("./VisualEffects.spec") },
+	{ name = "Security", spec = require("./Security.spec") },
+	{ name = "Lifecycle", spec = require("./Lifecycle.spec") },
+	{ name = "Performance", spec = require("./Performance.spec") },
 }
 
 local t = TestKit.new()

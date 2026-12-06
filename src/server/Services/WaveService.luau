@@ -287,6 +287,17 @@ function WaveService.ResetBossEncounter()
 	end
 end
 
+-- M10 Studio benchmarks: explicit pause (true) / resume (false); no-op if already in that state.
+function WaveService.SetPaused(paused: boolean)
+	if (state == "Paused") ~= paused then
+		WaveService.TogglePaused()
+	end
+end
+
+function WaveService.GetState(): string
+	return state
+end
+
 -- Dev: pause/resume the encounter. Pausing removes wave enemies (dev enemies stay).
 function WaveService.TogglePaused(): boolean
 	if state == "Paused" then

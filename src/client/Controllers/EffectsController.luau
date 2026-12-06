@@ -592,4 +592,16 @@ function EffectsController.Start()
 	end)
 end
 
+-- M10 Studio profiler: projectile visuals, damage numbers (active / pooled), pooled bundles and
+-- transient effect parts currently in the effects folder.
+function EffectsController.GetStats(): { [string]: number }
+	return {
+		projectileVisuals = #visuals,
+		damageNumbers = #damageNumbers,
+		damageNumbersPooled = #damageNumberPool,
+		bundlesPooled = #bundlePool[true] + #bundlePool[false],
+		effectInstances = if folder then #folder:GetChildren() else 0,
+	}
+end
+
 return EffectsController

@@ -20,6 +20,8 @@ local SERVICE_ORDER = {
 	"WaveService",
 	"ProgressionService", -- XP from eligible kills, attribute allocation (M6)
 	"TrainingDummyService", -- inert outside Studio
+	"PerfService", -- M10: Studio-only server performance sampling
+	"BenchmarkService", -- M10: Studio-only benchmarks + lifecycle test (registers dev commands)
 	"DevService", -- inert outside Studio
 }
 

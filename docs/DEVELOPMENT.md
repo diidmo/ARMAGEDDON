@@ -3,13 +3,13 @@
 ## Current status
 
 - **Phase:** 1 – Core Prototype
-- **Milestone:** **M9.1 – Audio fix and mixing** implemented, CI green, **awaiting the owner's Studio retest**. M10 not started (requires approval).
-- **M9:** **visuals approved**; **audio partially approved** – 21 of 24 audio categories passed, all 28 assets load, no red errors. Failed: Flame of Judgment audio, Infernal Imp audio, Boss Death + Victory audio (poorly mixed / partly missing) → fixed in M9.1, **pending retest**.
+- **Milestone:** **M10 – Performance, security and multiplayer validation** implemented, CI green, **awaiting the owner's Studio profiling, multiplayer tests and explicit approval of Phase 1**. Phase 2 not started (requires approval). Phase 1 completion report: `docs/PHASE1_REPORT.md`.
+- **M9 and M9.1:** **functionally approved** (2026-12-06). The player reports that everything now works, including the previously failed Flame of Judgment, Infernal Imp, Boss Death, Victory and audio-mixing issues. All 28 audio assets are configured and load in Studio. Individual Audio Mixer and audio-diagnostics criteria were covered only by this general approval, not checked one by one.
 - **M8:** **approved** – all 33 manual playtest categories passed. Owner change request at approval: replace the corner/portal summon locations with a circular formation around the boss with lava vortices (done in M9).
 - **M7:** **approved** – the outstanding full dodge-direction test (criterion 2) **passed in the M8 test run – now verified**.
 - **M0–M3, M5:** approved. **M6:** approved (XP eligibility verified in the M7 run).
 - **M4:** functionally approved. Training dummies verified in the M7 run.
-- **Still unverified (all milestones):** multiplayer behaviour, late join, and quantitative performance benchmarks (M4 criteria 17–18; full measurements are M10). The M9.1 mix (base volumes, priorities, ducking, rolloff) has **not been listened to** – the values are preliminary starting points, not a verified balanced mix.
+- **Still unverified (all milestones):** multiplayer behaviour, late join, and every quantitative performance number (M4 criteria 17–18; the M10 benchmarks are ready but no Studio measurements exist yet). The M9.1 base volumes remain preliminary starting values (approved by the player's general listening test, not measured).
 
 ## Completed work
 
@@ -131,6 +131,20 @@ Owner playtest of M9 audio: 21/24 passed; FoJ, Imp and Boss Death / Victory audi
 - **Studio audio debug** (dev panel): "Audio Debug: Toggle Live Log" (rate-limited live lines: sound, source script, started / rejection reason, effective volume) and "Audio Debug: Print Recent + Counters" (last events incl. interrupted / completed, plus counters). Reasons: MissingAsset, NotLoaded, Muted, RateLimited, ConcurrencyLimited, InvalidPosition, PoolUnavailable, EncounterCleanup. Bounded log (200 events).
 - No asset ids, combat mechanics, progression, skills or boss balance changed.
 
+### M10 – Performance, security and multiplayer validation (2026-12-06)
+
+Nothing below was measured or played by Claude; all performance numbers must come from the owner's Studio runs. Technical values are **[Preliminary]**.
+- **Baseline review** of simulation, spatial queries, separation, projectiles, TargetRegistry, skill resolution, FoJ targeting/splash, replication, interpolation, pooling (models, projectiles, damage numbers, VFX, audio), environment animation, boss attacks/summons, HUD, remote traffic, allocation and lifetimes – findings and expected bottlenecks in `TECHNICAL_DESIGN.md` §3 "Performance, security and multiplayer validation (M10)".
+- **Fixed (verified by code inspection and a unit test of the same pattern):** a projectile hit that ended the boss encounter (Holy Bolt kills the Gatekeeper while Infernal Nova projectiles fly) removed enemy projectiles in the middle of the projectile loop – projectiles could be skipped or processed twice and the loop could index a removed entry (server error). `ProjectileService` now uses `Util/LiveList` (mark, then compact after the loop; each projectile ends exactly once). No gameplay rule changed.
+- **Bounded cosmetic traffic:** damage numbers are sent at most 80 per frame (the rest follow), at most 400 wait, overflow is dropped and counted (`Util/BoundedQueue`, `Config/Combat`). Damage itself is unaffected.
+- **Remote hardening:** skill and attribute ids longer than 32 characters are rejected before any lookup (`Util/RemoteGuard`); full audit table in `TECHNICAL_DESIGN.md` §5.
+- **Movement validation:** non-finite positions corrected at once; vertical rule (sustained flying > 9 studs above the floor for 0.5 s, or > 12 studs below it, corrected); limitations documented.
+- **Studio profiler:** Performance Panel and Performance Report (dev panel) – client FPS (now / average), frame-time p50/p95/p99/max, 1 % low, enemies, projectiles, VFX, damage numbers, audio voices, pools, server enemy-tick mean/p95/p99/max, measured tick rate, neighbour-query time, projectile step time, snapshot KB/s, reliable message rates, damage-number rate/drops, client and server memory, Lua heap and instance counts. Values are labelled MEASURED (game code) or ENGINE (Roblox Stats).
+- **Studio benchmarks:** Type (Demons / Imps / Mixed) × Count (50 / 100 / 200 / 400) × Combat (None / FoJ +5 targets / FoJ +300 % area) × Window (30 / 60 s), 5 s warm-up, deterministic positions (seed), constant load (refill), auto-cast, Boss Summons scenario, printed server + client reports with the test conditions. No XP, no progression changes.
+- **Lifecycle test:** 6 cycles of enemy group → combat → boss → phase II/III summons → reset, counters sampled after each cycle on server and client, growth verdict per counter (first cycle = warm-up).
+- **Automated tests:** Security, Lifecycle and Performance specs (36 new tests).
+- **Documentation:** Phase 1 completion report (`docs/PHASE1_REPORT.md`), future economy security requirements (`TECHNICAL_DESIGN.md` §5), network budget estimates (§6), multiplayer test plan and profiling instructions below.
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -158,13 +172,15 @@ Owner playtest of M9 audio: 21/24 passed; FoJ, Imp and Boss Death / Victory audi
 | 2026-12-06 | M9 audio ids (28 owner-supplied assets): StyLua, Selene, Lune, `rojo build` | GitHub Actions CI | **Passed** – 179 tests (177 + 2 new audio-id tests), 0 lint warnings, place builds (first run) |
 | 2026-12-06 | M9 in Studio (visuals + audio) | Owner | **Visuals approved. Audio 21/24 passed** – all 28 assets load, no red errors; failed: Flame of Judgment audio, Infernal Imp audio, Boss Death + Victory audio (fixed in M9.1) |
 | 2026-12-06 | M9.1: StyLua, Selene, Lune (+ AudioMix spec), `rojo build` | GitHub Actions CI | **Passed** – 201 tests (179 previous + 22 new AudioMix tests), 0 lint errors/warnings, place builds (earlier runs: formatting, one unused variable, and one wrong test expectation – eviction now picks the lowest priority first, then the oldest) |
-| 2026-12-06 | M9.1 audio retest in Studio (3 failed categories + mixer) | Owner | **Pending** |
+| 2026-12-06 | M9.1 audio retest in Studio | Owner (player) | **Passed – M9 and M9.1 functionally approved.** Player reports everything works; FoJ, Imp, Boss Death, Victory and mixing issues resolved. Mixer/diagnostics criteria covered only by this general approval. |
+| 2026-12-06 | M10: StyLua, Selene, Lune (+ Security, Lifecycle, Performance specs), `rojo build` | GitHub Actions CI | **Passed** – 237 tests (201 previous + 36 new: Security 15, Lifecycle 12, Performance 9), 0 lint errors/warnings, place builds (first run: formatting and one wrong test expectation in the new growth-verdict test, fixed) |
+| – | M10 benchmarks, lifecycle test, multiplayer (2 and 4 players) in Studio | Owner | **Pending** |
 
 ## Known issues
 
 - Studio shows `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type` (x2). No project code loads assets, so this comes from Studio or a plugin, not ARMAGEDDON. Harmless; ignored unless it starts affecting the game.
 - M1: default Roblox keyboard controls are disabled, so mobile/gamepad movement does not work yet (PC-only for Phase 1; InputController abstraction comes with skills in M3).
-- M1: WalkSpeed is applied on the client. Since M7 the server validates movement with a tolerant budget model (see M7 notes); full hardening is M10.
+- M1: WalkSpeed is applied on the client. The server validates movement with a tolerant budget model (M7) plus vertical / non-finite checks (M10); it is not exploit-proof (client network ownership).
 - M1: the aim plane is the floor height under the character; on multi-level terrain the aim point uses the character's current floor (fine for the flat Phase 1 arena).
 - M1: character still faces its movement direction; facing the aim point while casting is part of M3.
 - M2: if a movement key is still held when chat closes, it must be pressed again to move (intentional: prevents stuck movement).
@@ -231,8 +247,33 @@ Owner playtest of M9 audio: 21/24 passed; FoJ, Imp and Boss Death / Victory audi
 - M9.1: Victory requires a real encounter (Start Boss Encounter or wave 10); a boss spawned with "Spawn Gatekeeper" has no Victory state, so no Victory sound.
 - M9.1: the listener follows the local character; sounds near the camera but far from the character (rare in this camera setup) are quieter than before.
 - M9.1: Audio Mixer changes are session-local and are lost when the play session stops.
+- M10: no performance numbers exist yet – the profiler and benchmarks are ready, the owner's Studio runs are pending. Studio Play Solo runs server and client in one process, so memory and frame times include both; final numbers need a published test place or a Team Test.
+- M10: benchmarks pause waves and restart the normal wave flow from wave 1 afterwards (also if waves were paused before the benchmark). The benchmark player is invulnerable only while a benchmark runs.
+- M10: auto-cast Flame of Judgment during benchmarks shares the player's server cooldown; pressing E yourself during a benchmark may show a cooldown refusal.
+- M10: the lifecycle test cannot force garbage collection (Roblox does not allow it), so Lua heap / memory verdicts can show "Growing" from GC timing; repeat with more cycles before calling it a leak. Enemy, projectile, beam and summon counters must return to 0 – those are exact.
+- M10: neighbour-query timing adds two clock reads per enemy per tick in Studio; production is unaffected.
+- M10: the projectile raycast filter is rebuilt every frame while projectiles exist (small allocation; technical debt). Transient effect bursts are created and destroyed rather than pooled (candidate if benchmarks show GC spikes).
+- M10: movement validation tolerates speed up to 1.5× walk speed, short teleports within the slack and brief airborne moments; a client still controls its own character physics. Not exploit-proof.
+- M10: multiplayer, late join and leaving during combat have never been tested (no multi-client Studio run yet) – see the multiplayer test plan.
 - M9: no FPS or memory measurements were taken for the new effects; Low/Medium/High only reduce cosmetic work, the actual performance gain is unmeasured.
 - Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
+
+## M10 acceptance criteria
+
+1. The Performance Panel opens from the dev panel (Studio) and shows client and server values; the Performance Report prints readable text in Output.
+2. Every benchmark scenario runs (Demons / Imps / Mixed at 50, 100, 200, 400; FoJ +5 targets; FoJ +300 % area; Boss Summons) with warm-up, 30 s and 60 s windows, and prints a server and a client report with the test conditions.
+3. Benchmarks award no XP and change no progression; waves, invulnerability and the FoJ preset are restored afterwards.
+4. Measured results are recorded in "Performance measurements" (with hardware), including whether the preliminary goals were met.
+5. The lifecycle test completes 6 cycles; enemies, projectiles, beams and summons return to 0 after every reset; active client counts return to 0; no counter is "Growing" after the warm-up cycle (or a longer repeat shows it is GC timing).
+6. Killing the boss with Holy Bolt while Infernal Nova projectiles are in flight causes no red error and victory happens once.
+7. Huge AoE casts (FoJ +5 targets / +300 % area into 200+ enemies) show damage numbers without stalling spawns, deaths or boss state; no red errors.
+8. Movement: normal walking, dodging, respawning and dev teleports are never corrected; noclip/fly/speed tools (if tested) are corrected (Output warnings in Studio).
+9. Malformed remote requests (if tested with the command bar) cause no server errors and no effects.
+10. Two-player and four-player local server tests pass (multiplayer test plan).
+11. Audio (M9.1) and visuals (M9) still work; no regressions in previously approved systems.
+12. No red script errors.
+13. All automated checks pass.
+14. The Phase 1 completion report is reviewed by the owner.
 
 ## M9.1 acceptance criteria
 
@@ -462,10 +503,71 @@ Base volume and priority: see `docs/BALANCE.md` (Audio) – M9.1.
 
 ## Performance measurements
 
-Still not measured (M4 benchmarks were not part of the owner's test run). M4 numbers must be read from the Studio dev panel readout (FPS, server sim ms/tick, snapshot KB/s) by the owner. Nothing has been measured yet; full measurements are M10.
+**No measurements exist yet.** Claude cannot run Studio; every number must come from the owner's runs. Record the machine (CPU, GPU, RAM), Studio quality level, game quality preset and whether it was Play Solo or a local server.
 
-| Date | Enemies | Client FPS | Server sim (ms/tick) | Snapshot traffic (KB/s) | Machine / notes |
-|---|---|---|---|---|---|
-| – | 25 | – | – | – | pending |
-| – | 50 | – | – | – | pending |
-| – | 100 | – | – | – | pending |
+### How to profile (Studio)
+1. Start Rojo (`rojo serve C:\Users\<you>\Documents\GitHub\ARMAGEDDON`), connect the plugin, press **Play** (F5).
+2. Dev panel (left) → **Performance Panel (open/close)**. The panel (top-right) refreshes twice per second:
+   - CLIENT – FPS now, average FPS and frame-time p50/p95/p99/max over the last 600 frames, 1 % low FPS; rendered enemies, pooled models, telegraphs, projectile visuals, damage numbers, effect parts, lights, audio voices; quality preset; client memory, Lua heap, instances, receive kbps.
+   - SERVER – enemies (by tag) and caps, projectiles, targets, pending beams and summons, enemy tick mean/p95/p99/max, measured tick rate (target 20), neighbour-query and projectile step time, snapshot KB/s, EnemyEvents messages/s, damage numbers/s (dropped / waiting), server memory, Lua heap, instances, send kbps.
+   - MEASURED = timed or counted by game code; ENGINE = Roblox Stats values. In Play Solo server and client share one process.
+3. Dev panel → **Performance Report → Output** prints the same values as text (copy from the Output window: click into it, Ctrl+A, Ctrl+C).
+4. For lower Studio overhead close other plugins/windows; for more realistic numbers repeat the important runs in a local server (below).
+
+### Benchmark scenarios (Studio dev panel)
+Settings buttons (each click prints the new settings in Output and shows them in the panel under BENCHMARK):
+- **Bench: Type** – Demons → Imps → Mixed (2 demons : 1 imp).
+- **Bench: Count** – 50 → 100 → 200 → 400.
+- **Bench: Combat** – None → FoJTargets5 (Flame of Judgment +5 targets) → FoJArea300 (Flame of Judgment +300 % area = large AoE splash).
+- **Bench: Window** – 30 s → 60 s.
+
+Run: **Bench: Start**. The player is moved to the arena centre and made invulnerable, waves pause, the enemies spawn at fixed positions (seed 20261206, level 1, no XP), 5 s warm-up, then the measurement window. Killed enemies are refilled every second; with Combat ≠ None, Flame of Judgment is cast automatically every second. At the end Output shows **BENCHMARK – SERVER** and **BENCHMARK – CLIENT** reports; everything is cleaned up and waves restart from wave 1. **Bench: Stop + Clean Up** cancels at any time.
+
+| # | Scenario | Settings (Type / Count / Combat / Window) |
+|---|---|---|
+| B1–B4 | Lesser Demons only | Demons / 50, 100, 200, 400 / None / 30 s |
+| B5–B8 | Infernal Imps only | Imps / 50, 100, 200, 400 / None / 30 s |
+| B9–B12 | Mixed | Mixed / 50, 100, 200, 400 / None / 30 s |
+| B13–B14 | FoJ with additional targets | Mixed / 100 and 200 / FoJTargets5 / 30 s |
+| B15–B16 | Large AoE splash | Mixed / 100 and 200 / FoJArea300 / 30 s |
+| B17 | Boss summons | **Bench: Boss Summons** (Gatekeeper, forced Summon Legion every 6 s, uses the Window setting) |
+| B18 | Long run (stability) | Mixed / 200 / FoJTargets5 / 60 s |
+| L1 | Repeated encounter resets / memory | **Lifecycle: Run Cleanup Cycles** (6 cycles ≈ 2 minutes) |
+
+Repeat each important run twice (results should be close; the layout is identical) and once with the game quality preset on Low (gear button → Low).
+
+### Lifecycle (cleanup) test
+**Lifecycle: Run Cleanup Cycles** repeats 6 times: 60 mixed enemies → 6 s of automatic Flame of Judgment (+5 targets) → Gatekeeper (no XP) → phase II and phase III summons → full reset → 4 s settle → sample. Output prints one line per cycle and final tables (server and client) with a verdict per counter: **Stable**, **Growing** (steady increase after the warm-up cycle – investigate) or **Insufficient**. Enemies, projectiles, pending beams and pending summons must be 0; client active counts (enemies, dying, telegraphs, projectile visuals, damage numbers, lights, voices) must be 0; pooled counts may stay above 0 (reused). Memory and Lua heap can move with garbage collection.
+
+### Multiplayer test plan (local server)
+**Start a local server:** Studio → **Test** tab → in the "Clients and Servers" group choose **Local Server**, set the player count to **2** (or **4**), click **Start**. Studio opens one server window and one window per client (Player1, Player2…). Each client window has its own dev panel; dev commands affect only the player who clicks them. Stop with **Cleanup** in the server window. (Multiple clients on one PC are slow – judge correctness, not FPS.)
+
+Two-player (repeat the starred items with four players):
+1. ★ Both players spawn in the arena; both HUDs show health, mana, XP; the wave countdown is the same for both.
+2. ★ Both attack the same demon (Holy Bolt): one damage number per hit on both screens, it dies once, only the killing-blow player gets XP (watch the XP bars).
+3. Enemies chase the nearest living player; move apart and watch them split.
+4. Imp fireballs hit the player they fly into (either player); player bolts pass through the other player (no friendly fire).
+5. Dodge on Player1 is visible on Player2 (afterimage), no double movement.
+6. ★ Start Boss Encounter: boss health bar, phase changes, telegraphs, slam/cleave/nova and summon vortices are identical on all clients; victory banner once for everyone; boss XP only to the killing blow.
+7. One player dies (dev **Kill**) while the other fights: the wave continues; the dead player respawns after the delay with full progression.
+8. All players die: the encounter resets to wave 1 (no stuck enemies, pending beams or summons).
+9. A player leaves mid-combat (close the client window): no errors in the server Output; their projectiles disappear; enemies retarget.
+10. ★ Late join during an active wave: while the local server runs, add a client from the **Test** tab (recent Studio versions let you start another client against the running server – the exact button label depends on your Studio version). The new client must see every live enemy at the right place and the current wave/HUD. If your Studio cannot add a client to a running server, mark late join as "not testable locally" (it then needs a published test place).
+11. ★ Late join during an active boss encounter: the boss, health bar, phase and summons appear correctly.
+12. Encounter cleanup: Restart Encounter / Reset Boss Encounter on one client clears enemies and effects on all clients.
+13. Audio and VFX: each skill sound and effect plays once per event on every client (no duplicates), boss sounds audible for everyone.
+14. No red errors in any window.
+
+### Results
+
+| Date | Run | Enemies | Client avg FPS | Frame p95 / p99 (ms) | Server tick mean / p95 (ms) | Tick rate | Snapshot KB/s | Memory start → end | Machine / quality / notes |
+|---|---|---|---|---|---|---|---|---|---|
+| – | B1–B18 | 50–400 | – | – | – | – | – | – | pending (owner) |
+
+| Date | Lifecycle run | Verdicts (server / client) | Notes |
+|---|---|---|---|
+| – | L1 | – | pending (owner) |
+
+| Date | Multiplayer | Players | Result |
+|---|---|---|---|
+| – | Plan steps 1–14 | 2 / 4 | pending (owner) |

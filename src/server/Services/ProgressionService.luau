@@ -32,6 +32,7 @@ local ExperienceConfig = require(ReplicatedStorage.Shared.Config.Experience)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progression = require(ReplicatedStorage.Shared.Util.Progression)
 local RateLimiter = require(ReplicatedStorage.Shared.Util.RateLimiter)
+local RemoteGuard = require(ReplicatedStorage.Shared.Util.RemoteGuard)
 local CharacterService = require(script.Parent.CharacterService)
 local EnemyService = require(script.Parent.EnemyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -137,6 +138,11 @@ end
 
 local function onAllocate(player: Player, attributeId: unknown, amount: unknown)
 	if not limiter:allow(player) then
+		return
+	end
+	-- M10: cheap shape checks before any lookup (oversized ids are rejected unread).
+	if not RemoteGuard.isShortString(attributeId, AttributesConfig.MaxAttributeIdLength) then
+		allocateResultEvent:FireClient(player, false, "InvalidAttribute")
 		return
 	end
 	local character = getCharacter(player)

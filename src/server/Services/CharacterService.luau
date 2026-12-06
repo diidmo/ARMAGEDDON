@@ -48,6 +48,7 @@ type State = {
 	diedConnection: RBXScriptConnection?,
 	targetId: number?, -- TargetRegistry id of the current character (M7)
 	root: BasePart?,
+	invulnerable: boolean, -- M10: Studio benchmarks only (never set outside Studio)
 }
 
 local CharacterService = {}
@@ -199,6 +200,7 @@ local function onPlayerAdded(player: Player)
 		diedConnection = nil,
 		targetId = nil,
 		root = nil,
+		invulnerable = false,
 	}
 	states[player] = state
 	syncProgress(player, state)
@@ -277,7 +279,7 @@ end
 -- Returns damage actually applied. Kills the character when health reaches 0.
 function CharacterService.ApplyDamage(player: Player, amount: number): number
 	local state = states[player]
-	if not state then
+	if not state or state.invulnerable then
 		return 0
 	end
 	local applied, died = ResourcePool.damage(state.pool, amount)
@@ -335,6 +337,14 @@ function CharacterService.RestoreFull(player: Player)
 	if state and state.pool.alive then
 		ResourcePool.revive(state.pool)
 		syncResources(player, state)
+	end
+end
+
+-- M10 Studio benchmarks: damage to this player is ignored while enabled. No effect outside Studio.
+function CharacterService.SetInvulnerable(player: Player, enabled: boolean)
+	local state = states[player]
+	if state then
+		state.invulnerable = enabled and RunService:IsStudio()
 	end
 end
 

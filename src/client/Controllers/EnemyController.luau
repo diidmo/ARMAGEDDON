@@ -1157,6 +1157,21 @@ function EnemyController.GetCount(): number
 	return enemyCount
 end
 
+-- M10 Studio profiler: rendered enemies, pooled models, dying models, telegraphs (active / pooled).
+function EnemyController.GetStats(): { [string]: number }
+	local pooled = 0
+	for _, pool in pools do
+		pooled += #pool
+	end
+	return {
+		enemies = enemyCount,
+		modelsPooled = pooled,
+		dying = #dying,
+		telegraphs = #telegraphs,
+		telegraphsPooled = #telegraphPool,
+	}
+end
+
 function EnemyController.Start()
 	local existing = workspace:FindFirstChild(FOLDER_NAME)
 	if existing then

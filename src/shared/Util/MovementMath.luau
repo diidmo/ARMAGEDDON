@@ -66,6 +66,48 @@ function MovementMath.shouldCorrect(excess: number, params: Params): boolean
 	return excess > params.correctionThreshold
 end
 
+--[[
+	M10 vertical rule (jumping is disabled in the arena). y = root height.
+	Returns (reason?, airborneCount):
+	  "below floor"  y < floorY − maxBelow (fell through the floor) – immediate
+	  "airborne"     y > floorY + maxAbove for `samplesNeeded` checks in a row (flying)
+	  nil            otherwise; airborneCount carries the consecutive airborne checks
+	Non-finite heights count as "non-finite" (immediate).
+]]
+function MovementMath.checkVertical(
+	y: number,
+	floorY: number,
+	maxAbove: number,
+	maxBelow: number,
+	airborne: number,
+	samplesNeeded: number
+): (string?, number)
+	if y ~= y or y == math.huge or y == -math.huge then
+		return "non-finite", 0
+	end
+	if y < floorY - maxBelow then
+		return "below floor", 0
+	end
+	if y > floorY + maxAbove then
+		airborne += 1
+		if airborne >= samplesNeeded then
+			return "airborne", 0
+		end
+		return nil, airborne
+	end
+	return nil, 0
+end
+
+-- True if every component is a finite number (positions replicated from the client).
+function MovementMath.isFinitePosition(x: number, y: number, z: number): boolean
+	for _, v in { x, y, z } do
+		if v ~= v or v == math.huge or v == -math.huge then
+			return false
+		end
+	end
+	return true
+end
+
 -- True if (x, z) is outside the walkable square |x|, |z| <= half by more than margin.
 function MovementMath.outOfBounds(x: number, z: number, half: number, margin: number): boolean
 	local limit = half + margin

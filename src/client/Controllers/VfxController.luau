@@ -235,4 +235,20 @@ function VfxController.Start()
 	RunService.Heartbeat:Connect(stepLights)
 end
 
+-- M10 Studio profiler: effect lights in use / pooled, and particle anchor sets.
+function VfxController.GetStats(): { [string]: number }
+	local now = os.clock()
+	local busy = 0
+	for _, entry in lights do
+		if now < entry.busyUntil then
+			busy += 1
+		end
+	end
+	local anchors = 0
+	for _, set in sets do
+		anchors += #set.anchors
+	end
+	return { lightsBusy = busy, lightsPooled = #lights, emitterAnchors = anchors }
+end
+
 return VfxController
