@@ -66,7 +66,7 @@ return function(t)
 		expectEqual(PerfMath.growthVerdict({ 500, 900, 1000, 1100, 1200 }, 1, 0.05, 2), "Growing", "leak")
 		expectEqual(PerfMath.growthVerdict({ 0, 0, 0, 0 }, 1, 0.05, 2), "Stable", "counters back to 0")
 		expectEqual(PerfMath.growthVerdict({ 500, 900, 950, 800, 1000 }, 1, 0.05, 2), "Stable", "GC dip")
-		expectEqual(PerfMath.growthVerdict({ 100, 101, 102, 103 }, 0, 0.05, 2), "Growing", "abs > 2")
+		expectEqual(PerfMath.growthVerdict({ 10, 11, 12, 13, 14 }, 0, 0.05, 2), "Growing", "small counter, abs > 2")
 		expectEqual(PerfMath.growthVerdict({ 1000, 1001, 1002, 1003 }, 0, 0.05, 2), "Stable", "tiny relative growth")
 		expectEqual(PerfMath.growthVerdict({ 1, 2 }, 0, 0.05, 2), "Insufficient")
 	end)
@@ -89,7 +89,9 @@ return function(t)
 		for _, count in Benchmark.Counts do
 			for _, kind in Benchmark.Types do
 				local total = 0
-				for _, entry in BenchMath.composition(kind, count, "LesserDemon", "InfernalImp", Benchmark.MixedImpFraction) do
+				for _, entry in
+					BenchMath.composition(kind, count, "LesserDemon", "InfernalImp", Benchmark.MixedImpFraction)
+				do
 					total += entry.count
 					expectTrue(Enemies.Definitions[entry.id] ~= nil, entry.id)
 				end

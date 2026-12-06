@@ -165,7 +165,8 @@ return function(t)
 	end)
 
 	t:test("movement: vertical rule tolerates walking, corrects sustained flying and falling", function()
-		local above, below, need = Validation.VerticalMaxAboveFloor, Validation.VerticalMaxBelowFloor, Validation.VerticalSamples
+		local above, below, need =
+			Validation.VerticalMaxAboveFloor, Validation.VerticalMaxBelowFloor, Validation.VerticalSamples
 		local reason, air = MovementMath.checkVertical(3, 0, above, below, 0, need)
 		expectEqual(reason, nil)
 		expectEqual(air, 0, "grounded")

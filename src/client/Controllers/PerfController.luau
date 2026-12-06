@@ -69,7 +69,14 @@ end
 -- Client counters (cheap: a few table lengths and one GetChildren).
 local function clientCounts(): { [string]: number }
 	local counts: { [string]: number } = {}
-	for _, source in { EnemyController.GetStats(), EffectsController.GetStats(), VfxController.GetStats(), AudioController.GetStats() } do
+	for _, source in
+		{
+			EnemyController.GetStats(),
+			EffectsController.GetStats(),
+			VfxController.GetStats(),
+			AudioController.GetStats(),
+		}
+	do
 		for key, value in source do
 			counts[key] = value
 		end
@@ -115,7 +122,12 @@ local function buildLines(): { string }
 	table.insert(lines, "CLIENT")
 	table.insert(
 		lines,
-		string.format("[MEASURED] FPS now %s | last %d frames: %s", num(lastDt and 1 / lastDt, "%.0f"), #recent, frameText)
+		string.format(
+			"[MEASURED] FPS now %s | last %d frames: %s",
+			num(lastDt and 1 / lastDt, "%.0f"),
+			#recent,
+			frameText
+		)
 	)
 	table.insert(
 		lines,
@@ -158,9 +170,12 @@ local function buildLines(): { string }
 			num(counts.memoryMb, "%.1f"),
 			num(counts.luaHeapKb, "%.0f"),
 			num(counts.instances, "%d"),
-			num(engine(function()
-				return (Stats :: any).DataReceiveKbps
-			end), "%.1f")
+			num(
+				engine(function()
+					return (Stats :: any).DataReceiveKbps
+				end),
+				"%.1f"
+			)
 		)
 	)
 
@@ -254,7 +269,12 @@ local function buildLines(): { string }
 	if type(lifecycle) == "table" then
 		table.insert(
 			lines,
-			string.format("Lifecycle: %s (cycle %s/%s)", tostring(lifecycle.state), tostring(lifecycle.cycle), tostring(lifecycle.total))
+			string.format(
+				"Lifecycle: %s (cycle %s/%s)",
+				tostring(lifecycle.state),
+				tostring(lifecycle.cycle),
+				tostring(lifecycle.total)
+			)
 		)
 	end
 	return lines
@@ -434,7 +454,10 @@ local function onLifecycleChanged()
 				)
 			)
 		end
-		table.insert(lines, "Active counts (enemies, dying, telegraphs, projectiles, numbers, lights, voices) should be 0 after each reset; pooled counts may stay > 0 (reused).")
+		table.insert(
+			lines,
+			"Active counts (enemies, dying, telegraphs, projectiles, numbers, lights, voices) should be 0 after each reset; pooled counts may stay > 0 (reused)."
+		)
 		print(table.concat(lines, "\n"))
 	end
 end

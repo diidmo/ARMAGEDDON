@@ -233,7 +233,12 @@ local function report(conditions: { [string]: any }, captured: PerfService.Captu
 			projectiles.max
 		),
 		"[MEASURED] Enemy simulation per tick: " .. fmt(ticks),
-		string.format("[MEASURED] Tick rate: avg %.1f / min %.1f per s (target %d)", rate.mean, rate.min, conditions.tickRate),
+		string.format(
+			"[MEASURED] Tick rate: avg %.1f / min %.1f per s (target %d)",
+			rate.mean,
+			rate.min,
+			conditions.tickRate
+		),
 		string.format("[MEASURED] Neighbour queries + separation: avg %.3f ms per tick", query.mean),
 		string.format(
 			"[MEASURED] Projectile step: avg %.3f ms per frame, worst frame %.3f ms",
@@ -280,7 +285,11 @@ local function runScenario(player: Player, scenario: string)
 	local conditions = {
 		scenario = scenario,
 		settings = if scenario == "Boss Summons"
-			then string.format("Gatekeeper + forced summons every %d s | Window %d s", CFG.SummonInterval, settings.window)
+			then string.format(
+				"Gatekeeper + forced summons every %d s | Window %d s",
+				CFG.SummonInterval,
+				settings.window
+			)
 			else describeSettings(),
 		type = settings.type,
 		count = if scenario == "Boss Summons" then 1 else settings.count,
@@ -364,7 +373,13 @@ local function runLifecycle(player: Player)
 	token += 1
 	local myToken = token
 	local L = CFG.Lifecycle
-	print(string.format("[Lifecycle] Starting %d cleanup cycles (≈ %d s)", L.Cycles, L.Cycles * (L.CombatSeconds + L.BossSeconds + L.SettleSeconds + 1)))
+	print(
+		string.format(
+			"[Lifecycle] Starting %d cleanup cycles (≈ %d s)",
+			L.Cycles,
+			L.Cycles * (L.CombatSeconds + L.BossSeconds + L.SettleSeconds + 1)
+		)
+	)
 
 	task.spawn(function()
 		prepare(player, "FoJTargets5")
