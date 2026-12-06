@@ -4,6 +4,18 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added (M8)
+- The Gatekeeper, Guardian of the Infernal Gate: first boss (level 10, 2,000 HP, ×10 XP) with an original low-poly obsidian model, horns, crimson cracks and a massive axe.
+- Reusable boss framework: `Config/Bosses`, pure `BossBrain` (scheduler, windup/execute/recovery, phases once each incl. multi-threshold hits, staggered summons cancelled on death), `BossService`, `Util/BossMath`.
+- Attacks: Infernal Slam (12-stud committed circle), Crescent Cleave (10-stud 120° cone, locked direction), Infernal Nova (16 straight fire projectiles); Summon Legion (6 Lesser Demons + 2 Infernal Imps, no XP) at 70% and 30%; phase III 25% faster attacks and 20% faster movement.
+- Encounter: wave 10 → introduction banner → boss → victory; boss HUD (top centre: name, title, percentage, phase, threshold markers); telegraphs, shockwave, portals, phase notices.
+- Studio dev commands: Spawn Gatekeeper (no XP), Start Boss Encounter (XP), Set Boss HP 75/65/25%, Reset Boss Encounter, Force Infernal Slam / Crescent Cleave / Infernal Nova / Summon Legion.
+- Unit tests: Boss spec (150 tests total).
+
+### Changed (M8)
+- `EnemyService`: custom brains (`RegisterBrain`), experience multiplier, health-changed callback, `SetHealth`, `FireProjectile`, `Broadcast`, `ForEachLivingPlayer`; health/damage scale relative to an enemy's authored level.
+- `Progression.killExperience` takes an optional experience multiplier.
+
 ### Added (M7)
 - Dodge (Space): 15 studs, 0.15 s, 2 s cooldown, 0 mana, 1 charge, no i-frames; WASD or facing direction; client prediction with server validation (swept wall check, arena bounds, rate limit) and reconciliation; white-gold trail, afterimage and golden particles; HUD Space indicator with tooltip.
 - Movement validation foundation (`MovementService`, `Util/MovementMath`): tolerant movement budget, dash grants, bounds and wall checks, corrections only for clearly impossible movement.

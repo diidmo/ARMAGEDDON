@@ -300,6 +300,43 @@ Total per wave unchanged (5 + (wave − 1) × 5, max active unchanged). Shares f
 | Lesser Demons | 5 | 10 | 12 | 16 | 20 | 40 |
 | Infernal Imps | 0 | 0 | 3 | 4 | 5 | 10 |
 
+### The Gatekeeper – `Config/Bosses.Definitions.Gatekeeper` + `Config/Enemies.Definitions.Gatekeeper` (M8) [Preliminary]
+
+| Key | Value |
+|---|---|
+| Identity | The Gatekeeper – Guardian of the Infernal Gate (Boss, Demon) |
+| Monster level | 10 (authored level: stats are final at 10, never re-scaled by the wave rule) |
+| Health | 2,000 |
+| Move speed | 7 studs/s (phase III: 8.4); stops 5 studs from the target |
+| Body | radius 2.6, height 10, rises for 2.5 s (untargetable while rising) |
+| Experience | normal monster XP × 10 → level 10: `floor(25 × 10^1.3) = 498` × 10 = **4,980** (low-level penalty as usual) |
+| Enrage timer | none |
+| Attack gap | 0.8 s between the end of a recovery and the next attack (phase III 0.64 s) |
+| Repetition | the same attack at most 1× in a row while another attack is valid |
+| Summon cap | 24 boss summons alive at once (plus the global 400-enemy cap) |
+
+Phases (health fraction; each entered once, one hit may cross several):
+
+| Phase | Health | Attacks | On entering | Modifiers |
+|---|---|---|---|---|
+| I | > 70% | Infernal Slam, Crescent Cleave | – | – |
+| II | ≤ 70% and > 30% | + Infernal Nova | Summon Legion | – |
+| III | ≤ 30% | all three | Summon Legion | 25% increased attack speed (windups, recoveries, cooldowns, gap ÷ 1.25), 20% increased movement speed |
+
+Attacks (damage is final at level 10; windup → executes once → recovery):
+
+| Attack | Shape | Damage | Windup | Recovery | Cooldown | Valid target distance | Weight |
+|---|---|---|---|---|---|---|---|
+| Infernal Slam | circle, radius 12, centred towards the target at most 6 studs from the boss (committed at windup start) | 25–35 Physical | 1.2 s (III: 0.96) | 0.8 s (III: 0.64) | 4 s | 0–16 | 1 |
+| Crescent Cleave | cone radius 10, 120°, direction locked at windup start | 15–25 Physical | 0.7 s (III: 0.56) | 0.6 s (III: 0.48) | 2.5 s | 0–9 | 1.2 |
+| Infernal Nova | 16 projectiles, 360° (22.5° apart), alternating half-lane offset | 12–18 Fire each | 1 s (III: 0.8) | 1 s (III: 0.8) | 7 s | 0–80 (phase II+) | 1 |
+
+Player hit radius for slam/cleave: 1 stud (`Enemies.Simulation.PlayerHitRadius`). Nova projectile (`Enemies.Projectiles.GatekeeperNova`): speed 30 studs/s, max distance 80 (≈ 2.7 s), radius 0.8, no homing, hits living players once, stopped by walls, enemy projectile cap 200.
+
+Summon Legion: 6 Lesser Demons + 2 Infernal Imps at the boss's monster level (10: demon 94 HP / 8–14, imp 59 HP / 14–20), portals open 0.4 s after the phase change (each further queued summon +1.5 s), enemies emerge after 1.2 s, spawn ≥ 30 studs from players at the arena portals, **no XP**, do not count as wave enemies.
+
+Encounter: clearing wave 10 (`Arena.Waves.BossAfterWave`) → 3.5 s introduction → boss → victory (encounter completed). Boss XP only for the encounter boss (`Waves.AwardExperience`); dev-spawned bosses follow `Debug.DevEnemiesAwardXp` (false).
+
 ### HUD – `src/shared/Config/HUD.luau` (UI, not balance)
 
 Designed at 1080p, scaled by viewport height (0.6–1.5×); fill smoothing sharpness 10.

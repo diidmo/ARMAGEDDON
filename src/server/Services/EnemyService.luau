@@ -22,6 +22,12 @@
 	- M7 ranged enemies fire through ProjectileService (faction "Enemies", sourceId = enemy id);
 	  the projectile hits players via their TargetRegistry targets and rolls this enemy's
 	  (level-scaled) damage at launch. Fired only while the enemy is alive.
+	- M8 bosses: an enemy whose attackKind has a registered custom brain (RegisterBrain, e.g.
+	  "Boss" -> BossService/BossBrain) is stepped by that brain in this same loop; everything
+	  else (TargetRegistry, snapshots, health, removal, XP callbacks) is shared. Health and
+	  damage scale relative to the definition's authored level (level − def.level), so a boss
+	  authored at its encounter level is never scaled twice. Spawn options can add an
+	  experience multiplier and a health-changed callback (boss phases).
 ]]
 
 local Players = game:GetService("Players")
@@ -59,6 +65,9 @@ type Record = {
 	damageMax: number,
 	level: number,
 	xpEligible: boolean,
+	experienceMultiplier: number,
+	onHealthChanged: ((number, number, number) -> ())?, -- (id, health, maxHealth); not on death
+	custom: CustomStep?,
 	killer: Player?, -- player who landed the killing blow
 	alive: boolean,
 	tag: string,
@@ -73,11 +82,33 @@ type Record = {
 type PlayerSample = { player: Player, x: number, z: number }
 
 -- Passed to OnRemoved callbacks. killer is set only for reason "Killed" by a player.
-export type RemovedInfo = { level: number, xpEligible: boolean, killer: Player?, typeId: string }
+export type RemovedInfo = {
+	level: number,
+	xpEligible: boolean,
+	killer: Player?,
+	typeId: string,
+	experienceMultiplier: number,
+}
 export type RemovedCallback = (id: number, tag: string, reason: string, info: RemovedInfo) -> ()
 
 -- Options for Spawn(): monster level (scales health/damage) and XP eligibility.
-export type SpawnOptions = { level: number?, xpEligible: boolean? }
+-- M8: experienceMultiplier (bosses), onHealthChanged (boss phases), createBrain (custom brain
+-- state for attackKinds registered with RegisterBrain; must expose x, z, yaw, state, stateElapsed).
+export type SpawnOptions = {
+	level: number?,
+	xpEligible: boolean?,
+	experienceMultiplier: number?,
+	onHealthChanged: ((number, number, number) -> ())?,
+	createBrain: ((id: number, x: number, z: number, yaw: number) -> any)?,
+}
+
+-- Custom brain step: (brain, dt, findTarget(x, z) -> (found, x, z), clamp(x, z) -> (x, z)).
+export type CustomStep = (
+	any,
+	number,
+	(number, number) -> (boolean, number, number),
+	(number, number) -> (number, number)
+) -> ()
 
 local EnemyService = {}
 
@@ -88,6 +119,7 @@ local countByTag: { [string]: number } = {}
 local enemyGrid = SpatialGrid.new(SIM.GridCellSize)
 local outbox: { any } = {}
 local removedCallbacks: { RemovedCallback } = {}
+local customBrains: { [string]: CustomStep } = {}
 local playerSamples: { PlayerSample } = {}
 local snapshotEntries: { EnemySnapshot.Entry } = {}
 local snapshotSeq = 0
@@ -158,6 +190,10 @@ local function findTarget(enemy: EnemyBrain.Enemy): (boolean, number, number)
 		end
 	end
 	return found, bestX, bestZ
+end
+
+local function findTargetAt(x: number, z: number): (boolean, number, number)
+	return findTarget({ x = x, z = z } :: any)
 end
 
 local function forEachNeighbor(enemy: EnemyBrain.Enemy, radius: number, callback: (number, number) -> ())
@@ -235,19 +271,12 @@ local function onAttackImpact(enemy: EnemyBrain.Enemy, attackX: number, attackZ:
 		return
 	end
 	-- Re-sample: a player may have died or moved since the start of this tick.
-	for _, player in Players:GetPlayers() do
-		if CharacterService.IsAlive(player) then
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				local p = root.Position
-				if EnemyBrain.isInsideAttack(attackX, attackZ, radius, p.X, p.Z, SIM.PlayerHitRadius) then
-					local amount = DamageMath.rollInteger(record.damageMin, record.damageMax, rng:NextNumber())
-					CharacterService.ApplyDamage(player, amount)
-				end
-			end
+	EnemyService.ForEachLivingPlayer(function(player, px, pz)
+		if EnemyBrain.isInsideAttack(attackX, attackZ, radius, px, pz, SIM.PlayerHitRadius) then
+			local amount = DamageMath.rollInteger(record.damageMin, record.damageMax, rng:NextNumber())
+			CharacterService.ApplyDamage(player, amount)
 		end
-	end
+	end)
 end
 
 local context: EnemyBrain.Context = {
@@ -265,7 +294,7 @@ local function remove(record: Record, reason: string)
 		return
 	end
 	record.alive = false
-	EnemyBrain.kill(record.brain)
+	record.brain.state = EnemyBrain.States.Dead -- custom brains are told through OnRemoved
 	TargetRegistry.unregister(record.id)
 	enemyGrid:remove(record.id)
 
@@ -285,6 +314,7 @@ local function remove(record: Record, reason: string)
 		xpEligible = record.xpEligible,
 		killer = if reason == "Killed" then record.killer else nil,
 		typeId = record.typeId,
+		experienceMultiplier = record.experienceMultiplier,
 	}
 	for _, callback in removedCallbacks do
 		local ok, err = pcall(callback, record.id, record.tag, reason, info)
@@ -301,7 +331,12 @@ local function tick(dt: number)
 		local record = list[index]
 		if record and record.alive then
 			local brain = record.brain
-			EnemyBrain.step(brain, dt, context)
+			local custom = record.custom
+			if custom then
+				custom(brain, dt, findTargetAt, clamp)
+			else
+				EnemyBrain.step(brain, dt, context)
+			end
 			enemyGrid:update(record.id, brain.x, brain.z)
 			TargetRegistry.updatePosition(record.id, brain.x, brain.z)
 		end
@@ -438,16 +473,26 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string, o
 	if #list >= SIM.MaxEnemies then
 		return nil
 	end
+	local custom = customBrains[def.attackKind]
+	if custom and not (options and options.createBrain) then
+		error("EnemyService.Spawn: " .. typeId .. " needs options.createBrain")
+	end
 	x, z = clamp(x, z)
 	local id = TargetRegistry.allocateId()
 	-- Face the arena centre while rising from the ground.
 	local yaw = EnemyBrain.yawFromDirection(-x, -z)
-	local brain = EnemyBrain.new(id, def, x, z, yaw)
+	local brain: EnemyBrain.Enemy = if custom
+			and options
+			and options.createBrain
+		then options.createBrain(id, x, z, yaw)
+		else EnemyBrain.new(id, def, x, z, yaw)
 	local centerY = ArenaConfig.FloorY + def.height / 2
 	local scaling = EnemiesConfig.Scaling
-	local level = EnemyScaling.clampLevel(scaling, if options then options.level else def.level)
-	local maxHealth = EnemyScaling.health(scaling, def.maxHealth, level)
-	local damageMin, damageMax = EnemyScaling.damage(scaling, def.damage.min, def.damage.max, level)
+	local level = EnemyScaling.clampLevel(scaling, if options and options.level then options.level else def.level)
+	-- Stats are authored at def.level: scale only by the levels above it (never twice).
+	local scaleLevel = EnemyScaling.relativeLevel(scaling, level, def.level)
+	local maxHealth = EnemyScaling.health(scaling, def.maxHealth, scaleLevel)
+	local damageMin, damageMax = EnemyScaling.damage(scaling, def.damage.min, def.damage.max, scaleLevel)
 
 	local record: Record
 	local target: TargetRegistry.Target = {
@@ -473,6 +518,10 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string, o
 				return { applied = before, killed = true }
 			end
 			queue({ "H", id, record.health })
+			local onHealthChanged = record.onHealthChanged
+			if onHealthChanged then
+				onHealthChanged(id, record.health, record.maxHealth)
+			end
 			return { applied = before - record.health, killed = false }
 		end,
 	}
@@ -488,6 +537,9 @@ function EnemyService.Spawn(typeId: string, x: number, z: number, tag: string, o
 		damageMax = damageMax,
 		level = level,
 		xpEligible = if options and options.xpEligible ~= nil then options.xpEligible else false,
+		experienceMultiplier = if options and options.experienceMultiplier then options.experienceMultiplier else 1,
+		onHealthChanged = if options then options.onHealthChanged else nil,
+		custom = custom,
 		killer = nil,
 		alive = true,
 		tag = tag,
@@ -523,6 +575,101 @@ function EnemyService.GetCount(tag: string?): number
 		return countByTag[tag] or 0
 	end
 	return #list
+end
+
+-- M8: registers the step function for enemies with this attackKind (e.g. "Boss").
+function EnemyService.RegisterBrain(attackKind: string, step: CustomStep)
+	assert(customBrains[attackKind] == nil, "Brain already registered: " .. attackKind)
+	customBrains[attackKind] = step
+end
+
+-- Queues a reliable EnemyEvents message for every client (sent with this frame's batch).
+function EnemyService.Broadcast(message: { any })
+	queue(message)
+end
+
+-- Calls callback(player, x, z) for every living player with a character root (current positions).
+function EnemyService.ForEachLivingPlayer(callback: (Player, number, number) -> ())
+	for _, player in Players:GetPlayers() do
+		if CharacterService.IsAlive(player) then
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				local p = root.Position
+				callback(player, p.X, p.Z)
+			end
+		end
+	end
+end
+
+-- Health of a living enemy: (health, maxHealth), or nil if it does not exist.
+function EnemyService.GetHealth(id: number): (number?, number?)
+	local index = indexOf[id]
+	local record = index and list[index]
+	if not record or not record.alive then
+		return nil, nil
+	end
+	return record.health, record.maxHealth
+end
+
+-- Level and scaled damage range of a living enemy (bosses scale their attacks with it).
+function EnemyService.GetLevel(id: number): number?
+	local index = indexOf[id]
+	local record = index and list[index]
+	return if record and record.alive then record.level else nil
+end
+
+--[[
+	Studio/test: sets a living enemy's health (whole number, clamped to 1..max – never kills, so
+	no XP can be produced). Runs the same health-changed path as damage (boss phases).
+]]
+function EnemyService.SetHealth(id: number, health: number): boolean
+	local index = indexOf[id]
+	local record = index and list[index]
+	if not record or not record.alive or health ~= health then
+		return false
+	end
+	record.health = math.clamp(math.floor(health + 0.5), 1, record.maxHealth)
+	queue({ "H", id, record.health })
+	local onHealthChanged = record.onHealthChanged
+	if onHealthChanged then
+		onHealthChanged(id, record.health, record.maxHealth)
+	end
+	return true
+end
+
+--[[
+	Fires an enemy projectile (Config/Enemies.Projectiles[projectileId]) for a living enemy:
+	faction "Enemies", pre-rolled damage, same hit rules as Infernal Imp fireballs.
+]]
+function EnemyService.FireProjectile(
+	sourceId: number,
+	projectileId: string,
+	origin: Vector3,
+	direction: Vector3,
+	damage: number
+): number?
+	local index = indexOf[sourceId]
+	local record = index and list[index]
+	local spec = EnemiesConfig.Projectiles[projectileId]
+	if not record or not record.alive or not spec then
+		return nil
+	end
+	return ProjectileService.Spawn({
+		owner = nil,
+		ownerFaction = TargetRegistry.Factions.Enemies,
+		skillId = projectileId,
+		sourceId = sourceId,
+		damage = damage,
+		castSeq = 0,
+		origin = origin,
+		direction = direction,
+		speed = spec.speed,
+		maxDistance = spec.maxDistance,
+		radius = spec.radius,
+		pierce = 0,
+		onHit = onProjectileHit,
+	})
 end
 
 function EnemyService.GetCapacity(): number

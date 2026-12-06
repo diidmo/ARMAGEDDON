@@ -3,10 +3,11 @@
 ## Current status
 
 - **Phase:** 1 – Core Prototype
-- **Milestone:** M7 (dodge, movement validation foundation, Infernal Imp, enemy projectiles, mixed waves) implemented, CI green, **awaiting Studio verification by the project owner**. M8 not started (requires approval).
+- **Milestone:** M8 (The Gatekeeper boss encounter, reusable boss framework) implemented, CI green, **awaiting Studio verification by the project owner**. M9 not started (requires approval).
 - **M0–M3:** approved. **M5:** approved (all 21 manual test categories passed).
-- **M6:** functionally approved (22 of 23 manual test categories passed). **Still unverified:** XP eligibility of training dummies and Studio stress-test (dev-spawned) enemies (M6 criterion 9, second half). The M7 test steps include this check.
-- **M4:** functionally approved (17 Studio tests passed). **Still unverified:** training dummies, multiplayer / late join, quantitative performance benchmarks (M4 criteria 16–18 below). The arena was too dark → small lighting fix in M5; further polish is in the ROADMAP visual-polish backlog.
+- **M7:** functionally approved (32 of 33 manual test categories passed, no problems reported). **Still unverified:** the full dodge-direction test (M7 criterion 2: WASD screen-relative directions / facing fallback) – repeated in the M8 test steps. Multiplayer M7 behaviour is untested.
+- **M6:** functionally approved. The outstanding XP-eligibility criterion (dummies and Studio stress-test enemies give no XP) **passed in the M7 test run – now verified**.
+- **M4:** functionally approved (17 Studio tests passed). Training dummies were used successfully in the M7 XP-eligibility test. **Still unverified:** multiplayer / late join and quantitative performance benchmarks (M4 criteria 17–18 below). The arena was too dark → small lighting fix in M5; further polish is in the ROADMAP visual-polish backlog.
 
 ## Completed work
 
@@ -84,6 +85,14 @@ All new numbers are **[Preliminary]** (see BALANCE.md).
 - **Server:** `MovementService` (dodge request validation chain, swept dash end, authoritative result + broadcast, movement sampler with corrections, `Teleport` / `ResetDodge` hooks), `CharacterService` registers players as combat targets (faction Players), `ProjectileService` factions, per-faction cap, `ClearFaction`, pre-rolled damage, `EnemyService` ranged fire, `WaveService` mixed spawn queue and enemy-projectile cleanup on reset, dev commands.
 - **Client:** `DodgeController` (Space, WASD/facing direction, prediction + reconciliation, trail/afterimage/golden particles, also for other players), HUD dodge indicator with tooltip, `InputController.OnKeyPressed`, `MovementController.GetMoveDirection`, Infernal Imp model with charge orb and aim line, fire-style hostile projectiles in `EffectsController`.
 
+### M8 – The Gatekeeper boss encounter (2026-12-06)
+
+All boss numbers are **[Preliminary]** prototype values (see BALANCE.md).
+- **Config:** `Config/Bosses` (boss framework data: identity, level 10, ×10 XP, move speed 7, stop distance, attack gap, repetition limit, summon cap, 3 phases with thresholds 70% / 30% and phase III modifiers, attacks Infernal Slam / Crescent Cleave / Infernal Nova, summon group Legion), `Enemies.Definitions.Gatekeeper` (body: 2,000 HP authored at level 10, radius 2.6, height 10, `attackKind = "Boss"`), `Enemies.Projectiles.GatekeeperNova`, `Arena.Waves.BossAfterWave = 10` / `BossId` / `BossIntroSeconds`.
+- **Pure logic (unit-tested):** `Server/Combat/BossBrain` (boss state machine, scheduler with phase/range/cooldown/repetition rules and weighted choice, one attack at a time, phase transitions once each incl. multiple thresholds per hit, staggered summons cancelled on death, phase modifiers, dev-forced attacks queued after the current one), `Util/BossMath` (circle and cone hit tests, radial directions, summon allowance), `EnemyScaling.relativeLevel` (stats authored at a level are not scaled twice), `Progression.killExperience` experience multiplier.
+- **Server:** `BossService` (registers the "Boss" brain with EnemyService, executes attacks once on the server, radial projectiles through ProjectileService, phases from health changes, summon portals and spawns with limits, boss HUD state, cleanup on death/reset, dev hooks), `EnemyService` (custom brains, experience multiplier, health-changed callback, `SetHealth`, `FireProjectile`, `Broadcast`, `ForEachLivingPlayer`, relative-level scaling), `WaveService` (wave 10 → BossIntro → Boss → Victory, reset rules, Start/Reset boss encounter), `ProgressionService` (multiplier), `DevService` boss commands.
+- **Client:** Gatekeeper model and boss attack poses in `EnemyController`; `BossController` (red circle/cone/nova-lane telegraphs, slam shockwave + debris, cleave flash, nova burst, phase pulse + "PHASE II/III" notice, summon portals, top-centre boss bar with phase markers and smooth health); `EncounterController` boss introduction and victory banners.
+
 ## Testing record
 
 | Date | What | How | Result |
@@ -103,7 +112,9 @@ All new numbers are **[Preliminary]** (see BALANCE.md).
 | 2026-12-05 | M6: StyLua, Selene, Lune (+ Progression, CharacterStats, EnemyScaling, SaveSchema v2 migration), `rojo build` | GitHub Actions CI | **Passed** – 108 tests, 0 lint errors/warnings, place builds (first run: formatting only) |
 | 2026-12-05 | M6 progression in Studio | Owner | **22 of 23 categories passed – functionally approved.** **Not tested:** XP eligibility of training dummies and Studio stress-test enemies. |
 | 2026-12-05 | M7: StyLua, Selene, Lune (+ Dodge, MovementValidation, RangedEnemy specs), `rojo build` | GitHub Actions CI | **Passed** – 133 tests (108 previous + 25 new), 0 lint errors/warnings, place builds (first run: formatting only) |
-| 2026-12-05 | M7 dodge, imps, mixed waves in Studio | Owner | **Pending** |
+| 2026-12-05 | M7 dodge, imps, mixed waves in Studio | Owner | **32 of 33 categories passed – functionally approved**, no problems reported. M6 XP eligibility (dummies, stress-test enemies) passed → verified. **Not fully tested:** dodge direction. |
+| 2026-12-06 | M8: StyLua, Selene, Lune (+ Boss spec), `rojo build` | GitHub Actions CI | **Passed** – 150 tests (133 previous + 17 new), 0 lint errors/warnings, place builds (first run: formatting and one Selene argument-count error, fixed) |
+| 2026-12-06 | M8 boss encounter in Studio | Owner | **Pending** |
 
 ## Known issues
 
@@ -153,9 +164,53 @@ All new numbers are **[Preliminary]** (see BALANCE.md).
 - M7: no dodge or imp sounds yet (audio is M9). No i-frames by design; future modifiers (distance, recovery, charges, duration) exist only as resolver hooks.
 - M7: the dodge HUD indicator shows charges only when more than one charge exists (currently never).
 - M7: multiplayer behaviour (other players' dodge visuals, imps choosing between players) has not been tested yet.
+- M8: the boss scales relative to its authored level 10; spawning it below level 10 does not reduce its stats (no down-scaling yet). The arena boss always uses level 10, even after a Studio test wave such as Test Wave 50.
+- M8: "25% increased attack execution rate" in phase III is implemented as attack speed: windups, recoveries, cooldowns and the gap between attacks are divided by 1.25 (so telegraphs are 20% shorter in phase III).
+- M8: Infernal Slam is centred towards the target, at most 6 studs from the boss (the 12-stud circle reaches 18 studs in front); targets beyond 16 studs are not slammed. Crescent Cleave tests the player's centre against the 120° angle (body radius only extends the range).
+- M8: the boss chases the nearest living player (multiplayer target choice untested). It ignores separation (summons can overlap its model).
+- M8: Infernal Nova's 16 lanes are 22.5° apart: at close range (under ~12 studs) the gaps are narrower than a player, so standing next to the boss during a nova means a hit – move outward (lanes are shown on the ground) or out of reach. Consecutive novas alternate by half a lane.
+- M8: dev "Clear Enemies" also removes the boss; during the boss fight the encounter then restarts from the boss introduction (not a defeat, no XP).
+- M8: after Victory the encounter stays completed until Restart Encounter / Reset Boss Encounter, or until every player has died (normal reset rule → back to the start wave).
+- M8: Set Boss HP above the current value heals the boss but never undoes a phase (phases only move forward).
+- M8: one boss at a time (prototype). Multiplayer boss fights, late join during a boss fight (the joining client receives the boss through the normal enemy sync and the HUD through attributes) and boss performance are not tested.
+- M8: no boss sounds or music yet (M9). Boss model and effects are placeholder low-poly parts.
 - Tools cannot be run inside Claude's cloud container; Claude relies on CI for automated checks.
 
+## M8 acceptance criteria
+
+1. The Gatekeeper spawns correctly (after wave 10, Start Boss Encounter, or Spawn Gatekeeper).
+2. The boss has 2,000 health (level 10).
+3. Boss visuals are distinct and readable (large horned obsidian silhouette, crimson cracks, glowing eyes, massive axe).
+4. The boss health bar works (name, title, percentage, phase, 70% / 30% markers, smooth animation).
+5. The boss moves (7 studs/s) and selects appropriate attacks (phase, distance, cooldowns, no excessive repetition).
+6. Infernal Slam is correctly telegraphed (raised axe, red circle filling over 1.2 s, committed location).
+7. Infernal Slam damage (25–35) matches its 12-stud area; players outside take nothing.
+8. Crescent Cleave validates its 10-stud, 120° cone; players behind the boss are not hit.
+9. Infernal Nova launches 16 non-homing projectiles evenly around the boss.
+10. Nova projectiles can be avoided.
+11. Phase II activates at 70% health.
+12. Phase III activates at 30% health.
+13. Summons (6 Lesser Demons + 2 Infernal Imps) spawn exactly once per phase transition, through visible portals, away from the player.
+14. Phase III modifiers work (faster attacks, 20% faster movement).
+15. Large hits crossing multiple phase thresholds work (both phases, both summons, once each).
+16. Holy Bolt and Flame of Judgment damage the boss normally.
+17. Existing skill modifiers work (Intelligence, FoJ test presets).
+18. Flame of Judgment keeps uniform random targeting (no boss priority).
+19. Boss death awards XP only when eligible (encounter boss 4,980 XP at player level ≤ 20; dev boss and summons 0).
+20. Boss death and victory are processed once.
+21. Wave 10 transitions into the boss encounter.
+22. Player death resets the encounter correctly.
+23. Pending attacks, summons and projectiles are cleaned up.
+24. All Studio-only boss testing commands work.
+25. No duplicate boss models or HUD elements.
+26. Previously approved gameplay remains functional.
+27. No red script errors.
+28. All automated checks pass.
+29. (Outstanding from M7) Dodge direction: WASD screen-relative directions and the facing fallback.
+
 ## M7 acceptance criteria
+
+> Owner result: 32 of 33 manual categories passed (functionally approved). Criterion 2 (dodge direction) was **not fully tested** – it is repeated as M8 criterion 29.
 
 1. Space performs a dodge.
 2. The dodge direction follows WASD (screen-relative) or, with no movement input, the character's facing – never the mouse.

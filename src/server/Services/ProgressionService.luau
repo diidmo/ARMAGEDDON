@@ -121,7 +121,15 @@ local function onEnemyRemoved(_id: number, _tag: string, reason: string, info: E
 	if not character then
 		return
 	end
-	local amount = Progression.killExperience(ExperienceConfig, character.level, info.level, "Normal", 0)
+	-- M8: bosses carry an experience multiplier (The Gatekeeper ×10); normal enemies 1.
+	local amount = Progression.killExperience(
+		ExperienceConfig,
+		character.level,
+		info.level,
+		"Normal",
+		0,
+		info.experienceMultiplier
+	)
 	if amount > 0 then
 		ProgressionService.GrantExperience(killer, amount)
 	end

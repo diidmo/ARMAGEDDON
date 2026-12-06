@@ -2,7 +2,7 @@
 
 A celestial dark-fantasy Roblox ARPG inspired by Hero Siege and Path of Exile. Angels versus demons during Armageddon: fast four-act campaign, levels 1–255, and an infinitely scaling endgame, The Abyss.
 
-**Status:** Phase 1 (core prototype), milestone M7 – dodge (**Space**), movement validation and the ranged Infernal Imp (press **C** in game for the character panel). See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+**Status:** Phase 1 (core prototype), milestone M8 – boss encounter **The Gatekeeper** after wave 10 (also: dodge with **Space**, character panel with **C**). See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Documentation
 

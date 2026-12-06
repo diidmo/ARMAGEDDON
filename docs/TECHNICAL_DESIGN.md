@@ -154,6 +154,20 @@ Server order: PlayerDataService → CharacterService → **ArenaService** → Pr
 
 **Mixed waves.** `WaveMath.composition(Arena.Waves.Composition, wave, total)` splits the unchanged total by type; `WaveMath.spawnOrder` interleaves the types; `WaveService` spawns from that queue (both count towards completion).
 
+### Boss framework and The Gatekeeper (M8)
+
+**Boss = enemy + brain.** A boss has a body entry in `Config/Enemies` (`attackKind = "Boss"`) and its behaviour in `Config/Bosses`. `EnemyService.RegisterBrain(attackKind, step)` lets a service supply a custom brain: the boss record is created with `options.createBrain`, stepped by the same fixed 20 Hz loop and otherwise shares everything with normal enemies – TargetRegistry (so Holy Bolt, Flame of Judgment, splash, crits and stat modifiers work unchanged and FoJ's uniform random selection has no boss priority), snapshots, health messages, removal (once) and the OnRemoved XP path. No per-boss or per-attack loops exist.
+
+**BossBrain (pure, Lune-tested).** States reuse the enemy state codes (Spawning, Chasing, Idle, Windup, Recovery, Dead). Scheduler: attacks of the current phase with a ready cooldown and the target distance inside [minRange, maxRange]; the last attack is excluded after `maxRepeats` while others are valid; weighted random choice; `attackGap` after every recovery; one attack at a time. The location/direction is committed at windup start; `onAttackExecuted` runs once at windup end. Phases: `updatePhase(boss, fraction)` enters each phase once in order (one hit can enter several), queues the phase's summon with a delay (staggered); `kill()` drops pending summons and forced attacks. Phase modifiers apply to attacks started afterwards.
+
+**BossService.** Creates the boss through `EnemyService.Spawn` (tag "Boss", `experienceMultiplier`, `onHealthChanged`), validates every attack on the server with `Util/BossMath` (circle, cone with distance + angle, radial directions), deals slam/cleave damage through `CharacterService.ApplyDamage` and fires nova projectiles through `EnemyService.FireProjectile` (ProjectileService, faction Enemies). Summons: allowance = min(requested, summon cap − alive − pending, enemy capacity); positions from `ArenaService.PickSpawnPosition` (≥ 30 studs from players); portals first, enemies after `portalTime` if the same boss is still alive (token check). On boss removal: brain killed, pending portals cleared, boss summons and enemy projectiles removed, `OnDefeated` callbacks on a kill. Stats scale relative to the authored level (`EnemyScaling.relativeLevel`), so the arena's wave scaling is never applied twice.
+
+**Encounter.** `WaveService` states gain BossIntro → Boss → Victory. Clearing wave `BossAfterWave` (10) suspends wave spawning, plays the introduction, spawns the boss; a defeat completes the encounter. All players dead → the normal reset (boss despawned). A boss removed without a kill restarts the boss introduction.
+
+**Replication.** EnemyEvents messages `B` (windup: attack, committed point, direction, effective windup/recovery, nova angle), `X` (executed), `P` (phase), `L` (summon portal positions); `ReplicatedStorage.BossState` attributes for the HUD (Active, BossId, Name, Title, Level, Health, MaxHealth, Phase, PhaseCount, Thresholds, XpEligible). Late joiners get the boss body through the normal enemy full sync and the HUD from attributes; a telegraph already in progress is not resent.
+
+**Client.** `EnemyController` renders the Gatekeeper model and attack poses (from `B`/`X`) and forwards boss messages to `BossController`, which draws telegraphs from the same config and BossMath functions as the server, impact/phase/portal effects (all in `workspace.BossEffects`, removed when the boss is gone) and the boss bar. `EncounterController` shows the introduction and victory banners and hides its panel during the fight.
+
 ### Data-driven configuration
 All balancing values live in `src/shared/Config/` modules (created as milestones need them) and are documented in BALANCE.md: XP, enemy stats, skill damage/cooldowns/mana costs, attribute conversions, modifier tiers, drop rates, rarity weights, encounter and Abyss scaling, death penalties. No balancing numbers hardcoded in gameplay scripts.
 
@@ -164,7 +178,7 @@ All balancing values live in `src/shared/Config/` modules (created as milestones
 
 ## 4. Networking *(planned, approved design)*
 
-- All remotes defined in one shared `Net` module; server creates them, client waits for them. M6 adds `AllocateAttribute` (client → server, validated + rate limited), `AllocateResult` (server → caller) and `LevelUp` (server → all). M7 adds `DodgeRequest(seq, dirX, dirZ)` (client → server), `DodgeResult(seq, ok, reason | travel)` (server → caller) and `DodgePerformed(userId, start, finish, duration)` (server → all).
+- All remotes defined in one shared `Net` module; server creates them, client waits for them. M6 adds `AllocateAttribute` (client → server, validated + rate limited), `AllocateResult` (server → caller) and `LevelUp` (server → all). M8 adds no remotes (boss messages ride on EnemyEvents; HUD state uses the BossState attributes). M7 adds `DodgeRequest(seq, dirX, dirZ)` (client → server), `DodgeResult(seq, ok, reason | travel)` (server → caller) and `DodgePerformed(userId, start, finish, duration)` (server → all).
 - **Client sends intent, never results.** E.g. `Cast(skillId, aimPoint, castSeq)`, `Dodge(direction)`.
 - Server validates: types, finite numbers (reject NaN/inf), ranges, alive state, cooldowns, mana, per-remote rate limits.
 - **Enemies (implemented in M4, see §3 Enemy system):** reliable spawn/despawn events (id, type, state); **unreliable** position snapshots (`UnreliableRemoteEvent`, packed with `buffer`) at ~15 Hz. Snapshots are replaceable: dropped packets are harmless, the next one corrects state.

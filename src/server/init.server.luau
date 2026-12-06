@@ -16,6 +16,7 @@ local SERVICE_ORDER = {
 	"BeamService",
 	"CombatService",
 	"EnemyService",
+	"BossService", -- M8: boss brain, attacks, phases, summons (before WaveService)
 	"WaveService",
 	"ProgressionService", -- XP from eligible kills, attribute allocation (M6)
 	"TrainingDummyService", -- inert outside Studio

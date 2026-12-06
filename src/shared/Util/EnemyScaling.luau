@@ -30,6 +30,16 @@ function EnemyScaling.clampLevel(config: ScalingConfig, level: any): number
 	return math.clamp(math.floor(level), config.MinLevel, config.MaxLevel)
 end
 
+--[[
+	M8: level to feed health()/damage() for stats authored at `baseLevel` (normal enemies: 1).
+	A boss authored at level 10 and spawned at level 10 -> 1 (unscaled, final values); at level
+	12 -> 3 (two levels of growth). Never below MinLevel (no down-scaling yet).
+]]
+function EnemyScaling.relativeLevel(config: ScalingConfig, level: number, baseLevel: number?): number
+	local clamped = EnemyScaling.clampLevel(config, level)
+	return EnemyScaling.clampLevel(config, clamped - ((baseLevel or 1) - 1))
+end
+
 -- Whole-number max health at a level (at least 1, at most MaxHealth).
 function EnemyScaling.health(config: ScalingConfig, baseHealth: number, level: number): number
 	local value = baseHealth * config.HealthGrowth ^ (EnemyScaling.clampLevel(config, level) - 1)
