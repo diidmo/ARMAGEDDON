@@ -4,6 +4,17 @@ All significant changes. Format loosely follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Fixed (M9.1 audio)
+- Positional sounds (Flame of Judgment, imp fireballs, boss attacks) were ~10–15 % volume because the listener was the camera 70–110 studs away: the listener now follows the local character (camera-oriented) with Skill / Enemy / Boss rolloff profiles.
+- Important sounds were silently dropped when frequent sounds filled the 24-slot pool: priority-based slots (Critical / High / Normal / Low), Low capped at 8 slots, eviction of the lowest / oldest lower-priority sound, slots freed when the sound stops.
+- Victory was buried under BossDeath and the music crossfade: Victory now starts 1.2 s after BossDeath (client only, server victory not delayed) with music / ambience ducking; BossDeath is 2D and Critical.
+
+### Added (M9.1 audio)
+- Per-asset base volumes (owner's preliminary list); effective volume = Master × Category × base × ducking.
+- Configurable ducking with overlap handling and smooth restore; cleared on encounter reset.
+- Studio-only Audio Mixer (dev panel) and audio debug log with rejection reasons and counters.
+- `AudioMix` unit tests.
+
 ### Added (M9 audio assets)
 - All 28 owner-supplied audio asset ids in `Config/Audio` (24 one-shots, 2 ambience loops, normal and boss music).
 - Startup preload with a single Output summary (`[Audio] assets loaded: N/M`, failed keys named).

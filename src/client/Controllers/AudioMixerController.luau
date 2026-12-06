@@ -40,7 +40,6 @@ type Row = {
 local AudioMixerController = {}
 
 local gui: ScreenGui? = nil
-local panel: Frame? = nil
 local rows: { Row } = {}
 local muteMusicButton: TextButton
 local muteAmbienceButton: TextButton
@@ -109,7 +108,6 @@ local function build(): ScreenGui
 	frame.BackgroundTransparency = 0.05
 	frame.BorderSizePixel = 0
 	frame.Parent = screen
-	panel = frame
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = C.GoldDim
 	stroke.Parent = frame

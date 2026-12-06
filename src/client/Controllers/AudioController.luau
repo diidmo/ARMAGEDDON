@@ -14,7 +14,7 @@
 	  Sound is created per play. A slot stays busy while its sound is actually playing (Ended /
 	  IsPlaying), at most MaxOneShotSeconds. Slot choice is priority based
 	  (Util/AudioMath.chooseSlot): Low sounds may use at most PriorityMaxSlots.Low slots, and
-	  when the pool is full a higher-priority sound interrupts the oldest LOWER-priority one –
+	  when the pool is full a higher-priority sound interrupts a LOWER-priority one (lowest first, then oldest) –
 	  repeated demon sounds can never block Victory, BossDeath or a boss warning.
 	  Per-sound throttles (maxConcurrent / minInterval) still apply (AoE hits).
 	- Ducking (M9.1): Config/Audio.Ducking rules (Victory, BossDeath, PlayerDeath, BossIntro,
@@ -185,7 +185,13 @@ local function debugPrint(text: string)
 	end
 end
 
-local function record(key: string, source: string, started: boolean, reason: string?, volume: number): AudioMath.LogEntry
+local function record(
+	key: string,
+	source: string,
+	started: boolean,
+	reason: string?,
+	volume: number
+): AudioMath.LogEntry
 	local entry = AudioMath.logRequest(log, os.clock(), key, source, started, reason, volume)
 	debugPrint(
 		string.format(
@@ -217,7 +223,12 @@ end
 -- Playback -------------------------------------------------------------------------------------
 
 local function isFinite(v: Vector3): boolean
-	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and math.abs(v.X) < 1e6 and math.abs(v.Y) < 1e6 and math.abs(v.Z) < 1e6
+	return v.X == v.X
+		and v.Y == v.Y
+		and v.Z == v.Z
+		and math.abs(v.X) < 1e6
+		and math.abs(v.Y) < 1e6
+		and math.abs(v.Z) < 1e6
 end
 
 local function startDuck(key: string, length: number?)

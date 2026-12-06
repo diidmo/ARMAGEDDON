@@ -129,7 +129,7 @@ return function(t)
 		expectEqual(high, 3, "High still gets a free slot")
 	end)
 
-	t:test("chooseSlot: full pool evicts the OLDEST lower-priority sound", function()
+	t:test("chooseSlot: full pool evicts the lowest priority first, then the oldest", function()
 		local pool = slots({ { true, 2, 5 }, { true, 1, 3 }, { true, 1, 1 }, { true, 3, 0 } })
 		local index, evicted = AudioMath.chooseSlot(pool, 4)
 		expectEqual(index, 3)

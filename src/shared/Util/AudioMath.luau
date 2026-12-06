@@ -15,12 +15,7 @@ function AudioMath.clampPercent(percent: number): number
 end
 
 -- Effective 0..1 volume: master% × category% × base × duck (base and duck 0..1, clamped).
-function AudioMath.effectiveVolume(
-	masterPercent: number,
-	categoryPercent: number,
-	base: number,
-	duck: number?
-): number
+function AudioMath.effectiveVolume(masterPercent: number, categoryPercent: number, base: number, duck: number?): number
 	local master = AudioMath.clampPercent(masterPercent) / 100
 	local category = AudioMath.clampPercent(categoryPercent) / 100
 	if base ~= base then
@@ -107,8 +102,8 @@ export type Slot = { busy: boolean, rank: number, startedAt: number }
 	Picks a pool slot for a sound of `rank`. Returns (index, evicted):
 	  1. a free slot, if fewer than `maxForRank` slots are busy with this rank (or lower) –
 	     Low sounds cannot occupy the whole pool;
-	  2. otherwise, when the pool has no free slot (or the rank's share is used up), the OLDEST
-	     busy slot with a strictly LOWER rank is evicted (interrupted);
+	  2. otherwise, when the pool has no free slot (or the rank's share is used up), a busy slot
+	     with a strictly LOWER rank is evicted (interrupted): the lowest rank first, then the oldest;
 	  3. otherwise nil (the request is rejected: "PoolUnavailable").
 	Equal or higher priority sounds are never interrupted.
 ]]
@@ -130,7 +125,12 @@ function AudioMath.chooseSlot(slots: { Slot }, rank: number, maxForRank: number?
 	local victim: number? = nil
 	for index, slot in slots do
 		if slot.busy and slot.rank < rank then
-			if not victim or slot.startedAt < slots[victim].startedAt then
+			local best = if victim then slots[victim] else nil
+			if
+				not best
+				or slot.rank < best.rank
+				or (slot.rank == best.rank and slot.startedAt < best.startedAt)
+			then
 				victim = index
 			end
 		end
